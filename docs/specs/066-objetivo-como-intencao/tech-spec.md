@@ -113,3 +113,4 @@ snapshots do prompt e das definições: T3 · `estado.py`: ninguém.
 |---|---|
 | 2026-12-19 | Rascunho inicial |
 | 2026-12-19 | Tech-spec aprovada pelo dono |
+| 2026-12-19 | Onda 1 (EQ-514, EQ-515): fala com pergunta **e** informação nova também libera a pergunta (a fórmula é "perguntou ou ficha parada"); `e_pergunta_do_cliente` aceita "mas" antes da palavra de pergunta e ignora o "?" de URL; o "preço travado" olha o último candidato do turno ou o `passo_adiado`; `opcao_mais_cara` saiu; `decidir_preco` ganhou `usos` e `PrecoExato.capacidade_pelo_uso`; `frase_assumida(pelo_uso=)`; o `consultar_preco` só grava a capacidade deduzida se o modelo da ficha é o do preço; "tanto faz" com uso fotos assume 256GB com `motivo: "sem_preferencia"` |
