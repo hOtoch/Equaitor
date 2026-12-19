@@ -296,7 +296,8 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-449 | Momento do preço sem colagem e oferta da opção única | `task/059-momento-do-preco-e-opcao-unica` | 2026-12-18 | ✅ implementado (spec `docs/specs/059-momento-do-preco-e-opcao-unica/`, subtarefas EQ-459 a EQ-461; PR em revisão, merge depois da avaliação local) |
 | EQ-465 | Taxas do ERP com botão de puxar e o fim do "Vou ver na reunião" | `task/061-taxas-do-erp-e-sem-reuniao` | 2026-12-18 | ✅ implementado (spec `docs/specs/061-taxas-do-erp-e-sem-reuniao/`, subtarefas EQ-466 a EQ-468; PR em revisão, merge depois da avaliação local) |
 | EQ-479 | Conversas modelo no prompt da IA | `task/063-conversas-modelo` | 2026-12-22 | ✅ na `main` em 2026-12-19, sem deploy (spec `docs/specs/063-conversas-modelo/`, subtarefas EQ-488 a EQ-490; o CD estava desligado) |
-| EQ-498 | CD só pelo botão manual | `task/064-cd-so-manual` | 2026-12-19 | ✅ implementado (spec `docs/specs/064-cd-so-manual/`; PR em revisão) |
+| EQ-498 | CD só pelo botão manual | `task/064-cd-so-manual` | 2026-12-19 | ✅ na `main` em 2026-12-19 (spec `docs/specs/064-cd-so-manual/`) |
+| EQ-480 | Números em vez de frases prontas: produto | `task/065-numeros-em-vez-de-frases` | 2026-12-26 | 🟡 planejado (spec `docs/specs/065-numeros-em-vez-de-frases/`, subtarefas EQ-501 a EQ-506) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -372,6 +373,7 @@ Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda
 | EQ-449 | EQ-459 preço no 2º pedido e "a partir de", EQ-460 opção única oferecida, EQ-461 sem colagem do valor e a falta na Qualidade | | | |
 | EQ-465 | EQ-466 backend (puxar taxas do ERP, fim das abas adiadas, OpenAPI) | EQ-467 origem das taxas e botão, EQ-468 sem "Vou ver isso na reunião" | | |
 | EQ-479 | EQ-488 conversas modelo no prompt e lacuna barrada, EQ-489 duas cores numa frase, EQ-490 uso antes do orçamento para quem não sabe o aparelho | | | |
+| EQ-480 | EQ-501 conferidor de valores com frase de reserva, EQ-502 "lacrado" na ficha e no fechamento | EQ-503 preço só com dados, EQ-504 estoque só com dados, EQ-505 recomendação e estimativa da troca só com dados | EQ-506 prompt e descrições sem `texto_pronto` de produto | |
 
 Para a call de sábado: M0–M3 completos + kanban (M4) já mostrando a conversa ponta a ponta no chat web.
 
