@@ -9,6 +9,7 @@ from app.application.agente.acordo import destacar
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta, RecusaDeNegocio
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.imagem import LeituraImagem, TipoImagem, decidir_leitura
+from app.application.agente.texto_resposta import FRASE_RESERVA
 from app.application.agente.troca_limite import limitar_ao_preco_de_venda
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
@@ -44,7 +45,6 @@ from ._comum import (
 )
 from .interesse import faltas_da_ficha
 from .preco import (
-    _ENVIAR,
     _data_dita,
     _descricao,
     _faltas,
@@ -175,7 +175,7 @@ async def _registrar_usado(
     passo = None
     if estimativa is not None:
         conteudo["estimativa_troca"] = estimativa
-        if "texto_pronto" in estimativa:
+        if estimativa.get("tipo") == "estimado":
             # a estimativa saia com a pergunta da proxima pendencia colada: agora e o passo dela
             passo = candidato_da_ficha(ficha, "usado")
     return _Saida(conteudo, novo, passo)
@@ -290,6 +290,13 @@ _INSTRUCAO_MAXIMO = (
     "traseira, carcaça e bateria). Use só se o cliente perguntar quanto vale o aparelho dele, "
     "uma vez, como o máximo sem avarias, sem o preço com troca."
 )
+_INSTRUCAO_ESTIMATIVA = (
+    "A avaliação fechou: diga ao cliente, com as suas palavras, quanto vale o aparelho dele (o "
+    "`valor`, junto do nome em `usado`) e, se vier `diferenca`, o preço do aparelho com a troca "
+    "(Pix e parcelas, como vieram). Se `troca_vira_desconto` for true, não cite o valor do usado: "
+    "diga só que a troca entra como desconto no valor final. Sem `diferenca`, não fale de preço "
+    "com a troca (a data da compra ainda falta). Só os valores desta ferramenta, sem fazer contas."
+)
 _INSTRUCAO_JA_DITA = "Estes valores já foram ditos ao cliente: não repita nem cole o texto de novo."
 
 
@@ -299,11 +306,12 @@ async def _estimativa_troca(
     """O que a ferramenta devolve da troca (spec 015; antes a estimativa saia a cada chamada, e o
     caso real de 2026-12-07 a repetiu em 5 respostas seguidas):
 
-    - avaliacao aberta: so o maximo sem avarias, SEM texto pronto (a IA so o diz se o cliente
-      perguntar);
-    - avaliacao fechada e ainda nao dita: o bloco completo (valor, diferenca, texto pronto), que o
-      gancho `preco_pedido` garante na resposta e marca como dito;
-    - fechada e ja dita: so os valores, sem texto pronto.
+    - avaliacao aberta: so o maximo sem avarias (a IA so o diz se o cliente perguntar);
+    - avaliacao fechada e ainda nao dita (`tipo: estimado`): os dados (nome do usado, valor,
+      diferenca com a data dita) e a `frase_reserva`; a IA escreve a frase (spec 065, decisao do
+      dono de 2026-12-19: a frase da pre-analise saiu da estimativa) e o gancho `preco_pedido`
+      garante o valor na resposta e marca como dito;
+    - fechada e ja dita: so os valores, sem frase.
 
     Sem modelo e capacidade na tabela, ou com avaliacao na loja, nao ha estimativa.
     """
@@ -359,24 +367,20 @@ async def _estimativa_troca(
         # sem o valor do usado: ele entra como desconto no valor final (opcao da loja desmarcada)
         texto = f"Avaliação anotada: a troca do seu {nome} entra como desconto no valor final."
     elif leve:
-        texto = (
-            f"Pela tabela, o seu {nome} sai por uns {destacar(str(valor_troca))}, só uma "
-            "pré-análise: a loja confirma o valor com o aparelho em mãos."
-        )
+        texto = f"Pela tabela, o seu {nome} sai por uns {destacar(str(valor_troca))}."
     else:
-        texto = (
-            f"Pela nossa tabela, o seu {nome} sai por cerca de {destacar(str(valor_troca))}. "
-            "Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos."
-        )
+        texto = f"Pela nossa tabela, o seu {nome} sai por cerca de {destacar(str(valor_troca))}."
     if diferenca is not None:
         texto += " " + _texto_da_diferenca(diferenca, leve)
     return {
         "tipo": "estimado",
+        "usado": nome,
         **valor,
+        **({} if dizer_o_valor else {"troca_vira_desconto": True}),
         **sinal,
         "diferenca": diferenca,
-        "texto_pronto": texto,
-        "mensagem": _ENVIAR,
+        FRASE_RESERVA: texto,
+        "instrucao": _INSTRUCAO_ESTIMATIVA,
     }
 
 

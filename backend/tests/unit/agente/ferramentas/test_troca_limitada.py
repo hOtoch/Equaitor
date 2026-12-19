@@ -108,7 +108,7 @@ async def test_estimativa_limitada_ao_preco_de_venda() -> None:
     est = r.conteudo["estimativa_troca"]
     assert est["valor"] == str(_r(3500))
     assert est["limitada_ao_preco_de_venda"] is True
-    assert "R$ 3.500,00" in est["texto_pronto"]
+    assert "R$ 3.500,00" in est["frase_reserva"]
     assert "R$ 4.100,00" not in str(est)
     pix, parcela = await _conta(amb, 4200, 3500)
     assert est["diferenca"]["pix"] == str(pix)
@@ -280,8 +280,8 @@ async def test_teto_do_desejado_em_preco_proposta_usado() -> None:
     assert est["valor"] == str(_r(2500))
     assert est["limitada_ao_preco_de_venda"] is True
     assert est["diferenca"]["troca_cobre_o_aparelho"] is True
-    assert "A troca cobre o valor do iPhone 14" in est["texto_pronto"]
-    assert "R$ 3.000,00" not in est["texto_pronto"]
+    assert "A troca cobre o valor do iPhone 14" in est["frase_reserva"]
+    assert "R$ 3.000,00" not in est["frase_reserva"]
 
     # proposta: a ficha completa usa R$ 2.500
     estado, _ = await amb.seq(

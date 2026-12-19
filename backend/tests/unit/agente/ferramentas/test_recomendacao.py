@@ -163,11 +163,11 @@ async def test_presente_com_foto_ate_2500_recomenda_tres_opcoes_sem_perguntar_o_
     assert _json(c).split("R$")[1].startswith(" 2.499,00")
 
 
-async def test_texto_pronto_lista_as_opcoes_em_topicos_sem_ponto_e_virgula() -> None:
+async def test_frase_reserva_lista_as_opcoes_em_topicos_sem_ponto_e_virgula() -> None:
     amb = await _amb()
     r = await amb.rodar("recomendar_aparelho", {"orcamento_max": "R$ 2.500", "uso": "fotos"}, VAZIO)
     c = r.conteudo
-    texto = c["texto_pronto"]
+    texto = c["frase_reserva"]
     linhas = texto.split("\n")
     assert "R$ 2.500" in linhas[0]
     topicos = [linha for linha in linhas if linha.startswith("• ")]
@@ -183,25 +183,25 @@ async def test_texto_pronto_lista_as_opcoes_em_topicos_sem_ponto_e_virgula() -> 
     # todo valor do texto existe na saida da ferramenta (o eval confere)
     import re
 
-    restante = _json({k: v for k, v in c.items() if k != "texto_pronto"})
+    restante = _json({k: v for k, v in c.items() if k != "frase_reserva"})
     for valor in re.findall(r"R\$ [\d.]+,\d{2}", texto):
         assert valor in restante
-    assert "texto_pronto" in c["instrucao"] and "tópicos" in c["instrucao"]
+    assert "suas palavras" in c["instrucao"] and "preco_pix" in c["instrucao"]
 
 
-async def test_texto_pronto_so_com_o_principal_nao_vira_lista() -> None:
+async def test_frase_reserva_so_com_o_principal_nao_vira_lista() -> None:
     amb = await _amb([item("IP12-128", "iPhone 12", 128, "Preto", 1999, 1, SEMI, 85)])
     r = await amb.rodar("recomendar_aparelho", {"orcamento_max": "R$ 2.500"}, VAZIO)
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert "acima" not in r.conteudo and "abaixo" not in r.conteudo
     assert "*R$ 1.999,00*" in texto and texto.endswith(".") and "?" not in texto
     assert "•" not in texto and ";" not in texto
 
 
-async def test_texto_pronto_acima_do_orcamento_diz_com_honestidade() -> None:
+async def test_frase_reserva_acima_do_orcamento_diz_com_honestidade() -> None:
     amb = await _amb()
     r = await amb.rodar("recomendar_aparelho", {"orcamento_max": "R$ 1.000", "uso": "fotos"}, VAZIO)
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert "R$ 1.000" in texto and "*R$ 1.999,00*" in texto
     assert "cliente" not in texto  # nao repete o motivo escrito para a IA
     assert texto.endswith(".") and "?" not in texto and ";" not in texto
@@ -260,7 +260,7 @@ async def test_orcamento_ignorado_sugere_os_tres_iphones_mais_em_conta() -> None
     assert modelos == ["iPhone 12", "iPhone 13", "iPhone 14"]  # os mais em conta, um por modelo
     assert [o["sku"] for o in r.conteudo["opcoes"]] == ["IP12-128", "IP13-128-AZUL", "IP14-128"]
     assert r.conteudo["opcoes"][0]["preco_pix"] == "R$ 1.999,00"
-    pronto = r.conteudo["texto_pronto"]
+    pronto = r.conteudo["frase_reserva"]
     assert pronto.count("•") == 3
     assert "R$ 1.999" in pronto and "R$ 2.399" in pronto and "R$ 2.999" in pronto
     assert "investir" not in pronto and "orçamento" not in pronto.lower()
@@ -583,7 +583,7 @@ async def test_um_iphone_bom_sem_orcamento_nao_oferece_mais_em_conta_nem_outra_m
 
     assert not r.erro and r.conteudo["status"] == "sugestao_de_entrada"
     assert all(o["modelo"].startswith("iPhone") for o in r.conteudo["opcoes"])
-    pronto = r.conteudo["texto_pronto"]
+    pronto = r.conteudo["frase_reserva"]
     assert "Moto" not in pronto and "em conta" not in pronto
     assert "em conta" not in r.conteudo["instrucao"]
     assert "1.999" not in pronto and "900" not in pronto  # nao e a lista dos mais baratos
@@ -595,7 +595,7 @@ async def test_pedido_de_algo_mais_em_conta_traz_os_mais_baratos() -> None:
 
     assert r.conteudo["status"] == "sugestao_de_entrada"
     assert [o["sku"] for o in r.conteudo["opcoes"]][0] == "MOTO-G34"
-    assert "em conta" in r.conteudo["texto_pronto"]
+    assert "em conta" in r.conteudo["frase_reserva"]
 
 
 async def test_pedido_de_iphone_barato_so_traz_iphones_baratos() -> None:
@@ -618,14 +618,15 @@ async def test_recomendacao_com_orcamento_so_da_marca_pedida() -> None:
     c = r.conteudo
     assert c["status"] == "acima_do_orcamento"  # o Moto de R$ 900 cabe, mas ele pediu iPhone
     assert c["principal"]["modelo"] == "iPhone 12"
-    assert "Moto" not in c["texto_pronto"]
+    assert "Moto" not in c["frase_reserva"]
 
 
 async def test_marca_pedida_sem_estoque_diz_que_nao_tem_e_o_passo_e_a_marca() -> None:
     amb = await _com_fala("quero um Samsung", ITENS_MIX)
     r = await amb.rodar("recomendar_aparelho", {"orcamento_max": "2500"}, VAZIO)
     assert not r.erro and r.conteudo["status"] == "sem_marca"
-    assert r.conteudo["texto_pronto"] == "Não temos Samsung agora."
+    assert r.conteudo["marca"] == "Samsung" and r.conteudo["marca_nome"] == "Samsung"
+    assert "frase_reserva" not in r.conteudo and "texto_pronto" not in r.conteudo
     assert "R$" not in str(r.conteudo)  # nao lista outra marca
 
 
@@ -633,7 +634,7 @@ async def test_marca_pedida_sem_estoque_avisa_tambem_sem_orcamento() -> None:
     amb = await _com_fala("quero um Samsung", ITENS_MIX)
     r = await amb.rodar("recomendar_aparelho", {}, IGNOROU_O_ORCAMENTO)
     assert r.conteudo["status"] == "sem_marca"
-    assert "Não temos Samsung agora" in r.conteudo["texto_pronto"]
+    assert r.conteudo["marca_nome"] == "Samsung" and "frase_reserva" not in r.conteudo
 
 
 @pytest.mark.parametrize(
@@ -676,7 +677,7 @@ async def test_marca_dada_na_troca_nao_vira_marca_pedida() -> None:
     amb = await _com_fala("dou um iPhone 11 na troca e quero um Samsung até 2500", ITENS_MIX)
     r = await amb.rodar("recomendar_aparelho", {"orcamento_max": "2500"}, VAZIO)
     assert r.conteudo["status"] == "sem_marca"
-    assert "Samsung" in r.conteudo["texto_pronto"]
+    assert r.conteudo["marca_nome"] == "Samsung"
 
 
 async def test_marca_pedida_na_troca_do_meu_continua_valendo() -> None:
@@ -685,7 +686,7 @@ async def test_marca_pedida_na_troca_do_meu_continua_valendo() -> None:
     amb = await _com_fala("quero um Samsung na troca do meu iPhone, até 2500", ITENS_MIX)
     r = await amb.rodar("recomendar_aparelho", {"orcamento_max": "2500"}, VAZIO)
     assert r.conteudo["status"] == "sem_marca"
-    assert "Samsung" in r.conteudo["texto_pronto"]
+    assert r.conteudo["marca_nome"] == "Samsung"
 
 
 async def test_ambigua_pede_escolha() -> None:
@@ -696,7 +697,7 @@ async def test_ambigua_pede_escolha() -> None:
 
     assert not r.erro and r.conteudo["status"] == "pedir_marca"
     assert r.conteudo["marcas"] == ["Apple", "Samsung"]
-    assert "texto_pronto" not in r.conteudo
+    assert "frase_reserva" not in r.conteudo
     assert "R$" not in str(r.conteudo)  # nenhum aparelho listado
     assert r.estado.ficha.orcamento_max == din(2500)  # o orçamento dito não se perde
 
@@ -798,7 +799,7 @@ async def test_so_a_marca_vale_na_sugestao_de_entrada_quando_ignora_o_orcamento(
 
     assert r.conteudo["status"] == "sugestao_de_entrada"
     assert all(o["modelo"].startswith("iPhone") for o in r.conteudo["opcoes"])
-    assert "Samsung" not in r.conteudo["texto_pronto"]
+    assert "Samsung" not in r.conteudo["frase_reserva"]
 
 
 async def test_marca_dita_na_1a_mensagem_vale_no_turno_do_uso() -> None:

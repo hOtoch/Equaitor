@@ -582,8 +582,9 @@ async def test_registrar_usado_estimativa_sem_pergunta_e_passo_da_proxima_penden
     )
     estimativa = saida.conteudo["estimativa_troca"]
     assert estimativa["tipo"] == "estimado"
-    assert "troca" in estimativa["texto_pronto"]
-    assert estimativa["texto_pronto"].rstrip().endswith(".")
+    assert "texto_pronto" not in estimativa
+    assert "troca" in estimativa["frase_reserva"]
+    assert estimativa["frase_reserva"].rstrip().endswith(".")
     assert "proxima_pergunta" not in saida.conteudo
     assert saida.passo is not None
     assert saida.passo.passo is Passo.PAGAMENTO_TIPO
@@ -706,7 +707,7 @@ async def test_recomendacao_em_lista_escolher_a_opcao() -> None:
     saida = await _recomendar({"orcamento_max": "2500", "uso": None, "condicao": None})
     c = saida.conteudo
     assert c["status"] == "ok"
-    assert c["texto_pronto"].count("•") >= 2
+    assert "texto_pronto" not in c and c["frase_reserva"].count("•") >= 2
     assert _passo(saida).passo is Passo.ESCOLHER_OPCAO
 
 
@@ -714,7 +715,7 @@ async def test_recomendacao_so_o_principal_seguir_com_a_recomendacao() -> None:
     saida = await _recomendar({"orcamento_max": "1900", "uso": None, "condicao": None})
     c = saida.conteudo
     assert c["status"] == "acima_do_orcamento"
-    assert c["texto_pronto"].rstrip().endswith(".")
+    assert "texto_pronto" not in c and c["frase_reserva"].rstrip().endswith(".")
     assert _passo(saida).passo is Passo.SEGUIR_COM_RECOMENDACAO
 
 
@@ -730,7 +731,8 @@ async def test_recomendacao_sem_a_marca_pedida_o_passo_e_a_marca() -> None:
         {"orcamento_max": "2500", "uso": None, "condicao": None}, fala="quero um samsung"
     )
     assert saida.conteudo["status"] == "sem_marca"
-    assert saida.conteudo["texto_pronto"] == "Não temos Samsung agora."
+    assert saida.conteudo["marca_nome"] == "Samsung"
+    assert "texto_pronto" not in saida.conteudo
     assert _passo(saida).passo is Passo.MARCA
 
 

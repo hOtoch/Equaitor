@@ -107,7 +107,8 @@ async def test_avaliacao_aberta_so_traz_o_maximo_sem_avarias() -> None:
     assert not r.erro, r.conteudo
     est = r.conteudo["estimativa_troca"]
     assert est["maximo_sem_avarias"] == "R$ 2.000,00"
-    assert "texto_pronto" not in est and "valor" not in est and "diferenca" not in est
+    assert "texto_pronto" not in est and "frase_reserva" not in est
+    assert "valor" not in est and "diferenca" not in est
     assert "só se o cliente perguntar" in est["instrucao"]
     # o que falta na ficha continua como fato; a pergunta e do objetivo do turno (spec 052)
     assert r.conteudo["faltam"] and "proxima_pergunta" not in r.conteudo
@@ -155,11 +156,15 @@ async def test_fechada_traz_o_bloco_completo_uma_vez() -> None:
     est = r.conteudo["estimativa_troca"]
     assert est["tipo"] == "estimado"
     assert est["valor"] == "R$ 2.000,00"
-    texto = est["texto_pronto"]
+    assert est["usado"] == "iPhone 13 128GB"  # o nome do usado, para a IA escrever a frase
+    assert "texto_pronto" not in est and "mensagem" not in est
+    assert "troca_vira_desconto" not in est
+    # a frase da pré-análise saiu da estimativa (decisão do dono, 2026-12-19): nem dado, nem reserva
+    texto = est["frase_reserva"]
     assert "R$ 2.000,00" in texto
-    assert "pré-análise" in texto
-    assert "até" not in texto.lower().split("pré-análise")[0]
-    assert "mensagem" in est
+    assert "pré-análise" not in texto and "pré-análise" not in str(est)
+    assert "Essa é uma" not in texto
+    assert "suas palavras" in est["instrucao"] or "com as suas" in est["instrucao"]
 
 
 async def test_fechada_sem_pergunta_no_texto_e_o_passo_da_proxima_pendencia() -> None:
@@ -168,7 +173,7 @@ async def test_fechada_sem_pergunta_no_texto_e_o_passo_da_proxima_pendencia() ->
     saida = await usado.FERRAMENTAS[0].handler(
         COMPLETO, _estado_com_aparelho(capacidade=Capacidade(128)), amb.ctx
     )
-    texto = saida.conteudo["estimativa_troca"]["texto_pronto"]
+    texto = saida.conteudo["estimativa_troca"]["frase_reserva"]
     assert "?" not in texto and texto.endswith(".")
     assert "proxima_pergunta" not in saida.conteudo
     assert saida.passo is not None
@@ -219,7 +224,8 @@ async def test_diferenca_com_preco_conhecido() -> None:
     assert dif["pix"] == str(pix)
     assert dif["parcelas"] == parcela.parcelas
     assert dif["valor_parcela"] == str(parcela.valor_parcela)
-    texto = est["texto_pronto"]
+    assert "texto_pronto" not in est
+    texto = est["frase_reserva"]
     assert str(pix) in texto
     assert f"até {parcela.parcelas}x de {parcela.valor_parcela}" in texto
 
@@ -259,8 +265,9 @@ async def test_troca_maior_que_o_aparelho_diferenca_zero() -> None:
     dif = est["diferenca"]
     assert dif["pix"] == str(Dinheiro.zero())
     assert dif["parcelas"] is None and dif["valor_parcela"] is None
-    assert "cobre" in est["texto_pronto"]
-    assert "-" not in est["texto_pronto"].replace("pré-análise", "")
+    assert dif["troca_cobre_o_aparelho"] is True
+    assert "cobre" in est["frase_reserva"]
+    assert "-" not in est["frase_reserva"]
 
 
 async def test_fora_da_tabela_sem_estimativa() -> None:
@@ -303,9 +310,9 @@ async def test_texto_leve_e_formal() -> None:
     entrada = {**COMPLETO, "tela_danificada": True}
     texto_formal = (await amb.rodar("registrar_usado", entrada, formal)).conteudo[
         "estimativa_troca"
-    ]["texto_pronto"]
+    ]["frase_reserva"]
     texto_leve = (await amb.rodar("registrar_usado", entrada, leve)).conteudo["estimativa_troca"][
-        "texto_pronto"
+        "frase_reserva"
     ]
     assert "à vista no Pix" in texto_formal
     assert "à vista" not in texto_leve and "no Pix ou " in texto_leve
@@ -317,7 +324,7 @@ async def test_diferenca_com_estado_completo_e_valor_fechado() -> None:
     r = await amb.rodar("registrar_usado", COMPLETO, _estado_com_aparelho())
     est = r.conteudo["estimativa_troca"]
     assert est["tipo"] == "estimado"
-    assert "a partir de" not in est["texto_pronto"]
+    assert "a partir de" not in est["frase_reserva"]
 
 
 # --- spec 028, T4: preco com troca so com a data; valor do usado conforme a opcao da loja ---------
@@ -332,7 +339,7 @@ async def test_regressao_2026_12_11_estimativa_sem_data_nao_traz_o_preco_com_a_t
     est = r.conteudo["estimativa_troca"]
     assert est["tipo"] == "estimado"
     assert est["diferenca"] is None
-    texto = est["texto_pronto"]
+    texto = est["frase_reserva"]
     assert "Com a troca" not in texto and "com a troca" not in texto
     assert "R$ 3" not in texto and "R$ 5" not in texto  # nenhum preco do aparelho
     assert "parcel" not in texto.lower()
@@ -345,7 +352,7 @@ async def test_estimativa_com_a_data_traz_o_preco_com_a_troca() -> None:
     r = await amb.rodar("registrar_usado", COMPLETO, _estado_com_aparelho(data=True))
     est = r.conteudo["estimativa_troca"]
     assert est["diferenca"] is not None
-    assert "Com a troca" in est["texto_pronto"]
+    assert "Com a troca" in est["frase_reserva"]
 
 
 async def test_cliente_que_nao_sabe_a_data_conta_como_data_dita() -> None:
@@ -371,12 +378,12 @@ async def test_opcao_desmarcada_estimativa_nao_traz_o_valor_do_usado() -> None:
     amb = await _amb(mostrar=False)
     r = await amb.rodar("registrar_usado", COMPLETO, _estado_com_aparelho(data=False))
     est = r.conteudo["estimativa_troca"]
-    texto = est["texto_pronto"]
+    texto = est["frase_reserva"]
     assert "R$ 2.000,00" not in texto and "pré-análise" not in texto
     assert "iPhone 13 128GB" in texto and "entra como desconto no valor final" in texto
     assert "valor" not in est  # nem a chave com o valor: a IA nao pode dizer o que nao sabe
     assert "R$ 2.000,00" not in str(est)
-    assert est["mensagem"]  # segue sendo texto pronto para enviar
+    assert est["troca_vira_desconto"] is True and est["usado"] == "iPhone 13 128GB"
     assert "?" not in texto
 
 
@@ -385,7 +392,7 @@ async def test_opcao_desmarcada_com_a_data_traz_so_o_valor_final_com_a_troca() -
     r = await amb.rodar("registrar_usado", COMPLETO, _estado_com_aparelho())
     est = r.conteudo["estimativa_troca"]
     pix, _ = await _pix_e_parcela(amb, 5000, 2000)
-    texto = est["texto_pronto"]
+    texto = est["frase_reserva"]
     assert str(pix) in texto
     assert "R$ 2.000,00" not in texto and "R$ 2.000,00" not in str(est)
     assert est["diferenca"]["pix"] == str(pix)
@@ -397,8 +404,8 @@ async def test_opcao_desmarcada_troca_que_cobre_o_aparelho_nao_diz_o_valor() -> 
         sku="IP11-64-PRETO", modelo=ModeloAparelho.de("iPhone 11"), capacidade=None
     )
     est = (await amb.rodar("registrar_usado", COMPLETO, estado)).conteudo["estimativa_troca"]
-    assert "cobre" in est["texto_pronto"]
-    assert "R$ 2.000,00" not in est["texto_pronto"]
+    assert "cobre" in est["frase_reserva"]
+    assert "R$ 2.000,00" not in est["frase_reserva"]
 
 
 async def test_opcao_desmarcada_estimativa_ja_dita_tambem_esconde_o_valor() -> None:
@@ -418,7 +425,7 @@ async def test_opcao_desmarcada_se_o_cliente_perguntar_o_valor_sai() -> None:
     r = await amb.rodar("registrar_usado", COMPLETO, estado)
     est = r.conteudo["estimativa_troca"]
     assert est["valor"] == "R$ 2.000,00"
-    assert "R$ 2.000,00" in est["texto_pronto"] and "pré-análise" in est["texto_pronto"]
+    assert "R$ 2.000,00" in est["frase_reserva"] and "pré-análise" not in est["frase_reserva"]
     # perguntar de novo com a estimativa ja dita: o valor tambem sai
     ja_dita = _estado_com_aparelho()
     ja_dita = replace(ja_dita, ficha=ja_dita.ficha.com(tem_troca=True), estimativa_troca_dita=True)
@@ -432,5 +439,5 @@ async def test_opcao_marcada_traz_o_valor_do_usado_como_antes() -> None:
         "estimativa_troca"
     ]
     assert est["valor"] == "R$ 2.000,00"
-    assert "R$ 2.000,00" in est["texto_pronto"] and "pré-análise" in est["texto_pronto"]
-    assert "Com a troca" not in est["texto_pronto"]  # a data ainda falta
+    assert "R$ 2.000,00" in est["frase_reserva"] and "pré-análise" not in est["frase_reserva"]
+    assert "Com a troca" not in est["frase_reserva"]  # a data ainda falta

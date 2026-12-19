@@ -75,7 +75,7 @@ _ASSUMIDO: dict[AssuntoPergunta, str] = {
     ),
     AssuntoPergunta.COR: (
         "a loja assumiu a cor mais cara (o sistema já marcou); se consultar_preco devolver "
-        "pedir_cor (a cor muda o valor), o texto_pronto dela é o que vale"
+        "pedir_cor (a cor muda o valor), o resultado dela é o que vale"
     ),
     AssuntoPergunta.ORCAMENTO: (
         "a loja segue sem o orçamento: recomendar_aparelho funciona sem ele, com iPhones de "
@@ -174,13 +174,14 @@ def _cliente_pediu_valor(ctx: ContextoTurno) -> bool:
 
 
 def _estimativa_do_turno(resultados: Sequence[dict[str, Any]]) -> bool:
-    """O turno teve a estimativa final da troca (`registrar_usado` com `texto_pronto`)."""
+    """O turno teve a estimativa final da troca (`registrar_usado` com `estimativa_troca` do tipo
+    `estimado`, a que ainda nao foi dita; a ja dita traz so os valores, sem o `tipo`)."""
     for r in resultados:
         saida = r.get("saida")
         if r.get("nome") != "registrar_usado" or r.get("erro") or not isinstance(saida, dict):
             continue
         estimativa = saida.get("estimativa_troca")
-        if isinstance(estimativa, dict) and estimativa.get("texto_pronto"):
+        if isinstance(estimativa, dict) and estimativa.get("tipo") == "estimado":
             return True
     return False
 

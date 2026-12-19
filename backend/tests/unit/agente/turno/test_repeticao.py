@@ -339,10 +339,24 @@ async def test_estimativa_final_do_turno_nao_e_repeticao_mesmo_com_o_maximo_dito
     usado = {
         "nome": "registrar_usado",
         "entrada": {},
-        "saida": {"estimativa_troca": {"texto_pronto": final}},
+        "saida": {"estimativa_troca": {"tipo": "estimado", "valor": "R$ 1.050,00"}},
         "erro": False,
     }
     assert await _falta(_ctx("92%"), _depois_da(anterior), final, [usado]) is None
+
+
+async def test_estimativa_ja_dita_sem_o_tipo_nao_poupa_a_repeticao() -> None:
+    """Spec 065: a estimativa é reconhecida pelo dado (`tipo: estimado`), não pelo `texto_pronto`; a
+    já dita traz só os valores, e repetir o valor nela continua pedindo reescrita."""
+    anterior = "Pela tabela, seu iPhone 11 256GB sai por cerca de R$ 1.050,00."
+    repetida = "Lembrando: o seu iPhone 11 256GB sai por cerca de R$ 1.050,00. Qual a cor?"
+    usado = {
+        "nome": "registrar_usado",
+        "entrada": {},
+        "saida": {"estimativa_troca": {"valor": "R$ 1.050,00", "diferenca": None}},
+        "erro": False,
+    }
+    assert await _falta(_ctx("92%"), _depois_da(anterior), repetida, [usado]) is not None
 
 
 async def test_resposta_so_com_a_repeticao_pede_reescrita_e_fica_inteira() -> None:
