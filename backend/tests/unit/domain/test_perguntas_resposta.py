@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from app.domain.perguntas_resposta import (
+    e_pergunta_do_cliente,
     inserir_antes_da_pergunta,
     mais_de_uma_pergunta,
     perguntas_da_resposta,
@@ -176,3 +177,49 @@ def test_pergunta_sozinha_no_texto() -> None:
 
 def test_texto_vazio_devolve_a_frase() -> None:
     assert inserir_antes_da_pergunta("  ", FRASE) == FRASE
+
+
+# --- a fala do cliente pergunta algo? (spec 066, EQ-514) ---
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        # caso real de 2026-12-19 (simulador): a IA ignorou as duas perguntas
+        "o iphone 16 é melhor ne? a camera dele",
+        "mas o iphone 16 é melhor que o 15?",
+        "qual a diferença entre eles",
+        "Quanto custa o 16?",
+        "como funciona a troca",
+        "onde fica a loja",
+        "quando chega",
+        "tem em azul",
+        "é novo mesmo",
+        "será que vale a pena",
+        "por que o 16 é mais caro",
+        "e o 15, quanto é",
+        "e a câmera dele",
+        "oi, qual o prazo de entrega",
+        "bom dia tem o 16 pro",
+        "tem desconto?",
+    ],
+)
+def test_e_pergunta_do_cliente(fala: str) -> None:
+    assert e_pergunta_do_cliente(fala)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "show",
+        "legal, gostei",
+        "quero o 16",
+        "oi",
+        "pode ser o azul",
+        "o 16 é melhor que o 15",
+        "meu link é a?id=3",
+        "",
+    ],
+)
+def test_comentario_nao_e_pergunta_do_cliente(fala: str) -> None:
+    assert not e_pergunta_do_cliente(fala)

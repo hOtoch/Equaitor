@@ -16,6 +16,7 @@ from app.application.agente.estado import EstadoAtendimento
 from app.application.config.casos_de_uso import CasosDeUsoConfig
 from app.application.config.modelos import Moeda, PerfilLoja
 from app.application.estoque import EstoquePort
+from app.domain.ficha import Ficha
 from app.domain.perfil_atendimento import PerfilAtendimento
 from app.domain.proximo_passo import Candidato, Objetivo
 
@@ -52,6 +53,10 @@ class ContextoTurno:
     (EQ-441): a abertura so sai na primeira resposta de verdade, mesmo que o estado nao lembre."""
     objetivo: Objetivo | None = None
     """O objetivo do turno em vigor (spec 052), posto pelo laco: os verificadores o conferem."""
+    ficha_no_inicio: Ficha | None = None
+    """A ficha do estado carregado no comeco da rodada (spec 066), antes dos ganchos e das
+    ferramentas: se a ficha de agora e igual, o cliente nao deu informacao nova. None fora do
+    laco."""
 
 
 @dataclass(frozen=True, slots=True)

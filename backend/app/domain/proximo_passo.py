@@ -128,6 +128,9 @@ class SituacaoTurno:
     proposta_apresentada: bool = False
     acordo: bool = False
     pedido_confirmado: bool = False
+    pergunta_livre: bool = False
+    """Spec 066: o cliente perguntou ou so comentou (nada novo na ficha), a resposta anterior da IA
+    teve pergunta e o passo nao e o do preco travado: a pergunta do objetivo fica opcional."""
     pedido_pendente: str | None = None
     """O que o cliente escreveu antes de dizer o nome, quando a 1a mensagem foi respondida so pela
     abertura (EQ-435): o objetivo do modelo diz o que ele ja escreveu, para a IA registrar antes de
@@ -148,9 +151,13 @@ class Objetivo:
     """Passo de estoque vindo da ficha com o estoque ainda nao consultado: o texto manda chamar
     `consultar_estoque` antes (orientacao de fluxo)."""
 
+    pergunta_opcional: bool = False
+    """Spec 066: a IA responde primeiro o que o cliente perguntou ou comentou e so faz a pergunta
+    do passo se couber (so com passo diferente de `NENHUM`)."""
+
     @property
     def cobra_pergunta(self) -> bool:
-        return self.passo is not Passo.NENHUM
+        return self.passo is not Passo.NENHUM and not self.pergunta_opcional
 
     @property
     def proibe_pergunta(self) -> bool:
@@ -288,6 +295,7 @@ def _objetivo(
         detalhe=d,
         motivo=motivo,
         adiado=adiado,
+        pergunta_opcional=s.pergunta_livre and passo is not Passo.NENHUM,
         consultar_estoque_antes=(
             da_ficha and passo in _PASSOS_DE_ESTOQUE and not s.estoque_consultado
         ),
@@ -524,6 +532,10 @@ _DESCRICAO_SEM_PERGUNTA: Final[dict[MotivoSemPergunta, str]] = {
     ),
     MotivoSemPergunta.DESPEDIDA: "o cliente está se despedindo: despeça-se sem puxar assunto novo",
 }
+PERGUNTA_OPCIONAL: Final = (
+    "Responda primeiro o que o cliente perguntou ou comentou; a pergunta abaixo é opcional nesta "
+    "resposta: faça-a só se couber."
+)
 _COMO_PERGUNTAR: Final = (
     "Pergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): "
 )
@@ -577,4 +589,5 @@ def texto_do_objetivo(o: Objetivo) -> str:
             f"\nAs opções que a loja tem: {opcoes}. "
             "Ofereça todas estas opções, sem deixar nenhuma de fora."
         )
-    return f'{cabeca}\n{_COMO_PERGUNTAR}"{o.pergunta_modelo}"'
+    opcional = f"\n{PERGUNTA_OPCIONAL}" if o.pergunta_opcional else ""
+    return f'{cabeca}{opcional}\n{_COMO_PERGUNTAR}"{o.pergunta_modelo}"'

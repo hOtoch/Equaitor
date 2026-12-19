@@ -494,6 +494,7 @@ class _Turno:
             nome_perfil=conversa.nome_perfil,
             conversa_ja_respondida=self._conversa_ja_respondida,
             objetivo=self._objetivo,
+            ficha_no_inicio=(self._estado_antes or self._estado).ficha,
         )
 
     def _decidir(self) -> Objetivo:
@@ -518,6 +519,7 @@ class _Turno:
                     "origem": origem_do_objetivo(o, candidatos),
                     "modo": o.modo.value,
                     "motivo": None if o.motivo is None else o.motivo.value,
+                    "pergunta_opcional": o.pergunta_opcional,
                 },
             )
         )

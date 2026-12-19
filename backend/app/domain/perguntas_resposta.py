@@ -94,6 +94,29 @@ def perguntas_da_resposta(texto: str) -> list[str]:
     return perguntas
 
 
+_SAUDACAO_CURTA: Final = re.compile(
+    r"^(?:(?:oi+|ol[aá]|opa|e a[ií]|eai|bom dia|boa tarde|boa noite|mas)\b[\s,!.:;-]*)+",
+    re.IGNORECASE,
+)
+_ABRE_PERGUNTA_DO_CLIENTE: Final = re.compile(
+    r"^(?:qual|quais|quanto|quantos|quanta|quantas|como|onde|quando|tem|é|será|sera|por ?que"
+    r"|e o|e a|e os|e as)\b",
+    re.IGNORECASE,
+)
+_INTERROGACAO: Final = re.compile(r"\?(?:\s|$)")
+
+
+def e_pergunta_do_cliente(texto: str) -> bool:
+    """A fala do cliente pergunta algo (spec 066): tem "?" (o de uma URL, `a?id=3`, nao conta) ou
+    comeca, depois de uma saudacao curta, com palavra de pergunta ("qual", "quanto", "como",
+    "onde", "quando", "tem", "é", "será", "por que", "e o", "e a")."""
+    corpo = texto.strip()
+    if _INTERROGACAO.search(corpo):
+        return True
+    sem_saudacao = _SAUDACAO_CURTA.sub("", corpo)
+    return _ABRE_PERGUNTA_DO_CLIENTE.match(sem_saudacao) is not None
+
+
 def mais_de_uma_pergunta(texto: str) -> bool:
     """Duas perguntas ou mais; o cumprimento curto ("tudo bem?") e cortesia e nao conta."""
     reais = [p for p in perguntas_da_resposta(texto) if not e_pergunta_de_cumprimento(p)]
