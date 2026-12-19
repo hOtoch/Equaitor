@@ -17,13 +17,7 @@ from app.domain.catalogo import (
     inferir_marca,
     normalizar_cor,
 )
-from app.domain.cores import (
-    cor_ao_cliente,
-    familia_da_cor,
-    formatar_lista_cores,
-    juntar_em_frase,
-    lista_de_cores,
-)
+from app.domain.cores import cor_ao_cliente, familia_da_cor
 from app.domain.estoque import (
     BateriaDaCor,
     Condicao,
@@ -35,7 +29,7 @@ from app.domain.estoque import (
     resolver_modelo,
 )
 from app.domain.pagamento import PixDinheiro, calcular_pagamento
-from app.domain.preco_aparelho import deve_perguntar_uso, frase_assumida, opcao_mais_cara
+from app.domain.preco_aparelho import deve_perguntar_uso, opcao_mais_cara
 from app.domain.preferencia import CampoPreferencia, resolver_sem_preferencia
 from app.domain.proximo_passo import Candidato, Passo
 from app.domain.recomendacao import formatar_orcamento, teto_da_busca
@@ -130,18 +124,36 @@ def _acima_do_orcamento(orcamento: Dinheiro) -> dict[str, Any]:
 
 
 _MAX_OPCOES = 3
-"""Opções (sku) e capacidades por resposta; o resto vira a frase `outras`. Cores não têm limite:
-vão todas, em lista, no `texto_pronto` (spec 023)."""
+"""Opcoes (sku) e capacidades por resposta; o resto vira `outras_opcoes` e `outras_capacidades`.
+Cores nao tem limite: vao todas em `cores` (spec 023)."""
 
+_COMO_LISTAR = (
+    "Com duas opções, diga as duas juntas, em frase corrida, como o vendedor fala; com três ou "
+    "mais, escreva a lista em tópicos, uma por linha. A pergunta da etapa vem no fim, a do "
+    "objetivo do turno."
+)
 _INSTRUCAO_ATE_3 = (
     "Regra desta resposta (vale mais que qualquer orientação de listar todas): apresente no "
-    "máximo 3 opções, as listadas. Se houver `outras` (frase pronta) ou "
-    "`outras_capacidades` (quantas ficaram de fora), diga ao cliente que existem "
-    "mais, sem listar mais nada e sem esconder que existem."
+    "máximo 3 opções, as listadas. Se houver `outras_opcoes` ou `outras_capacidades` (quantas "
+    "ficaram de fora), diga ao cliente que existem mais, sem listar mais nada e sem esconder que "
+    f"existem. {_COMO_LISTAR}"
 )
-_INSTRUCAO_LISTA_DE_CORES = (
-    "O texto_pronto traz a lista com todas as cores, uma por linha: use a lista inteira. Não "
-    "corte a lista, não junte as cores numa só linha e não invente cor que não esteja nela."
+_INSTRUCAO_CORES = (
+    "`cores` traz todas as cores da capacidade: use todas, não corte a lista e não invente cor "
+    "que não esteja nela; a cor que aparece em mais de uma condição entra uma vez só. Se vier "
+    "`nao_tem`, diga que não tem essa(s) cor(es) nessa versão e então diga as que existem. Se "
+    "vier `condicao_unica: seminovo`, diga antes que dessa capacidade só tem o seminovo. "
+    + _COMO_LISTAR
+)
+_BATERIA_POR_COR_NAS_CORES = (
+    " O cliente pediu a bateria: com `baterias_por_cor`, ponha a bateria de cada cor na linha dela "
+    "(uma linha por cor, mesmo com duas cores); cor sem percentual (lista vazia) é bateria "
+    "confirmada pelo vendedor na loja."
+)
+_BATERIA_POR_COR_NAS_CONDICOES = (
+    " O cliente pediu a bateria: depois da frase, uma linha por cor com a bateria dos seminovos "
+    "(`baterias_por_cor`); cor sem percentual (lista vazia) é bateria confirmada pelo vendedor na "
+    "loja."
 )
 
 _COR_A_CONFIRMAR = (
@@ -155,8 +167,9 @@ _INSTRUCAO_USO = (
     "para listar as capacidades; se ele pular o assunto, siga sem voltar a ele."
 )
 _INSTRUCAO_CONDICOES = (
-    "O texto_pronto traz a frase das condições. Não acrescente detalhe do aparelho: a próxima "
-    "etapa vem depois da escolha."
+    "`condicoes` traz o que há na capacidade (novo e seminovo): diga em frase corrida, com o "
+    "modelo, a capacidade e, se vier `cor_unica`, a cor. Não acrescente detalhe do aparelho: a "
+    "próxima etapa vem depois da escolha. A pergunta da etapa vem no fim, a do objetivo do turno."
 )
 
 
@@ -205,28 +218,12 @@ _INSTRUCAO_SEM_BATERIA = (
 
 _INSTRUCAO_SEM_BATERIA_POR_COR = (
     "O vendedor confirma na loja a saúde da bateria destes seminovos (nenhuma cor traz o dado no "
-    "cadastro; o texto_pronto já diz isso): diga ao cliente; não invente percentual."
+    "cadastro): diga ao cliente; não invente percentual."
 )
-
-
-def _texto_da_bateria(bateria: BateriaDaCor) -> str:
-    """'bateria 90%', 'bateria 92% ou 85%' ou, sem o dado, 'bateria confirmada na loja'."""
-    if not bateria.baterias:
-        return "bateria confirmada na loja"
-    return "bateria " + " ou ".join(f"{p}%" for p in bateria.baterias)
-
-
-_FRASE_SEM_BATERIA = "A bateria dos seminovos é confirmada pelo vendedor na loja."
-"""Nenhuma cor traz o dado: uma frase so, em vez de 'confirmada na loja' em cada linha."""
 
 
 def _nenhuma_com_o_dado(baterias: tuple[BateriaDaCor, ...]) -> bool:
     return bool(baterias) and not any(b.baterias for b in baterias)
-
-
-def _linhas_da_bateria(baterias: tuple[BateriaDaCor, ...]) -> str:
-    """Uma linha por cor: '• White Titanium: bateria 90%'."""
-    return "\n".join(f"• {b.cor}: {_texto_da_bateria(b)}" for b in baterias)
 
 
 def _sem_bateria(item: ItemEstoque) -> bool:
@@ -297,11 +294,6 @@ def _resumo_capacidades(itens: list[ItemEstoque]) -> list[dict[str, Any]]:
 def _e(frases: list[str]) -> str:
     """'a', 'a e b', 'a, b e c'."""
     return frases[0] if len(frases) == 1 else ", ".join(frases[:-1]) + " e " + frases[-1]
-
-
-def _outras(restantes: list[str]) -> dict[str, str]:
-    """A frase curta (montada pelo código) das opções que ficaram de fora; nada se não houver."""
-    return {"outras": f"também tem {_e(restantes)}"} if restantes else {}
 
 
 def _resumo_cores(itens: list[ItemEstoque]) -> list[dict[str, Any]]:
@@ -417,14 +409,26 @@ def _ordem_opcoes(itens: list[ItemEstoque]) -> list[ItemEstoque]:
     )
 
 
-def _descricao_opcao(item: ItemEstoque, bateria: bool = True) -> str:
-    if item.condicao is Condicao.NOVO:
-        return "novo"
-    if not bateria:
-        return "seminovo"
-    if item.bateria_pct is None:
-        return "seminovo com a bateria confirmada na loja"
-    return f"seminovo com {item.bateria_pct}% de bateria"
+def _outra_opcao(item: ItemEstoque, bateria: bool = True) -> dict[str, Any]:
+    """Uma opcao que ficou de fora da lista (so fatos): a condicao e, do seminovo com a bateria
+    a mostrar, a bateria (`None` = o vendedor confirma na loja)."""
+    outra: dict[str, Any] = {"condicao": item.condicao.value}
+    if bateria and item.condicao is Condicao.SEMINOVO:
+        outra["bateria_pct"] = item.bateria_pct
+    return outra
+
+
+def _assumida(campo: CampoPreferencia, item: ItemEstoque) -> dict[str, Any]:
+    """O que o codigo escolheu no "tanto faz" do cliente (spec 037), so como dado: o campo, a
+    escolha e, na condicao, a outra (que ele pode pedir)."""
+    if campo is CampoPreferencia.CONDICAO:
+        outra = Condicao.SEMINOVO if item.condicao is Condicao.NOVO else Condicao.NOVO
+        return {"campo": "condicao", "escolhida": item.condicao.value, "outra": outra.value}
+    if campo is CampoPreferencia.CAPACIDADE:
+        return {"campo": "capacidade", "escolhida": str(item.capacidade)}
+    if campo is CampoPreferencia.COR:
+        return {"campo": "cor", "escolhida": cor_ao_cliente(item.cor or "")}
+    raise ValueError(f"assumida nao se aplica ao campo {campo.value}")
 
 
 def _etapa_capacidades(itens: list[ItemEstoque], aviso: str = "") -> dict[str, Any]:
@@ -452,15 +456,14 @@ def _etapa_cores(
     capacidade: Capacidade,
     aviso: str = "",
     unica: bool = False,
-    nao_tem: str = "",
+    nao_tem: list[str] | None = None,
     condicao_unica: Condicao | None = None,
     baterias: tuple[BateriaDaCor, ...] = (),
 ) -> dict[str, Any]:
-    """Todas as cores da capacidade, em lista pronta (`texto_pronto`). `nao_tem`: a(s) cor(es) que
-    o cliente pediu e nao existe(m): o texto diz isso e lista as que existem (spec 023).
-    `condicao_unica`: so ha uma condicao e o cliente nao a disse: vai no campo `condicao_unica`, e o
-    texto a diz antes da lista quando e o seminovo. `baterias`: o cliente pediu a bateria; cada cor
-    com seminovo traz a sua na propria linha da lista (spec 050)."""
+    """Todas as cores da capacidade, so como dado (`cores`: cor, condicao e unidades; a IA monta a
+    frase ou a lista, spec 065). `nao_tem`: a(s) cor(es) que o cliente pediu e nao existe(m).
+    `condicao_unica`: so ha uma condicao e o cliente nao a disse. A bateria por cor e
+    `baterias_por_cor`, acrescentada pela consulta quando o cliente a pediu (spec 050)."""
     ja_dito = "Esta é a única capacidade do modelo; avise o cliente. " if unica else ""
     todas = _resumo_cores(itens)
     if not todas:
@@ -476,42 +479,19 @@ def _etapa_cores(
                 "instrucao_cor e o atendimento."
             ),
         }
-    cores = lista_de_cores(itens)
-    lista = formatar_lista_cores(cores)
-    if _nenhuma_com_o_dado(baterias):
-        lista = f"{lista}\n{_FRASE_SEM_BATERIA}"
-    elif baterias:
-        por_cor = {b.cor: b for b in baterias}
-        lista = "\n".join(
-            f"• {c}: {_texto_da_bateria(por_cor[c])}" if c in por_cor else f"• {c}" for c in cores
-        )
-    # duas cores, sem a bateria pedida: o vendedor fala numa frase (spec 063); com a bateria, a
-    # lista traz uma linha por cor
-    if len(cores) == 2 and not baterias:
-        frase = juntar_em_frase(cores)
-        corpo = (
-            f"Não temos {nao_tem} nessa versão, mas temos nas cores {frase}."
-            if nao_tem
-            else f"Tem nas cores {frase}."
-        )
-    elif nao_tem:
-        corpo = f"Não temos {nao_tem} nessa versão, mas temos:\n{lista}"
-    else:
-        corpo = lista
-    if condicao_unica is Condicao.SEMINOVO:
-        # so o seminovo: o cliente precisa saber que nao e novo (so novo e o esperado, nao se diz)
-        corpo = f"Dessa capacidade tenho só o seminovo.\n{corpo}"
     etapa: dict[str, Any] = {
         "etapa": "cores",
+        "modelo": _nome_exibicao(itens[0].modelo),
         "capacidade": str(capacidade),
         "cores": todas,
-        "texto_pronto": corpo,
         "mensagem": (
-            f"{aviso}{ja_dito}O texto_pronto traz todas as cores da capacidade {capacidade}. "
+            f"{aviso}{ja_dito}Estas são todas as cores da capacidade {capacidade}. "
             "Depois que ele escolher, chame consultar_estoque de novo com a capacidade e a cor "
             "escolhidas."
         ),
     }
+    if nao_tem:
+        etapa["nao_tem"] = list(nao_tem)
     if condicao_unica is not None:
         etapa["condicao_unica"] = condicao_unica.value
     return etapa
@@ -529,36 +509,29 @@ def _etapa_condicoes(
     itens: list[ItemEstoque],
     capacidade: Capacidade,
     aviso: str = "",
-    baterias: tuple[BateriaDaCor, ...] = (),
 ) -> dict[str, Any]:
-    """Novo e seminovo na capacidade escolhida (spec 037). Sem bateria,
-    sem preco, sem escassez; a cor entra no texto quando e uma so. Com `baterias` (o cliente pediu a
-    bateria), uma linha por cor com seminovo entre a frase e a pergunta (spec 050)."""
+    """Novo e seminovo na capacidade escolhida (spec 037), so como dado: o modelo, a capacidade, as
+    condicoes com as unidades e a cor, quando e uma so. Sem preco, sem escassez. A bateria por cor
+    (se o cliente a pediu) e `baterias_por_cor`, acrescentada pela consulta (spec 050)."""
     unidades: dict[Condicao, int] = {}
     for i in itens:
         unidades[i.condicao] = unidades.get(i.condicao, 0) + i.quantidade
-    cor = _cor_unica(itens)
-    nome = f"{_nome_exibicao(itens[0].modelo)} {capacidade}" + (f" {cor}" if cor else "")
-    frase = f"Tenho o {nome} nas condições novo e seminovo."
-    if _nenhuma_com_o_dado(baterias):
-        linhas = f" {_FRASE_SEM_BATERIA}\n"
-    elif baterias:
-        linhas = f"\nA bateria dos seminovos, por cor:\n{_linhas_da_bateria(baterias)}\n"
-    else:
-        linhas = " "
-    return {
+    etapa: dict[str, Any] = {
         "etapa": "condicoes",
+        "modelo": _nome_exibicao(itens[0].modelo),
         "capacidade": str(capacidade),
         "condicoes": [
             {"condicao": c.value, "unidades": n}
             for c, n in sorted(unidades.items(), key=lambda par: _ordem_condicao(par[0]))
         ],
-        "texto_pronto": f"{frase}{linhas}".rstrip(),
         "mensagem": (
-            f"{aviso}O texto_pronto traz as condições disponíveis. Depois que ele escolher, "
+            f"{aviso}Estas são as condições disponíveis. Depois que ele escolher, "
             "chame consultar_estoque de novo com a capacidade e a condição escolhidas."
         ),
     }
+    if (cor := _cor_unica(itens)) is not None:
+        etapa["cor_unica"] = cor
+    return etapa
 
 
 async def _consultar_estoque(
@@ -714,12 +687,12 @@ async def _consultar_estoque(
             for i in todos
             if capacidade in (None, i.capacidade) and condicao in (None, i.condicao)
         ]
-        faltou = _e(pedidas) if pedidas else str(cor)
+        faltou = pedidas if pedidas else [str(cor)]
         if capacidade is not None:
             etapa = _etapa_cores(
                 da_capacidade,
                 capacidade,
-                f"Não há a cor {faltou} nessa capacidade. ",
+                f"Não há a cor {_e(faltou)} nessa capacidade. ",
                 nao_tem=faltou,
                 baterias=baterias_cor,
             )
@@ -727,7 +700,7 @@ async def _consultar_estoque(
             etapa, unica = _etapa_apos_filtros(
                 da_capacidade,
                 None,
-                aviso=f"Não há a cor {faltou} neste modelo. ",
+                aviso=f"Não há a cor {_e(faltou)} neste modelo. ",
                 nao_tem=faltou,
                 condicao_dita=condicao_dita,
                 baterias=baterias_cor,
@@ -826,8 +799,16 @@ async def _consultar_estoque(
         elif baterias := _baterias_dos_seminovos(itens):
             conteudo["baterias_seminovos"] = baterias  # sem cor informada: so a lista anonima
         exibidos = [i for i in itens if i.condicao is Condicao.SEMINOVO]
+        if por_cor:
+            conteudo["instrucao"] = conteudo.get("instrucao", "") + (
+                _BATERIA_POR_COR_NAS_CORES
+                if conteudo["etapa"] == "cores"
+                else _BATERIA_POR_COR_NAS_CONDICOES
+            )
+            if _nenhuma_com_o_dado(baterias_cor):
+                conteudo["bateria_confirmada_na_loja"] = True
     if assumidas:
-        conteudo["assumida"] = " ".join(frase_assumida(c, i) for c, i in assumidas)
+        conteudo["assumida"] = [_assumida(c, i) for c, i in assumidas]
     if any(not _informada(i) for i in exibidos):
         conteudo["cor_a_confirmar"] = True
         conteudo["instrucao_cor"] = _COR_A_CONFIRMAR
@@ -991,7 +972,7 @@ def _resolver_preferencias(
     """O cliente disse "tanto faz" (ou ignorou a pergunta): o codigo escolhe, e a escolha e a
     opcao mais cara (spec 037) na capacidade, na condicao e na cor; na bateria, a maior. So
     resolve o que ficou em aberto nesta consulta. Devolve os itens que sobram e, por campo
-    assumido, o item que ele escolheu (para a meia frase `assumida`)."""
+    assumido, o item que ele escolheu (para o dado `assumida`)."""
     restantes = [i for i in itens if i.disponivel]
     if not restantes:
         return itens, []
@@ -1034,17 +1015,18 @@ def _instrucao_preferencia(campos: frozenset[CampoPreferencia]) -> str:
     return (
         f"O cliente deixou {texto} a seu critério (tanto faz) e o sistema já escolheu: não volte "
         "a esse assunto. Aceite a resposta e diga ao cliente o que foi separado (se vier "
-        "`assumida`, use-a)."
+        "`assumida`, diga qual foi a opção e que ele pode pedir a outra)."
     )
 
 
 def _opcoes_visiveis(itens: list[ItemEstoque], bateria: bool = True) -> dict[str, Any]:
-    """Ate 3 opcoes (novos primeiro, seminovos pela bateria) e a frase das que ficaram de fora."""
+    """Ate 3 opcoes (novos primeiro, seminovos pela bateria) e, se sobrar, as que ficaram de fora
+    em `outras_opcoes` (so condicao e bateria)."""
     ordenados = _ordem_opcoes(itens)
-    return {
-        "opcoes": [_opcao(i, bateria) for i in ordenados[:_MAX_OPCOES]],
-        **_outras([_descricao_opcao(i, bateria) for i in ordenados[_MAX_OPCOES:]]),
-    }
+    visiveis: dict[str, Any] = {"opcoes": [_opcao(i, bateria) for i in ordenados[:_MAX_OPCOES]]}
+    if resto := ordenados[_MAX_OPCOES:]:
+        visiveis["outras_opcoes"] = [_outra_opcao(i, bateria) for i in resto]
+    return visiveis
 
 
 def _baterias_dos_seminovos(itens: list[ItemEstoque]) -> list[int | None]:
@@ -1059,6 +1041,9 @@ def _instrucao_de_opcoes(conteudo: dict[str, Any]) -> None:
     if conteudo.get("etapa") == "condicoes":
         conteudo["instrucao"] = _INSTRUCAO_CONDICOES
         return
+    if conteudo.get("etapa") == "cores" and conteudo.get("cores"):
+        conteudo["instrucao"] = _INSTRUCAO_CORES
+        return
     listadas = [
         *conteudo.get("capacidades", []),
         *conteudo.get("cores", []),
@@ -1066,9 +1051,7 @@ def _instrucao_de_opcoes(conteudo: dict[str, Any]) -> None:
     ]
     if not listadas:
         return
-    conteudo["instrucao"] = (
-        _INSTRUCAO_LISTA_DE_CORES if "texto_pronto" in conteudo else _INSTRUCAO_ATE_3
-    )
+    conteudo["instrucao"] = _INSTRUCAO_ATE_3
 
 
 def _como_item(linha: Any) -> ItemEstoque:
@@ -1138,7 +1121,7 @@ def _etapa_apos_filtros(
     itens: list[ItemEstoque],
     capacidade: Capacidade | None,
     aviso: str = "",
-    nao_tem: str = "",
+    nao_tem: list[str] | None = None,
     condicao_dita: bool = True,
     baterias: tuple[BateriaDaCor, ...] = (),
 ) -> tuple[dict[str, Any], Capacidade | None]:
@@ -1155,7 +1138,7 @@ def _etapa_apos_filtros(
         capacidade = unica = next(iter(capacidades))
     condicoes = {i.condicao for i in itens}
     if len(condicoes) > 1 and not condicao_dita:
-        return _etapa_condicoes(itens, capacidade, aviso, baterias), unica
+        return _etapa_condicoes(itens, capacidade, aviso), unica
     if len({_chave_cor(i) for i in itens}) > 1:
         etapa_cores = _etapa_cores(
             itens,

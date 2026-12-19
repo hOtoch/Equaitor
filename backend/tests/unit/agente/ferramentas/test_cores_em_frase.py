@@ -1,8 +1,9 @@
-"""Duas cores numa frase, tres ou mais em lista (spec 063, EQ-489).
+"""Duas cores numa frase, tres ou mais em lista (spec 063, EQ-489; spec 065, EQ-504).
 
 Conversas modelo do dono (2026-12-17): com duas opcoes o vendedor fala numa frase ("Tem nas cores
-preto e branco"), nao em lista. So o texto de cores muda; com tres ou mais, ou com a bateria
-pedida (uma linha por cor), a lista segue como antes.
+preto e branco"), nao em lista. Desde a spec 065 quem escreve e a IA: o resultado do
+`consultar_estoque` traz so as cores (e a bateria por cor, quando pedida) e a instrucao manda a
+frase com duas opcoes e a lista com tres ou mais.
 """
 
 from __future__ import annotations
@@ -39,7 +40,11 @@ async def _estoque(
 # --- consultar_estoque -------------------------------------------------------------------------
 
 
-async def test_duas_cores_viram_uma_frase() -> None:
+def _cores(r: ResultadoFerramenta) -> list[str]:
+    return [x["cor"] for x in r.conteudo["cores"]]
+
+
+async def test_duas_cores_a_instrucao_pede_a_frase() -> None:
     r = await _estoque(
         [
             item("A", MODELO, 256, "Black Titanium", 9000, qtd=3),
@@ -47,20 +52,22 @@ async def test_duas_cores_viram_uma_frase() -> None:
         ]
     )
     assert r.conteudo["etapa"] == "cores"
-    assert r.conteudo["texto_pronto"] == "Tem nas cores Black Titanium e White Titanium."
+    assert "texto_pronto" not in r.conteudo
+    assert _cores(r) == ["Black Titanium", "White Titanium"]
+    assert "Com duas opções, diga as duas juntas, em frase corrida" in r.conteudo["instrucao"]
 
 
-async def test_duas_cores_comuns_em_portugues_na_frase() -> None:
+async def test_duas_cores_comuns_vem_em_portugues() -> None:
     r = await _estoque(
         [
             item("A", "iPhone 16", 128, "Black", 4800, qtd=5),
             item("B", "iPhone 16", 128, "White", 4800),
         ]
     )
-    assert r.conteudo["texto_pronto"] == "Tem nas cores Preto e Branco."
+    assert _cores(r) == ["preto", "branco"]
 
 
-async def test_tres_cores_ou_mais_continuam_em_lista() -> None:
+async def test_tres_cores_ou_mais_a_instrucao_pede_a_lista_em_topicos() -> None:
     r = await _estoque(
         [
             item("A", "iPhone 16", 128, "Black", 4800, qtd=5),
@@ -68,10 +75,12 @@ async def test_tres_cores_ou_mais_continuam_em_lista() -> None:
             item("C", "iPhone 16", 128, "Pink", 4800, qtd=3),
         ]
     )
-    assert r.conteudo["texto_pronto"] == "- Preto\n- Branco\n- Rosa"
+    assert _cores(r) == ["preto", "branco", "rosa"]
+    assert "texto_pronto" not in r.conteudo
+    assert "três ou mais, escreva a lista em tópicos, uma por linha" in r.conteudo["instrucao"]
 
 
-async def test_cor_pedida_inexistente_com_duas_outras_vai_numa_frase() -> None:
+async def test_cor_pedida_inexistente_vem_em_nao_tem_com_duas_outras() -> None:
     r = await _estoque(
         [
             item("A", "iPhone 16", 128, "Black", 4800, qtd=5),
@@ -79,13 +88,11 @@ async def test_cor_pedida_inexistente_com_duas_outras_vai_numa_frase() -> None:
         ],
         entrada={"cor": "rosa"},
     )
-    assert (
-        r.conteudo["texto_pronto"]
-        == "Não temos rosa nessa versão, mas temos nas cores Preto e Branco."
-    )
+    assert r.conteudo["nao_tem"] == ["rosa"]
+    assert _cores(r) == ["preto", "branco"]
 
 
-async def test_cor_pedida_inexistente_com_tres_outras_continua_em_lista() -> None:
+async def test_cor_pedida_inexistente_vem_em_nao_tem_com_tres_outras() -> None:
     r = await _estoque(
         [
             item("A", "iPhone 16", 128, "Black", 4800, qtd=5),
@@ -94,12 +101,11 @@ async def test_cor_pedida_inexistente_com_tres_outras_continua_em_lista() -> Non
         ],
         entrada={"cor": "rosa"},
     )
-    assert r.conteudo["texto_pronto"] == (
-        "Não temos rosa nessa versão, mas temos:\n- Preto\n- Branco\n- Azul"
-    )
+    assert r.conteudo["nao_tem"] == ["rosa"]
+    assert _cores(r) == ["preto", "branco", "azul"]
 
 
-async def test_so_seminovo_com_duas_cores_diz_o_seminovo_e_a_frase() -> None:
+async def test_so_seminovo_com_duas_cores_traz_a_condicao_unica() -> None:
     r = await _estoque(
         [
             item("A", "iPhone 15", 128, "Black", 3500, condicao=SEMI, bateria=90),
@@ -108,9 +114,8 @@ async def test_so_seminovo_com_duas_cores_diz_o_seminovo_e_a_frase() -> None:
         entrada={"capacidade": "128GB"},
     )
     assert r.conteudo["condicao_unica"] == "seminovo"
-    assert r.conteudo["texto_pronto"] == (
-        "Dessa capacidade tenho só o seminovo.\nTem nas cores Preto e Rosa."
-    )
+    assert _cores(r) == ["preto", "rosa"]
+    assert "só tem o seminovo" in r.conteudo["instrucao"]
 
 
 def test_etapa_so_seminovo_com_duas_cores_e_cor_inexistente() -> None:
@@ -119,15 +124,15 @@ def test_etapa_so_seminovo_com_duas_cores_e_cor_inexistente() -> None:
         item("B", "iPhone 15", 128, "Pink", 3500, condicao=SEMI, bateria=92),
     ]
     etapa = estoque._etapa_cores(
-        itens, Capacidade(128), nao_tem="verde", condicao_unica=Condicao.SEMINOVO
+        itens, Capacidade(128), nao_tem=["verde"], condicao_unica=Condicao.SEMINOVO
     )
-    assert etapa["texto_pronto"] == (
-        "Dessa capacidade tenho só o seminovo.\n"
-        "Não temos verde nessa versão, mas temos nas cores Preto e Rosa."
-    )
+    assert "texto_pronto" not in etapa
+    assert etapa["nao_tem"] == ["verde"]
+    assert etapa["condicao_unica"] == "seminovo"
+    assert [x["cor"] for x in etapa["cores"]] == ["preto", "rosa"]
 
 
-async def test_duas_cores_com_a_bateria_pedida_ficam_em_lista_por_cor() -> None:
+async def test_duas_cores_com_a_bateria_pedida_trazem_a_bateria_por_cor() -> None:
     itens = [
         item("N-A", "iPhone 15", 128, "Black", 4200, qtd=2),
         item("N-B", "iPhone 15", 128, "Pink", 4200, qtd=2),
@@ -139,10 +144,10 @@ async def test_duas_cores_com_a_bateria_pedida_ficam_em_lista_por_cor() -> None:
         fala="o seminovo tem quanto de bateria?",
         entrada={"capacidade": "128GB", "condicao": "seminovo", "ver_bateria": True},
     )
-    linhas = r.conteudo["texto_pronto"].splitlines()
-    assert "• Preto: bateria 90%" in linhas
-    assert "• Rosa: bateria 88%" in linhas
-    assert "Tem nas cores" not in r.conteudo["texto_pronto"]
+    por_cor = {b["cor"]: b["baterias"] for b in r.conteudo["baterias_por_cor"]}
+    assert por_cor == {"Preto": [90], "Rosa": [88]}
+    assert "texto_pronto" not in r.conteudo
+    assert "uma linha por cor, mesmo com duas cores" in r.conteudo["instrucao"]
 
 
 # --- consultar_preco (pedir a cor) -------------------------------------------------------------

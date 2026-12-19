@@ -110,36 +110,40 @@ def _oito_cores() -> list[ItemEstoque]:
     ]
 
 
-async def test_oito_cores_vao_todas_no_texto_pronto_em_lista() -> None:
+async def test_oito_cores_vao_todas_em_cores() -> None:
     amb = await _ambiente(_oito_cores())
     c = (await _consultar(amb, capacidade="128GB")).conteudo
     assert c["etapa"] == "cores"
     assert len(c["cores"]) == 8
     assert "outras_cores" not in c and "outras" not in c and "lista_completa" not in c
-    linhas = c["texto_pronto"].splitlines()
-    assert [ln for ln in linhas if ln.startswith("- ")] == [
-        "- Preto",
-        "- Branco",
-        "- Rosa",
-        "- Teal",
-        "- Ultramarine",
-        "- Vermelho",
-        "- Amarelo",
-        "- Cinza",
-    ]
-    assert linhas[-1] == "- Cinza"  # so a lista: a pergunta da cor e do objetivo (spec 052)
-    assert "?" not in c["texto_pronto"]
-    assert "texto_pronto" in c["instrucao"] and "3 opções" not in c["instrucao"]
+    assert [x["cor"] for x in c["cores"]] == [
+        "preto",
+        "branco",
+        "rosa",
+        "Teal",
+        "Ultramarine",
+        "vermelho",
+        "amarelo",
+        "cinza",
+    ]  # so os dados: a lista em topicos e a pergunta (do objetivo do turno) sao da IA (spec 065)
+    assert "texto_pronto" not in c and "texto_pronto" not in c["instrucao"]
+    assert "3 opções" not in c["instrucao"] and "uma por linha" in c["instrucao"]
     assert "mais 5 cores" not in c["mensagem"]
 
 
-async def test_seis_cores_modelo_todas_no_texto_pronto() -> None:
+async def test_seis_cores_modelo_todas_em_cores() -> None:
     seis = ["Black", "White", "Pink", "Blue", "Green", "Yellow"]
     itens = [item(f"S-{cor}", "iPhone 16", 128, cor, 4800, qtd=9 - n) for n, cor in enumerate(seis)]
     amb = await _ambiente(itens)
     c = (await _consultar(amb, capacidade="128GB")).conteudo
-    em_lista = [ln for ln in c["texto_pronto"].splitlines() if ln.startswith("- ")]
-    assert em_lista == ["- Preto", "- Branco", "- Rosa", "- Azul", "- Verde", "- Amarelo"]
+    assert [x["cor"] for x in c["cores"]] == [
+        "preto",
+        "branco",
+        "rosa",
+        "azul",
+        "verde",
+        "amarelo",
+    ]
 
 
 async def test_cor_com_novo_e_seminovo_aparece_uma_vez_na_lista() -> None:
@@ -152,15 +156,21 @@ async def test_cor_com_novo_e_seminovo_aparece_uma_vez_na_lista() -> None:
     # com novo e seminovo a consulta pergunta a condicao antes das cores (spec 037); a lista de
     # cores com as duas condicoes sai quando a cor pedida nao existe
     c = (await _consultar(amb, capacidade="128GB", cor="Blue")).conteudo
-    # duas cores: numa frase (spec 063); Preto (novo e seminovo) conta uma vez so
-    assert c["texto_pronto"] == "Não temos Blue nessa versão, mas temos nas cores Preto e Rosa."
+    assert c["nao_tem"] == ["Blue"]
+    # Preto tem novo e seminovo: duas entradas (uma por condicao); a instrucao manda citar uma vez
+    assert sorted((x["cor"], x["condicao"]) for x in c["cores"]) == [
+        ("preto", "novo"),
+        ("preto", "seminovo"),
+        ("rosa", "novo"),
+    ]
+    assert "uma vez só" in c["instrucao"]
 
 
 async def test_todas_as_cores_continua_aceito_sem_efeito() -> None:
     amb = await _ambiente(_oito_cores())
     sem = (await _consultar(amb, capacidade="128GB")).conteudo
     com = (await _consultar(amb, capacidade="128GB", todas_as_cores=True)).conteudo
-    assert com["texto_pronto"] == sem["texto_pronto"]
+    assert com["cores"] == sem["cores"]
     assert len(com["cores"]) == 8
     assert "outras_cores" not in com
 
@@ -177,15 +187,9 @@ async def test_cor_pedida_inexistente_diz_que_nao_tem_e_lista_todas() -> None:
     amb = await _ambiente(itens)
     c = (await _consultar(amb, capacidade="128GB", cores=["rosa", "lilás"])).conteudo
     assert c["etapa"] == "cores"
-    linhas = c["texto_pronto"].splitlines()
-    assert linhas[0] == "Não temos rosa e lilás nessa versão, mas temos:"
-    assert [ln for ln in linhas if ln.startswith("- ")] == [
-        "- Preto",
-        "- Branco",
-        "- Teal",
-        "- Azul",
-    ]
-    assert "texto_pronto" in c["instrucao"]
+    assert c["nao_tem"] == ["rosa", "lilás"]
+    assert [x["cor"] for x in c["cores"]] == ["preto", "branco", "Teal", "azul"]
+    assert "nao_tem" in c["instrucao"] and "texto_pronto" not in c["instrucao"]
 
 
 async def test_uma_cor_pedida_inexistente_sem_capacidade_no_modelo_de_uma_capacidade() -> None:
@@ -196,7 +200,8 @@ async def test_uma_cor_pedida_inexistente_sem_capacidade_no_modelo_de_uma_capaci
     amb = await _ambiente(itens)
     c = (await _consultar(amb, cor="rosa")).conteudo
     assert c["etapa"] == "cores"
-    assert c["texto_pronto"] == "Não temos rosa nessa versão, mas temos nas cores Preto e Branco."
+    assert c["nao_tem"] == ["rosa"]
+    assert [x["cor"] for x in c["cores"]] == ["preto", "branco"]
 
 
 async def test_cor_recusada_continua_fora_da_lista() -> None:
@@ -206,8 +211,8 @@ async def test_cor_recusada_continua_fora_da_lista() -> None:
         "consultar_estoque", {"modelo": "iPhone 16", "capacidade": "128GB", "cor": None}, estado
     )
     assert not r.erro, r.conteudo
-    em_lista = [ln for ln in r.conteudo["texto_pronto"].splitlines() if ln.startswith("- ")]
-    assert "- Preto" not in em_lista and len(em_lista) == 7
+    cores = [x["cor"] for x in r.conteudo["cores"]]
+    assert "preto" not in cores and len(cores) == 7
 
 
 async def test_cor_nao_informada_continua_a_confirmar_sem_texto_pronto() -> None:

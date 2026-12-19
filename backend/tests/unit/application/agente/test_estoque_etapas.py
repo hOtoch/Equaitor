@@ -62,7 +62,8 @@ async def test_etapa_condicoes_com_cor_unica_em_portugues_caso_2026_12_14() -> N
         {"condicao": "seminovo", "unidades": 1},
     ]
     # spec 052: so os fatos; a pergunta da condicao vem do objetivo do turno
-    assert c["texto_pronto"] == "Tenho o iPhone 15 256GB rosa nas condições novo e seminovo."
+    assert "texto_pronto" not in c
+    assert (c["modelo"], c["capacidade"], c["cor_unica"]) == ("iPhone 15", "256GB", "rosa")
     assert "pink" not in _tudo(r)
     assert "ultimas_unidades" not in _tudo(r)
     assert "bateria" not in _tudo(r)
@@ -76,8 +77,9 @@ async def test_condicoes_sem_cor_unica_nao_cita_cor() -> None:
     r = await _consultar(amb, capacidade="128GB")
     c = r.conteudo
     assert c["etapa"] == "condicoes"
-    assert c["texto_pronto"].startswith("Tenho o iPhone 15 128GB nas condições novo e seminovo.")
-    assert "rosa" not in c["texto_pronto"] and "preto" not in c["texto_pronto"]
+    assert (c["modelo"], c["capacidade"]) == ("iPhone 15", "128GB")
+    assert "cor_unica" not in c  # duas cores: nenhuma para citar
+    assert "rosa" not in _tudo(r) and "preto" not in _tudo(r)
     assert c["condicoes"] == [
         {"condicao": "novo", "unidades": 5},
         {"condicao": "seminovo", "unidades": 2},
@@ -142,10 +144,10 @@ async def test_uma_condicao_so_segue_para_as_cores_e_diz_qual_e() -> None:
     c = r.conteudo
     assert c["etapa"] == "cores"
     assert c["condicao_unica"] == "novo"  # so novo e o esperado: o texto nao precisa dizer
-    assert "?" not in c["texto_pronto"]  # a pergunta da cor e do objetivo (spec 052)
+    assert "?" not in c["instrucao"]  # a pergunta da cor e do objetivo (spec 052)
 
 
-async def test_so_seminovo_o_texto_diz_antes_da_lista() -> None:
+async def test_so_seminovo_a_instrucao_manda_dizer_antes_da_lista() -> None:
     itens = [
         item("A", "iPhone 15", 128, "Black", 3500, condicao=SEMI, bateria=90),
         item("B", "iPhone 15", 128, "Pink", 3500, condicao=SEMI, bateria=92),
@@ -155,7 +157,7 @@ async def test_so_seminovo_o_texto_diz_antes_da_lista() -> None:
     c = r.conteudo
     assert c["etapa"] == "cores"
     assert c["condicao_unica"] == "seminovo"
-    assert c["texto_pronto"].splitlines()[0] == "Dessa capacidade tenho só o seminovo."
+    assert "só tem o seminovo" in c["instrucao"]
     assert "90" not in json.dumps(c)  # a lista de cores nao leva a bateria
 
 
@@ -180,7 +182,7 @@ async def test_condicao_sem_preferencia_assume_a_mais_cara_e_diz() -> None:
     r = await _consultar(amb, _sem_pref(CampoPreferencia.CONDICAO), capacidade="256GB")
     c = r.conteudo
     assert c["opcao"]["sku"] == "N15-256-PINK"  # o novo custa mais (oferecido: a cor nao foi dita)
-    assert c["assumida"] == "te passo o valor do novo; se preferir o seminovo, me avisa"
+    assert c["assumida"] == [{"campo": "condicao", "escolhida": "novo", "outra": "seminovo"}]
     assert c.get("etapa") != "condicoes"
 
 
@@ -192,7 +194,9 @@ async def test_condicao_assumida_seminovo_mostra_a_bateria() -> None:
     amb = await criar_ambiente(itens)
     r = await _consultar(amb, _sem_pref(CampoPreferencia.CONDICAO), capacidade="256GB")
     assert r.conteudo["opcao"]["sku"] == "S"
-    assert "seminovo" in r.conteudo["assumida"]
+    assert r.conteudo["assumida"] == [
+        {"campo": "condicao", "escolhida": "seminovo", "outra": "novo"}
+    ]
     assert r.conteudo["opcao"]["bateria_pct"] == 90
 
 
@@ -204,9 +208,7 @@ async def test_capacidade_sem_preferencia_assume_a_mais_cara() -> None:
     amb = await criar_ambiente(itens)
     r = await _consultar(amb, _sem_pref(CampoPreferencia.CAPACIDADE))
     assert r.conteudo["opcao"]["sku"] == "B"
-    assert r.conteudo["assumida"] == (
-        "te passo o valor do de 256GB; se preferir outra capacidade, me avisa"
-    )
+    assert r.conteudo["assumida"] == [{"campo": "capacidade", "escolhida": "256GB"}]
     # a opcao so e oferecida (a cor nao foi dita): a ficha nao grava a capacidade nem o sku
     assert r.estado.ficha.interesse.capacidade is None
     assert r.estado.ficha.interesse.sku_estoque_confirmado is None
@@ -220,7 +222,7 @@ async def test_cor_sem_preferencia_assume_a_mais_cara_em_portugues() -> None:
     amb = await criar_ambiente(itens)
     r = await _consultar(amb, _sem_pref(CampoPreferencia.COR), capacidade="128GB")
     assert r.conteudo["sku_confirmado"] == "B"
-    assert r.conteudo["assumida"] == "te passo o valor na cor rosa; se preferir outra, me avisa"
+    assert r.conteudo["assumida"] == [{"campo": "cor", "escolhida": "rosa"}]
 
 
 async def test_sem_assumida_quando_ninguem_ficou_em_aberto() -> None:
@@ -310,18 +312,18 @@ async def test_condicoes_com_o_perfil_da_loja_nao_trazem_pergunta() -> None:
     amb = await criar_ambiente(ITENS_ROSA)
     for loja in (LOJA_DESCONTRAIDA, LOJA_FORMAL):
         r = await _consultar_com(amb, EstadoAtendimento(**loja), capacidade="256GB")
-        assert r.conteudo["texto_pronto"] == (
-            "Tenho o iPhone 15 256GB rosa nas condições novo e seminovo."
-        )
+        assert "texto_pronto" not in r.conteudo
+        assert "?" not in r.conteudo["instrucao"]  # a pergunta e do objetivo do turno
 
 
-async def test_cores_com_o_perfil_da_loja_so_a_lista() -> None:
+async def test_cores_com_o_perfil_da_loja_so_os_dados() -> None:
     amb = await criar_ambiente(ITENS_CORES)
     r = await _consultar_com(
         amb, EstadoAtendimento(**LOJA_DESCONTRAIDA), capacidade="128GB", condicao="novo"
     )
     assert r.conteudo["etapa"] == "cores"
-    assert r.conteudo["texto_pronto"] == "Tem nas cores Preto e Rosa."
+    assert "texto_pronto" not in r.conteudo
+    assert [x["cor"] for x in r.conteudo["cores"]] == ["preto", "rosa"]
 
 
 async def test_capacidades_com_o_perfil_da_loja_nao_trazem_pergunta_pronta() -> None:

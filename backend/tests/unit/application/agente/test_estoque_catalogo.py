@@ -87,8 +87,8 @@ async def test_cores_todas_por_quantidade_em_estoque() -> None:
     assert c["etapa"] == "cores"
     assert len(c["cores"]) == 5  # todas, sem corte (spec 023)
     assert [x["cor"] for x in c["cores"]][:3] == ["Teal", "branco", "Ultramarine"]  # 9, 5, 4
-    assert "outras_cores" not in c and "outras" not in c
-    assert c["texto_pronto"].splitlines()[:3] == ["- Teal", "- Branco", "- Ultramarine"]
+    assert "outras_cores" not in c and "outras" not in c and "outras_opcoes" not in c
+    assert "texto_pronto" not in c
     assert c["total_opcoes"] == 5
 
 
@@ -111,7 +111,12 @@ async def test_opcoes_da_mesma_cor_ate_3_com_outras() -> None:
     assert c["etapa"] == "opcoes"
     assert len(c["opcoes"]) == 3
     assert [o["bateria_pct"] for o in c["opcoes"]] == [99, 95, 90]  # melhores primeiro
-    assert c["outras"] == "também tem seminovo com 85% de bateria e seminovo com 80% de bateria"
+    assert "outras" not in c
+    assert c["outras_opcoes"] == [
+        {"condicao": "seminovo", "bateria_pct": 85},
+        {"condicao": "seminovo", "bateria_pct": 80},
+    ]
+    assert "outras_opcoes" in c["instrucao"]
 
 
 async def test_nunca_mais_de_3_capacidades_ou_opcoes_em_nenhuma_etapa() -> None:

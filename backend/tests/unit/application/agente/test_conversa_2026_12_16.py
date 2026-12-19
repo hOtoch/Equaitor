@@ -85,13 +85,11 @@ async def test_bateria_por_cor_na_etapa_da_condicao() -> None:
         {"cor": "Desert Titanium", "baterias": []},
     ]
     assert "baterias_seminovos" not in r.conteudo
-    linhas = r.conteudo["texto_pronto"].splitlines()
-    assert "• White Titanium: bateria 90%" in linhas
-    assert "• Natural Titanium: bateria 87%" in linhas
-    assert "• Black Titanium: bateria 100%" in linhas
-    assert "• Desert Titanium: bateria confirmada na loja" in linhas
-    assert "?" not in r.conteudo["texto_pronto"]  # so os fatos; a pergunta e do objetivo (052)
-    assert linhas[-1] == "• Desert Titanium: bateria confirmada na loja"
+    # spec 065: sem frase pronta; a IA escreve uma linha por cor a partir de `baterias_por_cor`
+    assert "texto_pronto" not in r.conteudo
+    assert "uma linha por cor" in r.conteudo["instrucao"]
+    assert "?" not in r.conteudo["instrucao"]  # so os fatos; a pergunta e do objetivo (052)
+    assert "bateria_confirmada_na_loja" not in r.conteudo  # tres cores trazem o dado
     assert r.estado.ficha.interesse.condicao is None
 
 
@@ -99,21 +97,21 @@ async def test_bateria_por_cor_na_etapa_das_cores() -> None:
     r, _ = await _no_turno_da_pergunta(
         PERGUNTA, {**BASE, "condicao": "seminovo", "ver_bateria": True}
     )
-    linhas = r.conteudo["texto_pronto"].splitlines()
-    assert "• White Titanium: bateria 90%" in linhas
-    assert "• Desert Titanium: bateria confirmada na loja" in linhas
-    assert "?" not in r.conteudo["texto_pronto"]
-    assert linhas[-1] == "• Desert Titanium: bateria confirmada na loja"
+    assert "texto_pronto" not in r.conteudo
+    por_cor = {b["cor"]: b["baterias"] for b in r.conteudo["baterias_por_cor"]}
+    assert por_cor["White Titanium"] == [90]
+    assert por_cor["Desert Titanium"] == []  # sem o dado: o vendedor confirma na loja
+    assert "?" not in r.conteudo["instrucao"]
 
 
 async def test_sem_aviso_de_bateria_quando_a_cor_tem_o_dado() -> None:
     """A IA negou a bateria de uma cor que a tinha: com o dado em alguma cor nao sai a instrucao
-    de "o vendedor confirma", e so a cor sem o dado diz "confirmada na loja"."""
+    de "o vendedor confirma", e so a cor sem o dado vem com a lista de baterias vazia."""
     r, _ = await _no_turno_da_pergunta(PERGUNTA, {**BASE, "ver_bateria": True})
     assert "instrucao_bateria" not in r.conteudo
-    texto = r.conteudo["texto_pronto"]
-    assert texto.count("confirmada na loja") == 1
-    assert "White Titanium: bateria confirmada" not in texto
+    assert "bateria_confirmada_na_loja" not in r.conteudo
+    sem_o_dado = [b["cor"] for b in r.conteudo["baterias_por_cor"] if not b["baterias"]]
+    assert sem_o_dado == ["Desert Titanium"]
     assert r.estado.bateria_avisada == ()
 
 
@@ -127,11 +125,9 @@ async def test_nenhuma_cor_com_o_dado_manda_avisar_no_plural() -> None:
     assert "seminovos" in r.conteudo["instrucao_bateria"]
     assert "deste seminovo" not in json.dumps(r.conteudo, ensure_ascii=False)
     assert len(r.estado.bateria_avisada) == 2
-    # PRD 050, borda "nenhuma cor tem o dado": uma frase so, sem listar cor por cor
-    texto = r.conteudo["texto_pronto"]
-    assert "A bateria dos seminovos é confirmada pelo vendedor na loja." in texto
-    assert "bateria confirmada na loja" not in texto
-    assert "•" not in texto
+    # PRD 050, borda "nenhuma cor tem o dado": um fato so (`bateria_confirmada_na_loja`)
+    assert r.conteudo["bateria_confirmada_na_loja"] is True
+    assert "texto_pronto" not in r.conteudo
 
 
 def _ctx_do_turno(*textos: str) -> ContextoTurno:
@@ -167,6 +163,7 @@ async def test_pergunta_da_bateria_nao_vira_tanto_faz_no_turno_real() -> None:
     assert "assumida" not in r.conteudo
     assert len(r.conteudo["baterias_por_cor"]) == 4
 
-    texto = r.conteudo["texto_pronto"]
+    assert "texto_pronto" not in r.conteudo
+    texto = "Tenho nas condições novo e seminovo. O seminovo tem bateria de 87% a 100%."
     saida = await repeticao.depois(ctx, entrada.estado, texto, [])
     assert saida.texto == texto

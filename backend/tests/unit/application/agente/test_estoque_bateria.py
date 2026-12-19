@@ -128,7 +128,9 @@ async def test_sem_bateria_minima_nao_ha_aviso_de_minima() -> None:
     r = await _consultar(amb, _consulta("iPhone 15", None))
     assert "aviso_bateria" not in r.conteudo
     assert len(r.conteudo["opcoes"]) == 3  # nunca mais de 3 por resposta
-    assert r.conteudo["outras"] == "também tem seminovo com a bateria confirmada na loja"
+    assert "outras" not in r.conteudo
+    # o quarto, sem o dado: a bateria vem `None` (o vendedor confirma na loja)
+    assert r.conteudo["outras_opcoes"] == [{"condicao": "seminovo", "bateria_pct": None}]
 
 
 async def test_bateria_minima_aceita_inteiro_em_texto_e_recusa_fora_de_0_a_100() -> None:
@@ -262,7 +264,8 @@ async def test_ver_bateria() -> None:
     assert r.conteudo["etapa"] == "condicoes"
     assert r.conteudo["baterias_por_cor"] == [{"cor": "Preto", "baterias": [96, 92, 85]}]
     assert "baterias_seminovos" not in r.conteudo
-    assert "• Preto: bateria 96% ou 92% ou 85%" in r.conteudo["texto_pronto"]
+    assert "texto_pronto" not in r.conteudo
+    assert "baterias_por_cor" in r.conteudo["instrucao"]
     assert "instrucao_bateria" not in r.conteudo
     assert r.estado.bateria_avisada == ()
 
@@ -277,14 +280,13 @@ async def test_ver_bateria_sem_nenhum_dado_avisa_uma_vez() -> None:
     entrada = {**_consulta("iPhone 14", None, condicao=None), "ver_bateria": True}
     r = await _consultar(amb, entrada)
     assert r.conteudo["baterias_por_cor"] == [{"cor": "Preto", "baterias": []}]
-    assert (
-        "A bateria dos seminovos é confirmada pelo vendedor na loja." in r.conteudo["texto_pronto"]
-    )
+    assert "texto_pronto" not in r.conteudo
+    assert r.conteudo["bateria_confirmada_na_loja"] is True
     assert "instrucao_bateria" in r.conteudo
     assert r.estado.bateria_avisada == ("S14-X",)
     de_novo = await amb.rodar("consultar_estoque", entrada, r.estado)
     assert "instrucao_bateria" not in de_novo.conteudo
-    assert "confirmada pelo vendedor na loja" in de_novo.conteudo["texto_pronto"]
+    assert de_novo.conteudo["bateria_confirmada_na_loja"] is True  # o dado vem sempre
 
 
 async def test_ver_bateria_com_a_condicao_dita_mostra_nas_opcoes() -> None:

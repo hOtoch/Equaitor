@@ -270,11 +270,12 @@ async def test_etapa_das_cores_lista_sem_a_pergunta() -> None:
     saida = await _rodar(amb, estoque, "consultar_estoque", _consulta(capacidade="128GB"))
     c = saida.conteudo
     assert c["etapa"] == "cores"
-    assert c["texto_pronto"] == "Tem nas cores Preto e Branco."
+    assert "texto_pronto" not in c
+    assert [x["cor"] for x in c["cores"]] == ["preto", "branco"]
     assert _passo(saida).passo is Passo.COR
 
 
-async def test_etapa_das_condicoes_so_a_frase_dos_fatos() -> None:
+async def test_etapa_das_condicoes_so_os_fatos() -> None:
     itens = [
         item("I16-128-N", "iPhone 16", 128, "Preto", 4830),
         item("I16-128-S", "iPhone 16", 128, "Preto", 4100, condicao=SEMI, bateria=90),
@@ -283,11 +284,12 @@ async def test_etapa_das_condicoes_so_a_frase_dos_fatos() -> None:
     saida = await _rodar(amb, estoque, "consultar_estoque", _consulta(capacidade="128GB"))
     c = saida.conteudo
     assert c["etapa"] == "condicoes"
-    assert c["texto_pronto"] == "Tenho o iPhone 16 128GB preto nas condições novo e seminovo."
+    assert "texto_pronto" not in c
+    assert (c["modelo"], c["capacidade"], c["cor_unica"]) == ("iPhone 16", "128GB", "preto")
     assert _passo(saida).passo is Passo.CONDICAO
 
 
-async def test_condicoes_com_bateria_pedida_nao_terminam_em_quebra_de_linha() -> None:
+async def test_condicoes_com_bateria_pedida_trazem_a_bateria_por_cor() -> None:
     itens = [
         item("I16-128-N", "iPhone 16", 128, "Preto", 4830),
         item("I16-128-S", "iPhone 16", 128, "Preto", 4100, condicao=SEMI, bateria=90),
@@ -296,8 +298,8 @@ async def test_condicoes_com_bateria_pedida_nao_terminam_em_quebra_de_linha() ->
     saida = await _rodar(
         amb, estoque, "consultar_estoque", _consulta(capacidade="128GB", ver_bateria=True)
     )
-    pronto = saida.conteudo["texto_pronto"]
-    assert pronto == pronto.rstrip()
+    assert "texto_pronto" not in saida.conteudo
+    assert saida.conteudo["baterias_por_cor"] == [{"cor": "Preto", "baterias": [90]}]
     assert _passo(saida).passo is Passo.CONDICAO
 
 

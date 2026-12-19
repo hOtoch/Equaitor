@@ -87,7 +87,7 @@ async def test_tanto_faz_na_capacidade_escolhe_a_mais_cara_e_depois_a_cor() -> N
     amb = await _ambiente()
     r = await _rodar(amb, "consultar_estoque", VAZIO, sem_preferencia=["armazenamento", "cor"])
     assert r.conteudo["sku_confirmado"] == "IP16-256-PRETO"
-    assert r.conteudo["assumida"].startswith("te passo o valor do de 256GB")
+    assert r.conteudo["assumida"][0] == {"campo": "capacidade", "escolhida": "256GB"}
     assert r.estado.ficha.interesse.capacidade == 256
     assert Pendencia.APARELHO_CAPACIDADE not in pendencias(r.estado.ficha)
 

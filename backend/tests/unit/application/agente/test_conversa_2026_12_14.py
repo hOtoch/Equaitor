@@ -125,7 +125,7 @@ async def test_conversa_ponta_a_ponta_caso_2026_12_14() -> None:
     await c.turno("Boa noite quanto ta o iphone 15 de 256?")
     estoque, preco = _chamadas(c, 1)[1], _chamadas(c, 1)[2]
     assert estoque["etapa"] == "condicoes"
-    assert "rosa" in estoque["texto_pronto"] and "Pink" not in str(estoque)
+    assert estoque["cor_unica"] == "rosa" and "Pink" not in str(estoque)
     assert preco["status"] == "bloqueado" and preco["faltam"] == ["condicao"]
     # spec 052: o unico pedido de pergunta que volta ao LLM e o objetivo recalculado
     assert "proxima_pergunta" not in preco

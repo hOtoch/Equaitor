@@ -97,7 +97,9 @@ async def test_recusada_tira_do_outras() -> None:
     r = await _consultar(amb, entrada, RECUSOU_PRETO)
     skus = [o["sku"] for o in r.conteudo["opcoes"]]
     assert skus == ["B", "C", "D"]
-    assert r.conteudo["outras"] == "também tem seminovo com 84% de bateria"  # sem o preto (99%)
+    assert "outras" not in r.conteudo
+    # sem o preto (99%): so o seminovo de 84% sobra fora da lista
+    assert r.conteudo["outras_opcoes"] == [{"condicao": "seminovo", "bateria_pct": 84}]
 
 
 async def test_pedir_a_cor_recusada_de_novo_traz_ela() -> None:
