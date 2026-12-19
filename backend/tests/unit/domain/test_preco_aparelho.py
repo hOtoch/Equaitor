@@ -19,7 +19,7 @@ from app.domain.preco_aparelho import (
     decidir_preco,
     deve_perguntar_uso,
     frase_assumida,
-    opcao_mais_cara,
+    opcao_padrao,
     pede_preco,
     pergunta_valor_troca,
 )
@@ -155,38 +155,38 @@ def test_capacidade_antes_da_condicao() -> None:
     assert _decidir(itens, capacidade=None, condicao=None) == FaltaDado("capacidade")
 
 
-def test_mais_cara_condicao_sem_preferencia() -> None:
+def test_opcao_padrao_condicao_sem_preferencia_e_a_de_menor_preco() -> None:
     itens = [
         _item("n1", preco=4800),
         _item("s1", preco=3900, condicao=Condicao.SEMINOVO),
     ]
     decisao = _decidir(itens, condicao=None, sem_preferencia=frozenset({CampoPreferencia.CONDICAO}))
     assert isinstance(decisao, PrecoExato)
-    assert decisao.item.sku == "n1"
+    assert decisao.item.sku == "s1"  # spec 066: a mais em conta, nao a mais cara
     assert decisao.assumidas == (CampoPreferencia.CONDICAO,)
 
 
-def test_mais_cara_condicao_pega_o_seminovo_se_for_o_mais_caro() -> None:
+def test_opcao_padrao_condicao_pega_o_novo_se_for_o_mais_em_conta() -> None:
     itens = [
         _item("n1", preco=3000),
         _item("s1", preco=3900, condicao=Condicao.SEMINOVO),
     ]
     decisao = _decidir(itens, condicao=None, sem_preferencia=frozenset({CampoPreferencia.CONDICAO}))
     assert isinstance(decisao, PrecoExato)
-    assert decisao.item.sku == "s1"
+    assert decisao.item.sku == "n1"
 
 
-def test_mais_cara_capacidade_sem_preferencia() -> None:
+def test_opcao_padrao_capacidade_sem_preferencia_e_a_menor() -> None:
     itens = [_item("a", gb=128, preco=4000), _item("b", gb=256, preco=5000)]
     decisao = _decidir(
         itens, capacidade=None, sem_preferencia=frozenset({CampoPreferencia.CAPACIDADE})
     )
     assert isinstance(decisao, PrecoExato)
-    assert decisao.item.sku == "b"
+    assert decisao.item.sku == "a"
     assert decisao.assumidas == (CampoPreferencia.CAPACIDADE,)
 
 
-def test_mais_cara_capacidade_e_condicao_juntas() -> None:
+def test_opcao_padrao_capacidade_e_condicao_juntas() -> None:
     itens = [
         _item("a", gb=128, preco=4000),
         _item("b", gb=256, preco=5000),
@@ -199,8 +199,8 @@ def test_mais_cara_capacidade_e_condicao_juntas() -> None:
         sem_preferencia=frozenset({CampoPreferencia.CAPACIDADE, CampoPreferencia.CONDICAO}),
     )
     assert isinstance(decisao, PrecoExato)
-    assert decisao.item.sku == "b"
-    assert decisao.assumidas == (CampoPreferencia.CAPACIDADE, CampoPreferencia.CONDICAO)
+    assert decisao.item.sku == "a"  # a menor capacidade (128GB), so ha o novo nela
+    assert decisao.assumidas == (CampoPreferencia.CAPACIDADE,)
 
 
 def test_sem_preferencia_nao_assume_o_que_foi_dito() -> None:
@@ -248,15 +248,16 @@ def test_cor_com_mesmo_preco_nao_segura_antes_da_data() -> None:
     assert _decidir(itens, data_respondida=False) == FaltaDado("data")
 
 
-def test_opcao_mais_cara() -> None:
+def test_opcao_padrao_e_a_mais_em_conta() -> None:
+    """Spec 066 (era `opcao_mais_cara`): a mais em conta; o detalhe vive em test_opcao_padrao.py."""
     itens = [
-        _item("a", gb=128, preco=4000),
-        _item("b", gb=256, preco=5000),
-        _item("c", gb=256, preco=5000, cor="Azul"),
+        _item("a", gb=256, preco=5000),
+        _item("b", gb=128, preco=4000),
+        _item("c", gb=128, preco=4000, cor="Azul"),
     ]
-    assert opcao_mais_cara(itens, CampoPreferencia.CAPACIDADE).sku == "b"  # empate: ordem
+    assert opcao_padrao(itens, CampoPreferencia.CAPACIDADE).sku == "b"  # empate: ordem
     with pytest.raises(ValueError):
-        opcao_mais_cara([], CampoPreferencia.COR)
+        opcao_padrao([], CampoPreferencia.COR)
 
 
 def test_frase_assumida() -> None:
@@ -331,7 +332,7 @@ def test_precos_diferentes_continuam_pedindo_a_cor_antes_do_valor() -> None:
     assert isinstance(_decidir(itens), PedirCor)
     terceira = _decidir(itens, vezes_cor_pedida=2)
     assert isinstance(terceira, PrecoExato)
-    assert terceira.item.preco_pix.valor == Decimal(4200)
+    assert terceira.item.preco_pix.valor == Decimal(4000)  # spec 066: a cor de menor preco
     assert terceira.cor_assumida is True
     assert terceira.perguntar_cor == ()
 
@@ -379,7 +380,7 @@ def test_insiste_uma_vez() -> None:
     assert decisao.insistencia is True
 
 
-def test_tanto_faz_apos_insistir_mais_cara() -> None:
+def test_tanto_faz_apos_insistir_sai_a_mais_em_conta() -> None:
     itens = [_item("a", cor="Preto", preco=4800), _item("b", cor="Azul", preco=4900)]
     por_tanto_faz = _decidir(
         itens, sem_preferencia=frozenset({CampoPreferencia.COR}), vezes_cor_pedida=1
@@ -387,7 +388,7 @@ def test_tanto_faz_apos_insistir_mais_cara() -> None:
     por_insistencia = _decidir(itens, vezes_cor_pedida=2)
     for decisao in (por_tanto_faz, por_insistencia):
         assert isinstance(decisao, PrecoExato)
-        assert decisao.item.sku == "b"
+        assert decisao.item.sku == "a"
         assert decisao.cor_assumida is True
 
 

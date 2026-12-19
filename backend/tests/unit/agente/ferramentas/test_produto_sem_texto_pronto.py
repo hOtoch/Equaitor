@@ -195,9 +195,16 @@ async def test_opcao_assumida_vai_como_dado() -> None:
     r = await amb.rodar("consultar_preco", {"modelo": "iPhone 15", "capacidade": "128GB"}, estado)
     c = r.conteudo
     assert c["status"] == "preco"
-    assert c["assumida"] == [{"campo": "condicao", "escolhida": "novo", "outra": "seminovo"}]
+    assert c["assumida"] == [
+        {
+            "campo": "condicao",
+            "escolhida": "seminovo",  # spec 066: a de menor preco
+            "outra": "novo",
+            "motivo": "sem_preferencia",
+        }
+    ]
     assert "frase_assumida" not in json.dumps(c)
-    assert "te passo o valor do novo" in c[FRASE_RESERVA].lower()
+    assert "te passo o valor do seminovo" in c[FRASE_RESERVA].lower()
 
 
 async def test_troca_avaliada_traz_o_aparelho_usado() -> None:

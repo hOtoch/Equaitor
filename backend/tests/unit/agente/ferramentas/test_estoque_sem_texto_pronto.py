@@ -274,7 +274,14 @@ async def test_condicao_assumida_vem_estruturada() -> None:
         },
     )
     assumida = r.conteudo["assumida"]
-    assert assumida == [{"campo": "condicao", "escolhida": "novo", "outra": "seminovo"}]
+    assert assumida == [
+        {
+            "campo": "condicao",
+            "escolhida": "seminovo",  # spec 066: a de menor preco
+            "outra": "novo",
+            "motivo": "sem_preferencia",
+        }
+    ]
     assert "frase_reserva" not in r.conteudo
 
 
@@ -286,4 +293,6 @@ async def test_capacidade_assumida_vem_estruturada() -> None:
         ],
         entrada={"cor": "preto", "condicao": "novo", "sem_preferencia": ["capacidade"]},
     )
-    assert r.conteudo["assumida"] == [{"campo": "capacidade", "escolhida": "256GB"}]
+    assert r.conteudo["assumida"] == [
+        {"campo": "capacidade", "escolhida": "128GB", "motivo": "sem_preferencia"}  # spec 066
+    ]

@@ -29,10 +29,10 @@ from app.domain.estoque import (
     resolver_modelo,
 )
 from app.domain.pagamento import PixDinheiro, calcular_pagamento
-from app.domain.preco_aparelho import deve_perguntar_uso, opcao_mais_cara
+from app.domain.preco_aparelho import capacidade_pelo_uso, deve_perguntar_uso, opcao_padrao
 from app.domain.preferencia import CampoPreferencia, resolver_sem_preferencia
 from app.domain.proximo_passo import Candidato, Passo
-from app.domain.recomendacao import formatar_orcamento, teto_da_busca
+from app.domain.recomendacao import formatar_orcamento, teto_da_busca, usos_de
 from app.domain.repeticao import escolheu_condicao
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
 
@@ -418,16 +418,22 @@ def _outra_opcao(item: ItemEstoque, bateria: bool = True) -> dict[str, Any]:
     return outra
 
 
-def _assumida(campo: CampoPreferencia, item: ItemEstoque) -> dict[str, Any]:
-    """O que o codigo escolheu no "tanto faz" do cliente (spec 037), so como dado: o campo, a
-    escolha e, na condicao, a outra (que ele pode pedir)."""
+def _assumida(campo: CampoPreferencia, item: ItemEstoque, motivo: str) -> dict[str, Any]:
+    """O que o codigo escolheu pelo cliente (spec 037 e 066), so como dado: o campo, a escolha,
+    na condicao a outra (que ele pode pedir) e o `motivo` (`"uso"`: deduzida do uso dele;
+    `"sem_preferencia"`: o "tanto faz" ou a etapa ignorada)."""
     if campo is CampoPreferencia.CONDICAO:
         outra = Condicao.SEMINOVO if item.condicao is Condicao.NOVO else Condicao.NOVO
-        return {"campo": "condicao", "escolhida": item.condicao.value, "outra": outra.value}
+        return {
+            "campo": "condicao",
+            "escolhida": item.condicao.value,
+            "outra": outra.value,
+            "motivo": motivo,
+        }
     if campo is CampoPreferencia.CAPACIDADE:
-        return {"campo": "capacidade", "escolhida": str(item.capacidade)}
+        return {"campo": "capacidade", "escolhida": str(item.capacidade), "motivo": motivo}
     if campo is CampoPreferencia.COR:
-        return {"campo": "cor", "escolhida": cor_ao_cliente(item.cor or "")}
+        return {"campo": "cor", "escolhida": cor_ao_cliente(item.cor or ""), "motivo": motivo}
     raise ValueError(f"assumida nao se aplica ao campo {campo.value}")
 
 
@@ -625,10 +631,17 @@ async def _consultar_estoque(
 
     resolvidos = prefs if itens else frozenset()
     assumidas: list[tuple[CampoPreferencia, ItemEstoque]] = []
+    cap_pelo_uso: Capacidade | None = None
+    if capacidade is None and CampoPreferencia.CAPACIDADE not in prefs:
+        itens, capacidade, assumida_uso = _capacidade_do_uso(itens, estado)
+        if assumida_uso is not None:
+            assumidas.append((CampoPreferencia.CAPACIDADE, assumida_uso))
+            cap_pelo_uso = capacidade
     if resolvidos:
-        itens, assumidas = _resolver_preferencias(
+        itens, das_preferencias = _resolver_preferencias(
             itens, resolvidos, estado, capacidade, condicao, cor, varias
         )
+        assumidas.extend(das_preferencias)
     # a bateria so aparece depois de o seminovo ser o escolhido (ou o unico), ou se o cliente
     # a pediu (bateria_minima, "tanto faz" na bateria ou ver_bateria): spec 037
     bateria_pedida = (
@@ -808,7 +821,16 @@ async def _consultar_estoque(
             if _nenhuma_com_o_dado(baterias_cor):
                 conteudo["bateria_confirmada_na_loja"] = True
     if assumidas:
-        conteudo["assumida"] = [_assumida(c, i) for c, i in assumidas]
+        conteudo["assumida"] = [
+            _assumida(
+                c,
+                i,
+                "uso"
+                if cap_pelo_uso is not None and c is CampoPreferencia.CAPACIDADE
+                else "sem_preferencia",
+            )
+            for c, i in assumidas
+        ]
     if any(not _informada(i) for i in exibidos):
         conteudo["cor_a_confirmar"] = True
         conteudo["instrucao_cor"] = _COR_A_CONFIRMAR
@@ -945,19 +967,29 @@ _NOME_DO_CAMPO = {
 }
 
 
-def _cor_mais_cara(itens: list[ItemEstoque]) -> ItemEstoque:
-    """O item da cor mais cara (empate: a cor de mais unidades em estoque, depois a ordem)."""
-    por_cor: dict[str, list[ItemEstoque]] = {}
-    for i in itens:
-        por_cor.setdefault(_chave_cor(i), []).append(i)
-    melhor = max(
-        por_cor.values(),
-        key=lambda g: (
-            opcao_mais_cara(g, CampoPreferencia.COR).preco_pix.valor,
-            sum(i.quantidade for i in g),
-        ),
+def _capacidade_do_uso(
+    itens: list[ItemEstoque], estado: EstadoAtendimento
+) -> tuple[list[ItemEstoque], Capacidade | None, ItemEstoque | None]:
+    """Capacidade em aberto e o uso do cliente decide (fotos, videos e jogos: 256GB, spec 066): o
+    codigo assume a capacidade e a consulta segue para as condicoes, como se ela tivesse sido
+    escolhida. Devolve os itens dessa capacidade, ela e o item que a escolheu; sem o que deduzir,
+    os itens como vieram."""
+    restantes = [i for i in itens if i.disponivel]
+    orcamento = estado.ficha.orcamento_max
+    if orcamento is not None:
+        restantes = [i for i in restantes if i.preco_pix <= orcamento] or restantes
+    capacidades = {int(i.capacidade) for i in restantes}
+    if len(capacidades) < 2:
+        return itens, None, None
+    alvo = capacidade_pelo_uso(usos_de(estado.ficha.uso), capacidades)
+    if alvo is None:
+        return itens, None, None
+    escolhido = opcao_padrao(restantes, CampoPreferencia.CAPACIDADE, usos_de(estado.ficha.uso))
+    return (
+        [i for i in itens if i.capacidade == escolhido.capacidade],
+        escolhido.capacidade,
+        escolhido,
     )
-    return opcao_mais_cara(melhor, CampoPreferencia.COR)
 
 
 def _resolver_preferencias(
@@ -969,9 +1001,9 @@ def _resolver_preferencias(
     cor: str | None,
     varias: bool,
 ) -> tuple[list[ItemEstoque], list[tuple[CampoPreferencia, ItemEstoque]]]:
-    """O cliente disse "tanto faz" (ou ignorou a pergunta): o codigo escolhe, e a escolha e a
-    opcao mais cara (spec 037) na capacidade, na condicao e na cor; na bateria, a maior. So
-    resolve o que ficou em aberto nesta consulta. Devolve os itens que sobram e, por campo
+    """O cliente disse "tanto faz" (ou ignorou a pergunta): o codigo escolhe a opcao padrao (spec
+    066: a mais em conta que atende o uso) na capacidade, na condicao e na cor; na bateria, a
+    maior. So resolve o que ficou em aberto nesta consulta. Devolve os itens que sobram e, por campo
     assumido, o item que ele escolheu (para o dado `assumida`)."""
     restantes = [i for i in itens if i.disponivel]
     if not restantes:
@@ -980,12 +1012,13 @@ def _resolver_preferencias(
     if orcamento is not None:
         restantes = [i for i in restantes if i.preco_pix <= orcamento] or restantes
     assumidas: list[tuple[CampoPreferencia, ItemEstoque]] = []
+    usos = usos_de(estado.ficha.uso)
     if (
         CampoPreferencia.CAPACIDADE in campos
         and capacidade is None
         and len({i.capacidade for i in restantes}) > 1
     ):
-        escolhido = opcao_mais_cara(restantes, CampoPreferencia.CAPACIDADE)
+        escolhido = opcao_padrao(restantes, CampoPreferencia.CAPACIDADE, usos)
         restantes = [i for i in restantes if i.capacidade == escolhido.capacidade]
         assumidas.append((CampoPreferencia.CAPACIDADE, escolhido))
     if (
@@ -993,12 +1026,14 @@ def _resolver_preferencias(
         and condicao is None
         and len({i.condicao for i in restantes}) > 1
     ):
-        escolhido = opcao_mais_cara(restantes, CampoPreferencia.CONDICAO)
+        escolhido = opcao_padrao(restantes, CampoPreferencia.CONDICAO, usos)
         restantes = [i for i in restantes if i.condicao is escolhido.condicao]
         assumidas.append((CampoPreferencia.CONDICAO, escolhido))
     cores = {_chave_cor(i) for i in restantes if _informada(i)}
     if CampoPreferencia.COR in campos and cor is None and not varias and len(cores) > 1:
-        escolhido = _cor_mais_cara([i for i in restantes if _informada(i)])
+        escolhido = opcao_padrao(
+            [i for i in restantes if _informada(i)], CampoPreferencia.COR, usos
+        )
         restantes = [i for i in restantes if _chave_cor(i) == _chave_cor(escolhido)]
         assumidas.append((CampoPreferencia.COR, escolhido))
     if CampoPreferencia.BATERIA in campos:

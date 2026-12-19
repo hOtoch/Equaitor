@@ -14,7 +14,8 @@ Saidas (`status`): `bloqueado` (falta capacidade, condicao ou data, com o `passo
 ja leva a justificativa, sem valores), `pedir_cor` (lista de cores, sem valores), `a_partir_de`
 (spec 059, 2o pedido com o produto aberto: o menor preco entre as opcoes que batem e o `passo` do
 que falta) e `preco` (so fatos e valores; o `passo` do retorno e a avaliacao do usado, a cor, a
-troca ou o pagamento, nessa ordem, e traz `assumida` quando o codigo escolheu a opcao mais cara;
+troca ou o pagamento, nessa ordem, e traz `assumida` quando o codigo escolheu a opcao padrao (a
+mais em conta que atende o uso, spec 066), com o `motivo` (`uso` ou `sem_preferencia`);
 no 2o pedido sem a data traz `data_pendente` e o `passo` e a data).
 
 Perguntas laterais de pagamento (#253): a saida traz `cartao` (parcela e total, `sem_juros`),
@@ -76,6 +77,7 @@ from app.domain.preco_aparelho import (
 )
 from app.domain.preferencia import CampoPreferencia, sem_preferencia_em
 from app.domain.proximo_passo import Candidato, Passo
+from app.domain.recomendacao import usos_de
 from app.domain.registro import Registro
 from app.domain.repeticao import AssuntoPergunta
 from app.domain.troca import (
@@ -467,6 +469,7 @@ async def _consultar_preco(
         vezes_cor_pedida=vezes,
         perguntar_uso=perguntar_uso,
         segundo_pedido=libera_no_segundo_pedido(estado.pedidos_sem_valor),
+        usos=usos_de(estado.ficha.uso),
     )
     if isinstance(decisao, FaltaDado):
         if decisao.dado == "uso":
@@ -565,8 +568,20 @@ async def _preco_decidido(
 ) -> _Saida:
     item = decisao.item
     citar = _citar_cor(item, itens, cor, assumida=decisao.cor_assumida, confirmado=confirmado)
+    if decisao.capacidade_pelo_uso and estado.ficha.interesse.modelo == modelo:
+        # a capacidade que o uso decidiu fica na ficha, como se escolhida: o decisor nao a pede
+        # de novo (spec 066); o cliente que escolher outra substitui
+        estado = replace(estado, ficha=estado.ficha.com_interesse(capacidade=item.capacidade))
     saida = await _preco_exato(
-        ctx, estado, modelo, item, parcelas, pedido, citar, decisao.assumidas
+        ctx,
+        estado,
+        modelo,
+        item,
+        parcelas,
+        pedido,
+        citar,
+        decisao.assumidas,
+        capacidade_pelo_uso=decisao.capacidade_pelo_uso,
     )
     mostrado = {"sku": item.sku, "preco_pix": str(item.preco_pix.valor)}
     passo = _passo_final(estado, decisao.perguntar_cor)
@@ -921,14 +936,23 @@ def _dados_do_aparelho(
     return dados
 
 
-def _dado_assumido(campo: CampoPreferencia, item: ItemEstoque) -> dict[str, Any]:
-    """A opcao que o sistema escolheu pelo cliente, como dado (a frase vai na reserva)."""
+def _dado_assumido(
+    campo: CampoPreferencia, item: ItemEstoque, pelo_uso: bool = False
+) -> dict[str, Any]:
+    """A opcao que o sistema escolheu pelo cliente, como dado (a frase vai na reserva), com o
+    `motivo` (spec 066): `uso` (a capacidade deduzida do uso) ou `sem_preferencia`."""
+    motivo = "uso" if pelo_uso and campo is CampoPreferencia.CAPACIDADE else "sem_preferencia"
     if campo is CampoPreferencia.CONDICAO:
         outra = Condicao.SEMINOVO if item.condicao is Condicao.NOVO else Condicao.NOVO
-        return {"campo": campo.value, "escolhida": item.condicao.value, "outra": outra.value}
+        return {
+            "campo": campo.value,
+            "escolhida": item.condicao.value,
+            "outra": outra.value,
+            "motivo": motivo,
+        }
     if campo is CampoPreferencia.CAPACIDADE:
-        return {"campo": campo.value, "escolhida": str(item.capacidade)}
-    return {"campo": campo.value, "escolhida": cor_ao_cliente(item.cor or "")}
+        return {"campo": campo.value, "escolhida": str(item.capacidade), "motivo": motivo}
+    return {"campo": campo.value, "escolhida": cor_ao_cliente(item.cor or ""), "motivo": motivo}
 
 
 async def _preco_exato(
@@ -940,6 +964,7 @@ async def _preco_exato(
     pedido: _Pedido = _Pedido(),
     citar_cor: bool = True,
     assumidas: tuple[CampoPreferencia, ...] = (),
+    capacidade_pelo_uso: bool = False,
 ) -> dict[str, Any]:
     desconto = await _desconto_dado(ctx, estado, item.preco_pix)
     com_troca = await _com_troca(ctx, estado, item.preco_pix, parcelas, desconto)
@@ -1001,7 +1026,9 @@ async def _preco_exato(
         texto += f". {_capitalizar(com_troca.descricao)} já está descontada"
     if desconto > Dinheiro.zero() and not (com_troca is not None and com_troca.cobre):
         texto += f". Tudo já com o desconto de {desconto}"
-    assumida = ". ".join(frase_assumida(campo, item) for campo in assumidas)
+    assumida = ". ".join(
+        frase_assumida(campo, item, pelo_uso=capacidade_pelo_uso) for campo in assumidas
+    )
     if assumida:
         texto = f"{_capitalizar(assumida)}. {texto}"
     texto += "."
@@ -1023,7 +1050,9 @@ async def _preco_exato(
         FRASE_RESERVA: texto,
     }
     if assumidas:
-        saida["assumida"] = [_dado_assumido(campo, item) for campo in assumidas]
+        saida["assumida"] = [
+            _dado_assumido(campo, item, capacidade_pelo_uso) for campo in assumidas
+        ]
     if desconto > Dinheiro.zero():
         saida["desconto_aplicado"] = str(desconto)
         mensagem += _USAR_COM_DESCONTO

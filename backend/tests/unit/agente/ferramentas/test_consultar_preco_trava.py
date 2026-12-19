@@ -239,14 +239,15 @@ async def test_condicao_bloqueia_mesmo_com_cores_de_precos_diferentes() -> None:
     assert r.conteudo["faltam"] == ["condicao"]
 
 
-async def test_condicao_sem_preferencia_vale_a_mais_cara() -> None:
+async def test_condicao_sem_preferencia_vale_a_mais_em_conta() -> None:
+    """Spec 066: o "tanto faz" na condicao assume a de menor preco (o seminovo), nao a mais cara."""
     amb = await _amb()
     estado = _estado(
         "iPhone 15", capacidade=128, sem_preferencia=frozenset({CampoPreferencia.CONDICAO})
     )
     r = await amb.rodar("consultar_preco", IP15_128, estado)
     assert r.conteudo["status"] == "preco"
-    assert r.conteudo["preco_pix"] == str(await _pix(amb, 5499))
+    assert r.conteudo["preco_pix"] == str(await _pix(amb, 4299))
 
 
 async def test_so_uma_condicao_em_estoque_nao_gera_dois_precos() -> None:
@@ -333,7 +334,7 @@ async def test_pedir_cor_soma_uma_vez() -> None:
     assert r.estado.vezes_cor_pedida == 1
 
 
-async def test_segunda_vez_insiste_e_a_terceira_sai_a_mais_cara_com_a_cor() -> None:
+async def test_segunda_vez_insiste_e_a_terceira_sai_a_mais_em_conta_com_a_cor() -> None:
     amb = await _amb()
     r1 = await amb.rodar("consultar_preco", IP14_128_NOVO, _estado())
     r2 = await amb.rodar("consultar_preco", IP14_128_NOVO, r1.estado)
@@ -345,11 +346,11 @@ async def test_segunda_vez_insiste_e_a_terceira_sai_a_mais_cara_com_a_cor() -> N
     r3 = await amb.rodar("consultar_preco", IP14_128_NOVO, r2.estado)
     c = r3.conteudo
     assert c["status"] == "preco"
-    assert c["preco_pix"] == str(await _pix(amb, 5499))
-    assert "na cor preto" in c["frase_reserva"]
+    assert c["preco_pix"] == str(await _pix(amb, 5299))  # spec 066: a cor de menor preco
+    assert "na cor rosa" in c["frase_reserva"]
 
 
-async def test_tanto_faz_depois_da_primeira_pergunta_sai_a_mais_cara() -> None:
+async def test_tanto_faz_depois_da_primeira_pergunta_sai_a_mais_em_conta() -> None:
     amb = await _amb()
     r1 = await amb.rodar("consultar_preco", IP14_128_NOVO, _estado())
     estado = r1.estado
@@ -359,7 +360,7 @@ async def test_tanto_faz_depois_da_primeira_pergunta_sai_a_mais_cara() -> None:
     )
     r2 = await amb.rodar("consultar_preco", IP14_128_NOVO, replace(estado, ficha=ficha))
     assert r2.conteudo["status"] == "preco"
-    assert "na cor preto" in r2.conteudo["frase_reserva"]
+    assert "na cor rosa" in r2.conteudo["frase_reserva"]
 
 
 async def test_cor_escolhida_vale_o_preco_daquela_cor() -> None:
@@ -532,7 +533,7 @@ async def test_avaliacao_do_usado_pela_metade_vem_antes_da_cor_e_da_troca() -> N
 # --- opcao assumida (spec 037): "tanto faz" ou pergunta ignorada --------------------------------
 
 
-async def test_condicao_sem_preferencia_assume_a_mais_cara_e_diz_qual() -> None:
+async def test_condicao_sem_preferencia_assume_a_mais_em_conta_e_diz_qual() -> None:
     amb = await _amb()
     estado = _estado(
         "iPhone 15",
@@ -543,9 +544,16 @@ async def test_condicao_sem_preferencia_assume_a_mais_cara_e_diz_qual() -> None:
     r = await amb.rodar("consultar_preco", IP15_128, estado)
     c = r.conteudo
     assert c["status"] == "preco"
-    assert c["preco_pix"] == str(await _pix(amb, 5499))
-    assert c["assumida"] == [{"campo": "condicao", "escolhida": "novo", "outra": "seminovo"}]
-    assert "Te passo o valor do novo; se preferir o seminovo, me avisa." in c["frase_reserva"]
+    assert c["preco_pix"] == str(await _pix(amb, 4299))
+    assert c["assumida"] == [
+        {
+            "campo": "condicao",
+            "escolhida": "seminovo",
+            "outra": "novo",
+            "motivo": "sem_preferencia",
+        }
+    ]
+    assert "Te passo o valor do seminovo; se preferir o novo, me avisa." in c["frase_reserva"]
     assert "?" not in c["frase_reserva"]
     assert (await _passo(amb, IP15_128, estado)).passo is Passo.TROCA
     assert "assumida" in c["mensagem"].lower() or "opção" in c["mensagem"]
@@ -568,6 +576,9 @@ async def test_capacidade_e_condicao_sem_preferencia_dizem_as_duas() -> None:
     r = await amb.rodar("consultar_preco", {"modelo": "iPhone 15"}, estado)
     c = r.conteudo
     assert c["status"] == "preco"
-    assert c["preco_pix"] == str(await _pix(amb, 6499))
-    # so ha o novo nessa capacidade: a condicao nao foi escolhida
-    assert {"campo": "capacidade", "escolhida": "256GB"} in c["assumida"]
+    # spec 066: a menor capacidade (128GB) e, nela, a condicao de menor preco (o seminovo)
+    assert c["preco_pix"] == str(await _pix(amb, 4299))
+    assert {"campo": "capacidade", "escolhida": "128GB", "motivo": "sem_preferencia"} in c[
+        "assumida"
+    ]
+    assert [a["campo"] for a in c["assumida"]] == ["capacidade", "condicao"]

@@ -127,7 +127,8 @@ async def test_consultivo_o_primeiro_passo_e_o_uso_uma_vez() -> None:
 async def test_consultivo_com_uso_na_ficha_nao_pergunta() -> None:
     amb = await _amb(Ritmo.CONSULTIVO)
     estado = _estado()
-    estado = replace(estado, ficha=estado.ficha.com(uso="fotos"))
+    # trabalho nao decide a capacidade (spec 066: fotos, videos e jogos deduzem 256GB)
+    estado = replace(estado, ficha=estado.ficha.com(uso="trabalho"))
     r = await amb.rodar("consultar_preco", {"modelo": "iPhone 15"}, estado)
     assert r.conteudo["faltam"] == ["capacidade"]
 
