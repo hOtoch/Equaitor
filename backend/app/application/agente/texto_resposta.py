@@ -44,6 +44,12 @@ def sem_repeticao(texto: str) -> str:
     return limpo if unica is None else unica
 
 
+FRASE_RESERVA = "frase_reserva"
+"""Chave do resultado da ferramenta com a frase do valor montada pelo codigo (spec 065). Nunca vai
+a IA (o laco a tira do JSON enviado, como a `proxima_pergunta`); o gancho `valores` a usa quando a
+IA erra o valor mesmo depois da reescrita."""
+
+
 def e_mensagem_pronta(texto: str, resultados: Sequence[dict[str, Any]]) -> bool:
     """O texto e a mensagem pronta de uma ferramenta (ficha, fechamento): o codigo nao mexe."""
     for r in resultados:

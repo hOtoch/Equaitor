@@ -23,7 +23,7 @@ from app.application.agente.processar_conversa import (
 from app.application.agente.regras_equipe import LeitorRegrasEquipe
 from app.application.agente.repositorio import RepositorioAtendimentoEmMemoria
 from app.application.agente.transcricao import RepositorioTranscricaoEmMemoria
-from app.application.agente.turno import GanchosTurno, ganchos_padrao
+from app.application.agente.turno import GanchosTurno, ganchos_padrao, valores
 from app.application.audio_entrada import TranscreverAudio
 from app.application.audio_saida import ResponderEmAudio
 from app.application.canal import Canal, CanalPort, MensagemSaida, TipoMensagem
@@ -216,7 +216,14 @@ def ganchos_sem_troca_presumida(*, reescrita: bool = False, abertura: bool = Fal
         if abertura
         else tuple(g for g in padrao.antes if g.__module__.rsplit(".", 1)[-1] != "abertura")
     )
-    return replace(padrao, antes=antes, verificadores=verificadores)
+    # spec 065: a conferencia de valores (saida) e parte da reescrita; muitos roteiros daqui tem um
+    # preco inventado no texto da IA (os testes sao de entrega, audio, perguntas...), sem ferramenta
+    depois = (
+        padrao.depois
+        if reescrita
+        else tuple(g for g in padrao.depois if g is not valores.processar)
+    )
+    return replace(padrao, antes=antes, depois=depois, verificadores=verificadores)
 
 
 async def criar_cenario(

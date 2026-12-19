@@ -35,7 +35,7 @@ from app.application.agente.pergunta_pagamento import rotulos_ao_cliente
 from app.application.agente.prompt import marcas_do_estoque, mensagem_estado, montar_sistema
 from app.application.agente.regras_equipe import LeitorRegrasEquipe, ler_regras
 from app.application.agente.repositorio import RepositorioAtendimento
-from app.application.agente.texto_resposta import e_mensagem_pronta, sem_repeticao
+from app.application.agente.texto_resposta import FRASE_RESERVA, e_mensagem_pronta, sem_repeticao
 from app.application.agente.transcricao import CursorEntrada, RepositorioTranscricao
 from app.application.agente.turno import (
     ContextoTurno,
@@ -134,8 +134,9 @@ EVENTO_CONFERENCIA_NAO_CUMPRIDA = "conferencia_nao_cumprida"
 """Spec 054: o texto que sai ainda falha um verificador (a reescrita nao resolveu ou nao coube)."""
 _COM_EVENTO_PROPRIO = frozenset({"objetivo", "uma_pergunta"})
 """Verificadores cuja falta ja vira `objetivo_nao_cumprido` (spec 052)."""
-_REPARADAS_PELO_CODIGO = frozenset({"cor_mais_barata", "ameaca"})
-"""Faltas que o gancho de saida repara (a oferta da cor mais barata; aviso de handoff da ameaca)."""
+_REPARADAS_PELO_CODIGO = frozenset({"cor_mais_barata", "ameaca", "valores"})
+"""Faltas que o gancho de saida repara (a oferta da cor mais barata; aviso de handoff da ameaca; a
+frase de reserva no lugar do valor sem origem, spec 065)."""
 _PERFIL_PADRAO = PerfilLoja("nossa loja", "simpático e objetivo", "", {}, "")
 _PROVISORIOS = {
     TipoMensagem.AUDIO: "[cliente enviou um áudio]",
@@ -1242,7 +1243,10 @@ class _Turno:
         elif nome in _FERRAMENTAS_DA_FICHA and not res.erro:
             self._mensagem_pronta = None  # a ficha antiga da rodada ficou velha (ex.: vendedor)
         # spec 052: o objetivo recalculado e o unico pedido de pergunta que volta ao LLM
-        conteudo = {k: v for k, v in res.conteudo.items() if k != "proxima_pergunta"}
+        # spec 065: a `frase_reserva` fica so com os ganchos (`self._ferramentas`), nunca vai a IA
+        conteudo = {
+            k: v for k, v in res.conteudo.items() if k not in ("proxima_pergunta", FRASE_RESERVA)
+        }
         conteudo["objetivo"] = texto_do_objetivo(self._decidir())
         return ResultadoFerramenta(id_, json.dumps(conteudo, ensure_ascii=False), res.erro)
 

@@ -7,26 +7,29 @@
 | | 3 | `pedido_atendente` (#98) |
 | | 4 | `registro` (#100) |
 | | 5 | `marca_pedida` (spec 060; grava a ultima marca dita) |
-| | 6 | `pedidos_preco` (#105) |
-| | 7 | `perguntas.antes` (#107) |
-| | 8 | `desconto_pedido` (spec 028) |
-| | 9 | `retorno.antes` (#222, spec 054) |
-| | 10 | `repeticao.antes` (spec 010) |
-| | 11 | `ameaca` (spec 024) |
-| | 12 | `abertura` (spec 056; so na 1a resposta da conversa) |
+| | 6 | `valores.antes` (spec 065; grava os valores que o cliente disse) |
+| | 7 | `pedidos_preco` (#105) |
+| | 8 | `perguntas.antes` (#107) |
+| | 9 | `desconto_pedido` (spec 028) |
+| | 10 | `retorno.antes` (#222, spec 054) |
+| | 11 | `repeticao.antes` (spec 010) |
+| | 12 | `ameaca` (spec 024) |
+| | 13 | `abertura` (spec 056; so na 1a resposta da conversa) |
 | depois do texto | 1 | `falha_consulta` (spec 029) |
 | | 2 | `preco_pedido` (PRD 008; rede minima, spec 054) |
 | | 3 | `ameaca` (spec 024; aviso de handoff, spec 054) |
-| | 4 | `cor_mais_barata` (spec 023; rede minima, spec 054) |
-| | 5 | `repeticao.depois` (spec 010; so grava `ultima_resposta_ia`) |
-| | 6 | `validacao_saida` (#102) |
+| | 4 | `valores.processar` (spec 065; valor sem origem: frase de reserva ou tira a frase) |
+| | 5 | `cor_mais_barata` (spec 023; rede minima, spec 054) |
+| | 6 | `repeticao.depois` (spec 010; so grava `ultima_resposta_ia`) |
+| | 7 | `validacao_saida` (#102) |
 | fim da rodada (garantia) | - | `invariante` (#98) |
 | fim da rodada (observador) | - | `rastro` (#108) |
 
 Spec 017 (T3): antes dos ganchos `depois`, o laco roda os `verificadores` (`preco_pedido.falta`,
 `ameaca.falta`, `desconto_pedido.falta`, `cor_mais_barata.falta`, `troca_presumida.falta`,
-`repeticao.falta`, `retorno.falta` (spec 054), `objetivo.falta` (spec 052), `uma_pergunta.falta`
-(spec 037)); se o texto da IA falhar, ela reescreve uma vez. Spec 052: a pergunta nunca e colada
+`repeticao.falta`, `retorno.falta` (spec 054), `valores.falta` (spec 065: valor em R$ sem origem),
+`objetivo.falta` (spec 052), `uma_pergunta.falta` (spec 037)); se o texto da IA falhar, ela
+reescreve uma vez. Spec 052: a pergunta nunca e colada
 nem cortada; se a reescrita nao resolver, a resposta sai como a IA escreveu e o turno grava o
 evento `objetivo_nao_cumprido`.
 
@@ -97,6 +100,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
         troca_presumida,
         uma_pergunta,
         validacao_saida,
+        valores,
     )
 
     return GanchosTurno(
@@ -106,6 +110,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
             pedido_atendente.processar,
             registro.processar,
             marca_pedida.processar,
+            valores.antes,
             pedidos_preco.processar,
             perguntas.antes,
             desconto_pedido.antes,
@@ -118,6 +123,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
             falha_consulta.processar,
             preco_pedido.processar,
             ameaca.processar,
+            valores.processar,
             cor_mais_barata.processar,
             repeticao.depois,
             validacao_saida.processar,
@@ -132,6 +138,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
             troca_presumida.falta,
             repeticao.falta,
             retorno.falta,
+            valores.falta,
             objetivo.falta,
             uma_pergunta.falta,
         ),

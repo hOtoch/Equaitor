@@ -131,6 +131,10 @@ class EstadoAtendimento:
     valores_ditos: tuple[str, ...] = ()
     """Valores em R$ (Decimal em texto, "5984.05") ditos em QUALQUER resposta da conversa (gravado
     pelo gancho `repeticao`, spec 056): o valor que ja saiu nao volta sem o cliente pedir."""
+    valores_do_cliente: tuple[str, ...] = ()
+    """Valores que o cliente disse (Decimal em texto, "4000.00": orcamento, preco do concorrente),
+    no maximo 20, os mais recentes (gravado pelo gancho `valores`, spec 065): o valor que ele
+    mesmo falou tem origem e a IA pode repeti-lo em qualquer turno."""
     # --- fala natural (spec 017): todos com padrao, estado antigo le igual ---
     cores_recusadas: tuple[str, ...] = ()
     """Familias de cor (`domain/cores`) que o cliente recusou ("nada de preto"): a busca nao as
@@ -240,6 +244,7 @@ class EstadoAtendimento:
             "estimativa_troca_dita": self.estimativa_troca_dita,
             "ultima_resposta_ia": self.ultima_resposta_ia,
             "valores_ditos": list(self.valores_ditos),
+            "valores_do_cliente": list(self.valores_do_cliente),
             "cores_recusadas": list(self.cores_recusadas),
             "bateria_avisada": list(self.bateria_avisada),
             "vezes_cor_pedida": self.vezes_cor_pedida,
@@ -314,6 +319,7 @@ class EstadoAtendimento:
             estimativa_troca_dita=bool(dados.get("estimativa_troca_dita", False)),
             ultima_resposta_ia=dados.get("ultima_resposta_ia"),
             valores_ditos=tuple(dados.get("valores_ditos") or ()),
+            valores_do_cliente=tuple(dados.get("valores_do_cliente") or ()),
             cores_recusadas=tuple(dados.get("cores_recusadas") or ()),
             bateria_avisada=tuple(dados.get("bateria_avisada") or ()),
             vezes_cor_pedida=int(dados.get("vezes_cor_pedida") or 0),

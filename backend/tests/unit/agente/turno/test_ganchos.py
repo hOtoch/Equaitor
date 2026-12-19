@@ -75,6 +75,7 @@ def test_ordem_fixa_dos_ganchos() -> None:
         "pedido_atendente",
         "registro",
         "marca_pedida",
+        "valores",
         "pedidos_preco",
         "perguntas.antes",
         "desconto_pedido",
@@ -87,6 +88,7 @@ def test_ordem_fixa_dos_ganchos() -> None:
         "falha_consulta",
         "preco_pedido",
         "ameaca",
+        "valores",
         "cor_mais_barata",
         "repeticao.depois",
         "validacao_saida",
@@ -108,6 +110,7 @@ def test_verificadores_padrao_sao_os_valores_a_ameaca_a_conferencia_e_as_pergunt
         ("troca_presumida", "falta"),
         ("repeticao.falta", "falta"),
         ("retorno", "falta"),
+        ("valores", "falta"),
         ("objetivo", "falta"),
         ("uma_pergunta", "falta"),
     ]

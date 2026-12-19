@@ -242,7 +242,7 @@ async def test_pergunta_onde_o_objetivo_proibe_pede_reescrita_e_grava_o_evento()
         cand = Candidato(Passo.NENHUM, "ameaca", motivo=MotivoSemPergunta.AMEACA)
         return ResultadoEntrada(estado=estado, candidatos=(cand,))
 
-    com_pergunta = "Faço por R$ 100 a menos. Fechamos assim?"
+    com_pergunta = "Faço um desconto a menos. Fechamos assim?"
     c = await criar_cenario(
         [texto(com_pergunta), texto(com_pergunta)], ganchos=_ganchos(antes=(gancho,))
     )
