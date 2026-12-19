@@ -1,6 +1,6 @@
 # Tech-spec 065 — Números em vez de frases prontas (produto)
 
-- **Status:** aprovado em 2026-12-19
+- **Status:** aprovado em 2026-12-19 · implementado em 2026-12-19 (PR em revisão)
 - **PRD:** [prd.md](prd.md)
 - **Formato:** tarefa com subtarefas (EQ-480; subtarefas EQ-501 a EQ-506)
 - **Branch:** `task/065-numeros-em-vez-de-frases`
