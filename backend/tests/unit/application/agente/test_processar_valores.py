@@ -136,3 +136,55 @@ def test_valores_esta_nos_ganchos_padrao() -> None:
     # o valor da oferta calculado pelo codigo (esse valor nao passa pela conferencia)
     assert modulos_saida.index("valores") < modulos_saida.index("cor_mais_barata")
     assert modulos_saida.index("valores") < modulos_saida.index("repeticao")
+
+
+# --- regressao da revisao do PR #503 (rodada 1, 2026-12-19) ------------------------------------
+
+RESERVA_TROCA = "Pela nossa tabela, o seu iPhone 13 128GB sai por cerca de *R$ 2.000,00*."
+
+
+class _CatalogoDaTroca(CatalogoFerramentas):
+    async def executar(  # type: ignore[override]
+        self, nome: str, entrada: dict[str, Any], estado: EstadoAtendimento, ctx: Any
+    ) -> ResultadoFerramenta:
+        conteudo = {
+            "status": "ok",
+            "estimativa_troca": {
+                "tipo": "estimado",
+                "usado": "iPhone 13 128GB",
+                "valor": "R$ 2.000,00",
+                FRASE_RESERVA: RESERVA_TROCA,
+            },
+        }
+        return ResultadoFerramenta(conteudo, estado)
+
+
+async def test_a_reserva_aninhada_da_estimativa_nunca_vai_ao_llm_e_e_usada() -> None:
+    """Revisao do PR #503 (rodada 1): a `frase_reserva` da estimativa da troca fica dentro de
+    `estimativa_troca`; o laco so tirava a do nivel de cima (a frase ia inteira a IA) e a saida
+    nunca a achava."""
+    errado = "O seu iPhone 13 sai por R$ 2.100,00 na troca. Pra quando você pensa em comprar?"
+    c = await criar_cenario(
+        [
+            RespostaRoteirizada(chamadas=[chamada("t1", "registrar_usado")]),
+            texto(errado),
+            texto(errado),
+        ],
+        catalogo=_CatalogoDaTroca(),
+        ganchos=ganchos_padrao_sem_abertura(),
+    )
+    await c.turno("tenho um iphone 13 128gb")
+
+    resultados = [
+        r
+        for ch in c.llm.chamadas
+        for m in ch.mensagens
+        if m.papel == "user"
+        for r in resultados_json(m)
+    ]
+    assert resultados
+    enviado = json.dumps(resultados, ensure_ascii=False)
+    assert FRASE_RESERVA not in enviado
+    assert "Pela nossa tabela" not in enviado
+    assert c.canal.textos == [f"{RESERVA_TROCA} Pra quando você pensa em comprar?"]
+    assert ("saida_corrigida", {"tipo": "valor_sem_origem"}) in _eventos(c)

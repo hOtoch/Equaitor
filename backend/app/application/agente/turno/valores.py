@@ -6,7 +6,8 @@ as origens permitidas (`domain/valores_conferidos`, conta exata: arredondado e e
 - todo valor no JSON dos resultados de ferramenta do turno (campos e os `texto_pronto` que ficam);
 - `estado.valores_ditos` (o que a IA ja disse; estado antigo: a `ultima_resposta_ia`),
   `preco_mostrado`, `ultima_proposta`, o acordo e a ficha de confirmacao;
-- o que o cliente falou: as falas do turno, `estado.valores_do_cliente` e `ficha.orcamento_max`.
+- o que o cliente falou: as falas do turno, `estado.valores_do_cliente` e `ficha.orcamento_max`;
+- os numeros dos textos do perfil da loja (endereco, CEP...), que vao ao prompt.
 
 Tres partes, na ordem do turno:
 
@@ -21,13 +22,13 @@ Tres partes, na ordem do turno:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import replace
+from collections.abc import Mapping, Sequence
+from dataclasses import fields, replace
 from decimal import Decimal
 from typing import Any
 
 from app.application.agente.estado import EstadoAtendimento
-from app.application.agente.texto_resposta import FRASE_RESERVA, e_mensagem_pronta
+from app.application.agente.texto_resposta import e_mensagem_pronta, frase_reserva_em
 from app.application.agente.turno.tipos import ContextoTurno, ResultadoEntrada, SaidaProcessada
 from app.domain.abertura import e_pergunta_de_cumprimento
 from app.domain.perguntas_resposta import perguntas_da_resposta
@@ -54,6 +55,19 @@ def _valores_das_ferramentas(resultados: Sequence[dict[str, Any]]) -> frozenset[
     return frozenset(achados)
 
 
+def _valores_do_perfil(ctx: ContextoTurno) -> list[Decimal]:
+    """Os numeros "com cara de dinheiro" dos textos do perfil da loja (endereco, CEP, garantia...):
+    eles vao ao prompt e nao sao valor sem origem ("Av. Paulista, 1.578" nao e R$ 1.578,00)."""
+    achados: list[Decimal] = []
+    for campo in fields(ctx.perfil):
+        valor = getattr(ctx.perfil, campo.name)
+        textos = valor.values() if isinstance(valor, Mapping) else [valor]
+        for texto in textos:
+            if isinstance(texto, str):
+                achados.extend(valores_da_resposta(texto))
+    return achados
+
+
 def _permitidos(
     ctx: ContextoTurno, estado: EstadoAtendimento, resultados: Sequence[dict[str, Any]]
 ) -> frozenset[Decimal]:
@@ -72,6 +86,7 @@ def _permitidos(
         valores_no_json(estado.acordo),
         valores_no_json(estado.confirmacao),
         do_cliente,
+        _valores_do_perfil(ctx),
     )
 
 
@@ -80,15 +95,13 @@ def _brl(valor: Decimal) -> str:
 
 
 def _ultima_reserva(resultados: Sequence[dict[str, Any]]) -> str | None:
-    """A `frase_reserva` da ultima ferramenta do turno que a devolveu (sem erro)."""
+    """A `frase_reserva` da ultima ferramenta do turno que a devolveu (sem erro), em qualquer nivel
+    do resultado (a da estimativa da troca vem dentro de `estimativa_troca`)."""
     achada: str | None = None
     for r in resultados:
-        saida = r.get("saida")
-        if r.get("erro") or not isinstance(saida, dict):
+        if r.get("erro"):
             continue
-        reserva = saida.get(FRASE_RESERVA)
-        if isinstance(reserva, str) and reserva.strip():
-            achada = reserva.strip()
+        achada = frase_reserva_em(r.get("saida")) or achada
     return achada
 
 
