@@ -67,14 +67,14 @@ _ROTULO: dict[AssuntoPergunta, str] = {
 
 _ASSUMIDO: dict[AssuntoPergunta, str] = {
     AssuntoPergunta.CAPACIDADE: (
-        "a loja assumiu a capacidade mais cara (o sistema já marcou: consultar_preco usa a maior)"
+        "a loja assumiu a capacidade mais em conta que atende o uso (o sistema já marcou: "
+        "consultar_preco usa essa)"
     ),
     AssuntoPergunta.CONDICAO: (
-        "a loja assumiu a condição de maior valor (o sistema já marcou: consultar_preco usa a "
-        "mais cara)"
+        "a loja assumiu a condição mais em conta (o sistema já marcou: consultar_preco usa essa)"
     ),
     AssuntoPergunta.COR: (
-        "a loja assumiu a cor mais cara (o sistema já marcou); se consultar_preco devolver "
+        "a loja assumiu a cor mais em conta (o sistema já marcou); se consultar_preco devolver "
         "pedir_cor (a cor muda o valor), o resultado dela é o que vale"
     ),
     AssuntoPergunta.ORCAMENTO: (
@@ -116,8 +116,9 @@ def _marcar_sem_preferencia(
     estado: EstadoAtendimento, ignorados: tuple[AssuntoPergunta, ...]
 ) -> EstadoAtendimento:
     """Spec 037: capacidade, condicao ou cor ignoradas nao travam: entram em
-    `ficha.interesse.sem_preferencia` e `consultar_preco` usa a opcao mais cara (o codigo decide,
-    nao o prompt). So marca o que ainda falta na ficha; a data continua travando."""
+    `ficha.interesse.sem_preferencia` e `consultar_preco` usa a opcao mais em conta que atende o
+    uso (o codigo decide, nao o prompt). So marca o que ainda falta na ficha; a data continua
+    travando."""
     interesse = estado.ficha.interesse
     ja_na_ficha = {
         AssuntoPergunta.CAPACIDADE: interesse.capacidade,

@@ -158,7 +158,8 @@ _DATA_PENDENTE = (
 )
 _USAR_ASSUMIDA = (
     " O sistema escolheu uma opção por ele (`assumida`): diga qual foi (`escolhida`) e que ele "
-    "pode pedir a outra."
+    "pode pedir a outra. Com `motivo: uso`, a escolha veio da necessidade que ele contou (diga "
+    "isso); com `motivo: sem_preferencia`, foi o tanto faz dele (a mais em conta que atende o uso)."
 )
 _ENVIAR_PEDIR_COR = (
     "Escreva com as suas palavras as cores de `cores`, sem acrescentar nem tirar nenhuma (com "
@@ -1146,7 +1147,8 @@ _DEF_CONSULTAR_PRECO = DefinicaoFerramenta(
         "(as cores têm preços diferentes: a lista sai sem valores), `a_partir_de` (o cliente "
         "pediu de novo e falta capacidade, condição ou cor: `a_partir_de` traz o menor valor "
         "entre as opções que batem, e a pergunta é a do objetivo do turno) ou `preco` (com "
-        "`assumida` quando o sistema escolheu a opção mais cara, ou `data_pendente` quando ele "
+        "`assumida` quando o sistema escolheu a opção mais em conta que atende o uso (a capacidade "
+        "sai do uso dele: fotos, vídeos ou jogos), ou `data_pendente` quando ele "
         "pediu de novo e a data ainda falta). Escreva os valores exatos, como vieram. "
         "Com a troca já avaliada (todas as perguntas do aparelho respondidas) devolve também "
         "`com_troca` (troca, pix e parcelas já com a troca descontada): são os únicos valores a "
