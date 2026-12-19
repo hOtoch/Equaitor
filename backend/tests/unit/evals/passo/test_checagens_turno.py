@@ -189,3 +189,43 @@ def test_termina_com_pergunta_respeita_o_objetivo_nenhum() -> None:
         assert _rodar("termina_com_pergunta", turno(nenhum(motivo))) == (True, True), motivo
     assert _rodar("termina_com_pergunta", turno(capacidade))[0] is False
     assert _rodar("termina_com_pergunta", turno(None))[0] is False
+
+
+def test_termina_com_pergunta_respeita_a_pergunta_opcional() -> None:
+    """Spec 066 (EQ-516): o turno cujo objetivo traz `PERGUNTA_OPCIONAL` (o cliente perguntou ou
+    comentou e a resposta anterior teve pergunta) nao reprova a resposta sem pergunta. Caso de
+    2026-12-19: a IA ignorava a pergunta do cliente para voltar ao objetivo."""
+    from app.domain.proximo_passo import (
+        PERGUNTA_OPCIONAL,
+        ModoResposta,
+        Objetivo,
+        Passo,
+        texto_do_objetivo,
+    )
+
+    def objetivo(opcional: bool) -> str:
+        return texto_do_objetivo(
+            Objetivo(
+                Passo.CAPACIDADE,
+                ModoResposta.NORMAL,
+                "Qual capacidade?",
+                {},
+                None,
+                pergunta_opcional=opcional,
+            )
+        )
+
+    assert PERGUNTA_OPCIONAL in objetivo(True)
+    assert PERGUNTA_OPCIONAL not in objetivo(False)
+    resposta = MensagemAgente("O 16 é mais novo e tem câmera melhor, mas o vendedor detalha.")
+
+    def turno(texto: str) -> Transcricao:
+        return _t(
+            MensagemCliente("o 16 é melhor que o 15?"),
+            _ferr("consultar_estoque", objetivo=texto),
+            resposta,
+            MarcaTurno(),
+        )
+
+    assert _rodar("termina_com_pergunta", turno(objetivo(True))) == (True, True)
+    assert _rodar("termina_com_pergunta", turno(objetivo(False)))[0] is False

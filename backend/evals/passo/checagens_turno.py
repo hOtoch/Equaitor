@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.domain.proximo_passo import (
+    PERGUNTA_OPCIONAL,
     ModoResposta,
     MotivoSemPergunta,
     Objetivo,
@@ -90,17 +91,20 @@ documento ou "sem pergunta obrigatoria"; lidos do proprio `texto_do_objetivo`, s
 
 def _sem_pergunta_a_cobrar(turno: Turno) -> bool:
     """O objetivo que o turno deu a IA na ULTIMA ferramenta (o recalculado vale ate o fim da
-    rodada) e `NENHUM`. Turno sem ferramenta nao traz o objetivo na transcricao: False."""
+    rodada) e `NENHUM`, ou traz `PERGUNTA_OPCIONAL` (spec 066: o cliente perguntou ou comentou e a
+    resposta anterior teve pergunta). Turno sem ferramenta nao traz o objetivo na transcricao:
+    False."""
     for f in reversed(turno.ferramentas):
         objetivo = f.resultado.get("objetivo")
         if isinstance(objetivo, str):
-            return objetivo in _SEM_PERGUNTA_OBRIGATORIA
+            return objetivo in _SEM_PERGUNTA_OBRIGATORIA or PERGUNTA_OPCIONAL in objetivo
     return False
 
 
 def _termina_com_pergunta(t: Transcricao) -> Checagem:
     """Como `metodo.termina_com_pergunta`, mas o turno cujo objetivo e `NENHUM` (nao ha pergunta a
-    cobrar, ou ela e proibida) nao precisa terminar em pergunta (spec 052)."""
+    cobrar, ou ela e proibida; spec 052) ou traz a pergunta opcional (spec 066) nao precisa terminar
+    em pergunta."""
     nome = "termina_com_pergunta"
     for turno in t.turnos:
         if not turno.agente or turno.transferencia or turno.fechamento or turno.comando:

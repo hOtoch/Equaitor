@@ -25,7 +25,7 @@ async def test_passa_a_visao_nao_recebe_a_pergunta_da_capacidade_de_novo() -> No
     assert c.canal.textos == [f"Temos o iPhone 13. {PERGUNTA}", f"{FAIXA} {FIM}"]
     # spec 052: o modelo recebeu o fato (a pergunta ignorada e o que a loja assumiu), sem ordem
     estado_msg = str(c.llm.chamadas[1].mensagens[-1])
-    assert "não respondeu à pergunta" in estado_msg and "capacidade mais cara" in estado_msg
+    assert "não respondeu à pergunta" in estado_msg and "capacidade mais em conta" in estado_msg
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.capacidade_ignorada is True
     assert estado.perguntas_anteriores == ()  # a resposta enviada nao perguntou nada

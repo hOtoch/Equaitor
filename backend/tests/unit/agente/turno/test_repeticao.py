@@ -57,7 +57,7 @@ async def test_nota_diz_o_que_a_loja_assumiu() -> None:
 
     assert len(r.notas) == 1
     assert "não respondeu à pergunta da capacidade" in r.notas[0]
-    assert "a loja assumiu a capacidade mais cara" in r.notas[0]
+    assert "a loja assumiu a capacidade mais em conta" in r.notas[0]
     assert r.estado.capacidade_ignorada is True
 
 
@@ -106,7 +106,8 @@ async def test_capacidade_ainda_fora_da_ficha_mantem_a_marca() -> None:
 
 async def test_ignorada_vira_sem_preferencia() -> None:
     """Spec 037 (caso de 2026-12-14): a capacidade, a condicao e a cor ignoradas nao travam;
-    o codigo as marca em `sem_preferencia` (vale a opcao mais cara). A data continua travando."""
+    o codigo as marca em `sem_preferencia` (vale a opcao mais em conta). A data continua
+    travando."""
     estado = replace(
         _estado(CAP, AssuntoPergunta.CONDICAO, COR),
         ficha=Ficha().com_interesse(modelo="iPhone 15"),
@@ -117,7 +118,7 @@ async def test_ignorada_vira_sem_preferencia() -> None:
     assert r.estado.ficha.interesse.sem_preferencia == frozenset(
         {CampoPreferencia.CAPACIDADE, CampoPreferencia.CONDICAO, CampoPreferencia.COR}
     )
-    assert "mais cara" in r.notas[1]  # a nota da condicao traz o que a loja assumiu
+    assert "mais em conta" in r.notas[1]  # a nota da condicao traz o que a loja assumiu
 
 
 async def test_data_ignorada_nao_vira_sem_preferencia() -> None:
