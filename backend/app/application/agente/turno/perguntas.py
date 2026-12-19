@@ -64,8 +64,10 @@ _INSTRUCAO_FERRAMENTA = {
     ),
     TipoPergunta.JUROS: (
         "juros → chame `consultar_preco` (com as `parcelas` que ele disse) e diga só o que "
-        '`cartao` devolver: use a `cartao.frase_sem_juros` ("sem juros em até Nx de R$ X; acima '
-        'disso tem a taxa do cartão", N = `cartao.sem_juros_ate`), nunca "sem juros em até 1x"'
+        "`cartao` devolver: com `cartao.parcela_sem_juros`, sem juros em até `parcelas` vezes de "
+        "`valor_parcela` (N = `cartao.sem_juros_ate`; `acima_com_taxa` = acima disso tem a taxa "
+        "do cartão); com `cartao.sem_juros_so_no`, sem juros só nessa forma; nunca "
+        '"sem juros em até 1x"'
     ),
     TipoPergunta.DEBITO: (
         "débito → chame `consultar_preco` com `forma='debito'` e diga só o `debito.valor`; "

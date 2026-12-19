@@ -304,9 +304,13 @@ async def test_antes_foto_manda_chamar_enviar_foto_com_o_sku_da_cor_pedida() -> 
     assert "não tem foto dessa cor" in nota
 
 
-async def test_antes_juros_manda_usar_a_frase_sem_juros_do_cartao() -> None:
+async def test_antes_juros_manda_usar_os_dados_sem_juros_do_cartao() -> None:
+    """Spec 065: `cartao.frase_sem_juros` saiu do `consultar_preco`; a nota aponta os dados
+    (`cartao.parcela_sem_juros` ou `cartao.sem_juros_so_no`) e a IA escreve."""
     r = await perguntas.antes(_ctx("da pra parcelar ate quanto sem juros?"), EstadoAtendimento())
     (nota,) = r.notas
-    assert "cartao.frase_sem_juros" in nota
+    assert "frase_sem_juros" not in nota
+    assert "cartao.parcela_sem_juros" in nota
+    assert "cartao.sem_juros_so_no" in nota
     assert "cartao.sem_juros_ate" in nota
     assert "em até 1x" in nota  # nunca dito (a loja sem parcelamento sem juros)
