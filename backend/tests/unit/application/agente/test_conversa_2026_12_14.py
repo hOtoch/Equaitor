@@ -21,6 +21,7 @@ from app.adapters.outbound.llm.fake import RespostaRoteirizada, Roteiro
 from app.domain.estoque import Condicao
 
 from .apoio_ferramentas import HOJE, item
+from .apoio_preco import frase_do_preco
 from .apoio_processar import (
     Cenario,
     chamada,
@@ -108,8 +109,8 @@ async def _conversa() -> Cenario:
 
 
 def _texto_pronto(msgs: list[Any]) -> str:
-    achados = [r["texto_pronto"] for r in resultados_json(msgs[-1]) if "texto_pronto" in r]
-    # spec 052: o texto pronto traz so o valor; a pergunta e a do objetivo, que a IA escreve
+    achados = [frase_do_preco(r) for r in resultados_json(msgs[-1]) if r.get("status") == "preco"]
+    # spec 065: a IA escreve a frase do preco com os dados; a pergunta e a do objetivo
     return (
         "Beleza, compra prevista pra amanhã. "
         + achados[-1]
@@ -161,9 +162,9 @@ async def test_conversa_ponta_a_ponta_caso_2026_12_14() -> None:
         "valor_parcela": "R$ 200,88",
         "limitada_ao_maximo": False,
     }
-    pronto = preco["texto_pronto"]
-    assert "rosa" in pronto and "Pink" not in pronto
-    assert not pronto.rstrip().endswith("?")  # spec 052: sem pergunta colada no valor
+    assert "texto_pronto" not in preco
+    assert preco["aparelho"]["cor"] == "rosa"  # em portugues, nunca "Pink"
+    assert "Pink" not in str(preco)
     assert "troca" in preco["objetivo"]  # o passo seguinte vem do objetivo
     t3 = c.canal.textos[-1]
     assert t3.endswith("na troca?")

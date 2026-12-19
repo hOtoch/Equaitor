@@ -125,12 +125,14 @@ async def test_segundo_pedido_a_partir_de_com_passo_capacidade() -> None:
         "sku": "IP16-128-PRETO",
         "preco_pix": str(barato),
         "capacidade": "128GB",
+        "modelo": "iPhone 16",
         "condicao": "novo",
-        "cor": "Preto",
+        "cor": "preto",
     }
     assert c["faltam"] == ["capacidade"]
-    assert c["texto_pronto"] == f"O iPhone 16 sai a partir de *{barato}* no Pix (128GB)."
-    assert "?" not in c["texto_pronto"]
+    assert "texto_pronto" not in c
+    assert c["frase_reserva"] == f"O iPhone 16 sai a partir de *{barato}* no Pix (128GB)."
+    assert "?" not in c["frase_reserva"]
     assert str(await _pix(amb, 4999)) not in str(c)
     assert saida.passo is not None
     assert (saida.passo.passo, saida.passo.origem) == (Passo.CAPACIDADE, "preco")
@@ -149,7 +151,7 @@ async def test_a_partir_de_cita_o_seminovo_e_a_condicao_que_falta() -> None:
     assert c["status"] == "a_partir_de"
     assert c["faltam"] == ["condicao"]
     assert c["a_partir_de"]["sku"] == "IP14-128-SEMI"
-    assert "(128GB seminovo)" in c["texto_pronto"]
+    assert "(128GB seminovo)" in c["frase_reserva"]
     assert saida.passo.passo is Passo.CONDICAO
 
 
@@ -183,7 +185,7 @@ async def test_a_partir_de_da_cor_pergunta_a_cor() -> None:
     assert c["status"] == "a_partir_de"
     assert c["faltam"] == ["cor"]
     assert c["a_partir_de"]["sku"] == "IP14-128-ROSA"
-    assert "(128GB, na cor rosa)" in c["texto_pronto"]
+    assert "(128GB, na cor rosa)" in c["frase_reserva"]
     assert saida.passo.passo is Passo.COR
 
 
@@ -199,7 +201,7 @@ async def test_segundo_pedido_vence_a_data() -> None:
     c = saida.conteudo
     assert c["status"] == "preco"
     assert c["data_pendente"] is True
-    assert c["texto_pronto"]
+    assert c["frase_reserva"]
     assert saida.passo.passo is Passo.DATA
     # o valor exato saiu: a contagem zera e o preco fica registrado
     assert saida.estado.pedidos_sem_valor == 0

@@ -14,6 +14,7 @@ from app.adapters.outbound.llm.fake import RespostaRoteirizada
 from app.application.llm import MensagemLLM
 
 from .apoio_ferramentas import mostrar_valor_da_troca
+from .apoio_preco import frase_do_preco
 from .apoio_processar import (
     Cenario,
     chamada,
@@ -96,7 +97,67 @@ def _dizer_o_valor(msgs: list[MensagemLLM]) -> str:
         for r in resultados_json(m)
         if r.get("status")
     )
-    return f"Boa tarde. {ferramenta['texto_pronto']}"
+    return f"Boa tarde. {frase_do_preco(ferramenta)}"
+
+
+def _na_voz_da_ia(msgs: list[MensagemLLM]) -> str:
+    """O preco com as palavras da IA (nao uma frase do codigo), so com os numeros exatos."""
+    r = next(
+        r
+        for m in reversed(msgs)
+        if m.papel == "user"
+        for r in resultados_json(m)
+        if r.get("status") == "preco"
+    )
+    assert "texto_pronto" not in r and "frase_reserva" not in r
+    return (
+        f"Boa tarde! Esse {r['aparelho']['modelo']} está saindo por *{r['preco_pix']}* no Pix, "
+        f"e se preferir você parcela em {r['cartao']['parcelas']}x de "
+        f"{r['cartao']['valor_parcela']}. "
+        "Você vai dar um aparelho na troca?"
+    )
+
+
+async def test_turno_ia_escreve_o_preco_com_as_proprias_palavras_nao_e_cortada() -> None:
+    """Spec 065: os valores exatos do resultado sao origem para o conferidor; a frase da IA sai
+    inteira, sem reescrita e sem a reserva do codigo."""
+    c = await criar_cenario(
+        [
+            RespostaRoteirizada(chamadas=[chamada("t1", "consultar_preco", PRECO)]),
+            lambda msgs: texto(_na_voz_da_ia(msgs)),
+        ],
+        ganchos=ganchos_padrao_sem_abertura(),
+    )
+    await c.com_data_da_compra()
+    await c.turno(PEDIDO)
+
+    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
+    assert c.canal.textos == [_na_voz_da_ia(c.llm.chamadas[1].mensagens)]
+    assert ferramenta["preco_pix"] in c.canal.textos[0]
+    assert "reescrita_pedida" not in c.tipos_de_evento()
+    assert "saida_corrigida" not in c.tipos_de_evento()
+    assert "conferencia_nao_cumprida" not in c.tipos_de_evento()
+
+
+async def test_turno_ia_erra_o_valor_duas_vezes_sai_a_frase_reserva_do_preco() -> None:
+    errado = "Esse iPhone 13 sai por R$ 2.400,00 no Pix ou 18x de R$ 156,00. Vai dar um usado?"
+    c = await criar_cenario(
+        [
+            RespostaRoteirizada(chamadas=[chamada("t1", "consultar_preco", PRECO)]),
+            texto(errado),
+            texto(errado),
+        ],
+        ganchos=ganchos_padrao_sem_abertura(),
+    )
+    await c.com_data_da_compra()
+    await c.turno(PEDIDO)
+
+    saida = c.canal.textos[0]
+    assert saida.startswith("O iPhone 13 128GB seminovo") and "*R$ 2.399,00*" in saida
+    assert "R$ 2.400,00" not in saida and "R$ 156,00" not in saida
+    assert saida.endswith("Vai dar um usado?")
+    eventos = [(e.tipo, e.payload) for e in c.eventos.registrados]
+    assert ("saida_corrigida", {"tipo": "valor_sem_origem"}) in eventos
 
 
 async def test_turno_com_usado_completo_nao_cola_a_estimativa_da_troca() -> None:

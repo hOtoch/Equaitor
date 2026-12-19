@@ -61,10 +61,7 @@ def _preco_da_ferramenta() -> dict[str, Any]:
             "status": "preco",
             "preco_pix": "R$ 6.499,00",
             "sku": "IP15PM-256-SEMI-AZUL",
-            "texto_pronto": (
-                "O iPhone 15 Pro Max 256GB sai por *R$ 6.499,00* à vista no Pix. "
-                "Para quando você pensa em comprar?"
-            ),
+            "cartao": {"parcelas": 18, "valor_parcela": "R$ 415,36"},
         },
         "erro": False,
     }

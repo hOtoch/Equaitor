@@ -17,6 +17,7 @@ from app.application.agente.ferramentas import CatalogoFerramentas, ResultadoFer
 from app.application.agente.turno import ContextoTurno, GanchosTurno
 from app.application.llm import BlocoTexto, ErroLLM, MensagemLLM
 
+from .apoio_preco import frase_do_preco
 from .apoio_processar import (
     Cenario,
     chamada,
@@ -46,7 +47,7 @@ def _com_o_valor(msgs: list[MensagemLLM]) -> RespostaRoteirizada:
         for r in resultados_json(m)
         if r.get("status")
     )
-    return texto(f"Boa tarde! {ferramenta['texto_pronto']}")
+    return texto(f"Boa tarde! {frase_do_preco(ferramenta)}")
 
 
 def _sem_o_valor(_msgs: list[MensagemLLM]) -> RespostaRoteirizada:
@@ -85,8 +86,13 @@ def _texto_da(mensagem: MensagemLLM) -> str:
     return "\n".join(b.texto for b in mensagem.blocos if isinstance(b, BlocoTexto))
 
 
+def _preco_da_ferramenta(c: Cenario) -> dict[str, Any]:
+    return resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
+
+
 def _valor_da_ferramenta(c: Cenario) -> str:
-    return resultados_json(c.llm.chamadas[1].mensagens[-1])[0]["texto_pronto"]
+    """O Pix exato do resultado: a nota da reescrita o cita (spec 065: sem `texto_pronto`)."""
+    return str(_preco_da_ferramenta(c)["preco_pix"])
 
 
 # --- reescreve ---------------------------------------------------------------------------
@@ -97,13 +103,13 @@ async def test_reescreve_preco() -> None:
     await c.turno(PEDIDO)
 
     assert len(c.llm.chamadas) == 3
-    pronto = _valor_da_ferramenta(c)
+    pronto = frase_do_preco(_preco_da_ferramenta(c))
     # a segunda versao sai como a IA escreveu: sem frase colada, o valor uma vez so
     assert c.canal.textos == [f"Boa tarde! {pronto}"]
     nota = c.llm.chamadas[2].mensagens[-1]
     rascunho = c.llm.chamadas[2].mensagens[-2]
     assert nota.papel == "user" and _texto_da(nota).startswith("[Sistema]")
-    assert pronto in _texto_da(nota)
+    assert _valor_da_ferramenta(c) in _texto_da(nota)
     assert rascunho.papel == "assistant" and _texto_da(rascunho) == RASCUNHO_SEM_VALOR
     assert ("reescrita_pedida", {"faltas": ["preco_pedido"]}) in _eventos(c)
     assert "preco_acrescentado" not in _tipos_corrigidos(c)

@@ -178,7 +178,7 @@ async def test_consultar_preco_usa_a_troca_limitada() -> None:
     pix, parcela = await _conta(amb, 4200, 3500)
     assert com["pix"] == str(pix)
     assert com["parcelas"]["valor_parcela"] == str(parcela.valor_parcela)
-    assert "R$ 4.100,00" not in r.conteudo["texto_pronto"]
+    assert "R$ 4.100,00" not in r.conteudo["frase_reserva"]
 
 
 async def test_parcela_com_troca_sobre_a_diferenca() -> None:
@@ -199,7 +199,7 @@ async def test_parcela_com_troca_sobre_a_diferenca() -> None:
     assert sem["pix"] == c["preco_pix_sem_troca"] == str(_r(4200))
     assert sem["parcelas"]["parcelas"] == parcela_sem.parcelas
     assert sem["parcelas"]["valor_parcela"] == str(parcela_sem.valor_parcela)
-    assert str(parcela_sem.valor_parcela) not in c["texto_pronto"]
+    assert str(parcela_sem.valor_parcela) not in c["frase_reserva"]
 
 
 async def test_diferenca_do_usado_traz_a_parcela_sem_troca_ao_lado() -> None:
@@ -271,8 +271,8 @@ async def test_teto_do_desejado_em_preco_proposta_usado() -> None:
     assert com["troca"] == str(_r(2500))
     assert com["troca_cobre_o_aparelho"] is True
     assert com["limitada_ao_preco_de_venda"] is True
-    assert "cobre o valor do aparelho" in preco.conteudo["texto_pronto"]
-    assert str(_r(3000)) not in preco.conteudo["texto_pronto"]
+    assert "cobre o valor do aparelho" in preco.conteudo["frase_reserva"]
+    assert str(_r(3000)) not in preco.conteudo["frase_reserva"]
 
     # avaliacao: a estimativa do usado
     usado = await amb.rodar("registrar_usado", COMPLETO, _estado_14())

@@ -12,13 +12,22 @@ from app.domain.qualidade.modelos import Metrica
 
 from .test_checagens import avaliar, conversa, ferr, so, turno
 
-PRONTO = "O iPhone 15 128GB seminovo sai por *R$ 4.299,00* no Pix."
 PRECO = ferr(
     "consultar_preco",
     {"modelo": "iPhone 15"},
-    {"status": "preco", "preco_pix": "R$ 4.299,00", "texto_pronto": PRONTO},
+    {"status": "preco", "preco_pix": "R$ 4.299,00", "cartao": {"valor_parcela": "R$ 280,00"}},
 )
 A_PARTIR_DE = ferr(
+    "consultar_preco",
+    {"modelo": "iPhone 15"},
+    {
+        "status": "a_partir_de",
+        "a_partir_de": {"preco_pix": "R$ 4.199,00", "capacidade": "128GB"},
+        "faltam": ["capacidade"],
+    },
+)
+# resultado gravado antes da spec 065 (so o `texto_pronto` trazia o valor no "a partir de")
+A_PARTIR_DE_ANTIGO = ferr(
     "consultar_preco",
     {"modelo": "iPhone 15"},
     {
@@ -42,6 +51,35 @@ def test_acusa_quando_o_cliente_pediu_e_a_resposta_nao_traz_o_valor():
     achadas = so(r, "valor_liberado_nao_dito")
     assert len(achadas) == 1
     assert achadas[0].metrica is Metrica.REGRAS and achadas[0].turno_indice == 0
+
+
+def test_funciona_sem_texto_pronto_pelo_preco_pix_do_resultado():
+    r = avaliar(
+        conversa(
+            turno(
+                0,
+                entradas=("quanto ta o iPhone 15?",),
+                ferramentas=(PRECO,),
+                respostas=("Boa escolha! Voce vai dar um usado na troca?",),
+            )
+        )
+    )
+    assert "texto_pronto" not in PRECO.saida
+    assert len(so(r, "valor_liberado_nao_dito")) == 1
+
+
+def test_resultado_antigo_com_texto_pronto_ainda_conta():
+    r = avaliar(
+        conversa(
+            turno(
+                0,
+                entradas=("qual o valor do 15?",),
+                ferramentas=(A_PARTIR_DE_ANTIGO,),
+                respostas=("Qual a capacidade que voce quer?",),
+            )
+        )
+    )
+    assert len(so(r, "valor_liberado_nao_dito")) == 1
 
 
 def test_a_partir_de_tambem_conta():
@@ -143,7 +181,9 @@ def test_nao_acusa_sem_texto_pronto_com_valor():
 
 
 def test_ferramenta_com_erro_ou_turno_sem_resposta_nao_acusa():
-    com_erro = ferr("consultar_preco", {}, {"status": "preco", "texto_pronto": PRONTO}, erro=True)
+    com_erro = ferr(
+        "consultar_preco", {}, {"status": "preco", "preco_pix": "R$ 4.299,00"}, erro=True
+    )
     r = avaliar(
         conversa(
             turno(0, entradas=("quanto custa?",), ferramentas=(com_erro,), respostas=("Ops",)),

@@ -177,7 +177,7 @@ async def _preco(itens: list[Any], estado: EstadoAtendimento) -> ResultadoFerram
 
 async def test_preco_pede_a_cor_com_duas_cores_em_frase() -> None:
     r = await _preco(PRECO, _estado_preco())
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert texto.startswith("Tem nas cores Preto e Branco.")
     assert "O valor muda conforme a cor" in texto
     assert "- Preto" not in texto
@@ -186,7 +186,7 @@ async def test_preco_pede_a_cor_com_duas_cores_em_frase() -> None:
 
 async def test_preco_cor_inexistente_com_duas_outras_em_frase() -> None:
     r = await _preco(PRECO, _estado_preco(cor="rosa"))
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert texto.startswith("Não temos rosa nessa versão, mas temos nas cores Preto e Branco.")
     assert "O valor muda conforme a cor" in texto
     assert "- Preto" not in texto
@@ -195,8 +195,8 @@ async def test_preco_cor_inexistente_com_duas_outras_em_frase() -> None:
 async def test_preco_com_tres_cores_continua_em_lista() -> None:
     itens = [*PRECO, item("IP14-ROSA", "iPhone 14", 128, "Rosa", 5199, 1)]
     r = await _preco(itens, _estado_preco())
-    assert "- Preto\n- Branco\n- Rosa" in r.conteudo["texto_pronto"]
-    assert "Tem nas cores" not in r.conteudo["texto_pronto"]
+    assert "- Preto\n- Branco\n- Rosa" in r.conteudo["frase_reserva"]
+    assert "Tem nas cores" not in r.conteudo["frase_reserva"]
 
 
 async def test_preco_na_insistencia_com_duas_cores_tambem_em_frase() -> None:
@@ -204,5 +204,5 @@ async def test_preco_na_insistencia_com_duas_cores_tambem_em_frase() -> None:
     amb = await criar_ambiente(PRECO)
     r2 = await amb.rodar("consultar_preco", ENTRADA_PRECO, r1.estado)
     assert r2.conteudo["insistencia"] is True
-    assert "Tem nas cores Preto e Branco." in r2.conteudo["texto_pronto"]
-    assert "- Preto" not in r2.conteudo["texto_pronto"]
+    assert "Tem nas cores Preto e Branco." in r2.conteudo["frase_reserva"]
+    assert "- Preto" not in r2.conteudo["frase_reserva"]

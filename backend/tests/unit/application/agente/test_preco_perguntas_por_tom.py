@@ -95,7 +95,7 @@ async def test_o_fim_do_preco_com_o_perfil_da_loja_nao_traz_pergunta() -> None:
     estado = _estado(capacidade=128, condicao=Condicao.NOVO, **_loja("informal", "livre"))
     saida = await preco.FERRAMENTAS[0].handler(pedido, estado, amb.ctx)
     assert saida.conteudo["status"] == "preco"
-    assert "?" not in saida.conteudo["texto_pronto"]
+    assert "?" not in saida.conteudo["frase_reserva"]
     assert saida.passo is not None and saida.passo.passo is Passo.TROCA
 
     ficha = _estado().ficha.com(tem_troca=False)
@@ -104,7 +104,7 @@ async def test_o_fim_do_preco_com_o_perfil_da_loja_nao_traz_pergunta() -> None:
         **_loja("formal", "nunca"),  # type: ignore[arg-type]
     )
     saida = await preco.FERRAMENTAS[0].handler(pedido, estado, amb.ctx)
-    assert "?" not in saida.conteudo["texto_pronto"]
+    assert "?" not in saida.conteudo["frase_reserva"]
     assert saida.passo is not None and saida.passo.passo is Passo.PAGAMENTO_TIPO
 
 

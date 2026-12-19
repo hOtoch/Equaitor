@@ -10,7 +10,12 @@ devolve o texto intacto; quem cobra o valor e o verificador `falta` (uma reescri
 sobra vira `conferencia_nao_cumprida` e a checagem `valor_liberado_nao_dito` da Qualidade da IA. A
 pendencia do preco so acaba quando a resposta traz o valor (com `a_partir_de` ela fica: o valor
 exato nao saiu).
-O texto abaixo, sobre a colagem, e o historico das specs 054 a 026.
+Spec 065 (EQ-503): `consultar_preco` e a estimativa da troca deixam de trazer `texto_pronto`: so os
+dados. O verificador `falta` confere o `preco_pix` e o `cartao.valor_parcela` EXATOS no texto da IA
+(`a_partir_de.preco_pix` no "a partir de"; a troca que cobre o aparelho nao exige nenhum). O valor
+liberado e detectado pelo `status` e pelo `preco_pix`; a estimativa fechada pelo dado
+`estimativa_troca` (`tipo: estimado`, com o `valor` quando a loja o mostra).
+O texto abaixo, sobre a colagem, e o historico das specs 054 a 026 (do tempo do `texto_pronto`).
 
 Age quando algum texto do cliente no turno pede preco (`pede_preco`) e a ultima `consultar_preco`
 sem erro do turno devolveu `preco` com `texto_pronto`, e o texto da IA nao traz o
@@ -41,61 +46,102 @@ no turno: o verificador manda a IA chamar a ferramenta com o que o cliente ja di
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections.abc import Sequence
 from dataclasses import replace
+from decimal import Decimal
 from typing import Any
 
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.texto_resposta import e_mensagem_pronta
 from app.application.agente.turno.tipos import ContextoTurno, SaidaProcessada
 from app.domain.preco_aparelho import pede_preco
+from app.domain.valores_conferidos import valores_da_resposta, valores_no_json
 
-_VALOR = re.compile(r"R\$\s*[\d.,]+")
 _STATUS_COM_VALOR = ("preco", "a_partir_de")
 _STATUS_VALOR_EXATO = "preco"
+_PEDIDO_DA_NOTA = (
+    "com as suas palavras, com os valores exatos (sem arredondar nem mudar nenhum número)"
+)
 
 
-def _normalizar(texto: str) -> str:
-    decomposto = unicodedata.normalize("NFKD", texto.lower())
-    sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
-    return re.sub(r"[\s*_]+", " ", sem_acento).strip()
+def _brl(valor: Decimal) -> str:
+    return f"R$ {valor:,.2f}".translate(str.maketrans(",.", ".,"))
+
+
+def _primeiro_valor(bruto: Any) -> Decimal | None:
+    achados = valores_no_json(bruto)
+    return achados[0] if achados else None
+
+
+def _troca_cobre(saida: dict[str, Any]) -> bool:
+    com_troca = saida.get("com_troca")
+    return isinstance(com_troca, dict) and com_troca.get("troca_cobre_o_aparelho") is True
+
+
+def _pix(saida: dict[str, Any]) -> Decimal | None:
+    """O valor a vista no Pix que a resposta tem de trazer: `preco_pix` (`preco`) ou o
+    `a_partir_de.preco_pix`. None = nada a garantir (a troca cobre o aparelho)."""
+    if saida.get("status") == "a_partir_de":
+        dados = saida.get("a_partir_de")
+        return _primeiro_valor(dados.get("preco_pix")) if isinstance(dados, dict) else None
+    return None if _troca_cobre(saida) else _primeiro_valor(saida.get("preco_pix"))
+
+
+def _parcela(saida: dict[str, Any]) -> tuple[int | None, Decimal] | None:
+    """(vezes, valor da parcela) do `cartao` do preco exato; None sem cartao (a loja nao parcela)
+    ou com a troca cobrindo o aparelho."""
+    cartao = saida.get("cartao")
+    if saida.get("status") != _STATUS_VALOR_EXATO or _troca_cobre(saida):
+        return None
+    if not isinstance(cartao, dict):
+        return None
+    valor = _primeiro_valor(cartao.get("valor_parcela"))
+    if valor is None:
+        return None
+    vezes = cartao.get("parcelas")
+    return (vezes if isinstance(vezes, int) else None), valor
 
 
 def _ultimo_preco(resultados: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
-    """O ultimo `consultar_preco` do turno, sem erro, `preco` com `texto_pronto`."""
+    """O ultimo `consultar_preco` do turno, sem erro, que liberou valor (`preco` com `preco_pix`
+    ou `a_partir_de` com o valor dele)."""
     achado: dict[str, Any] | None = None
     for r in resultados:
         saida = r.get("saida")
         if r.get("nome") != "consultar_preco" or r.get("erro") or not isinstance(saida, dict):
             continue
-        pronto = saida.get("texto_pronto")
-        if saida.get("status") in _STATUS_COM_VALOR and isinstance(pronto, str) and pronto.strip():
+        if saida.get("status") in _STATUS_COM_VALOR and _valor_liberado(saida):
             achado = r
     return achado
 
 
-def _ja_traz_o_valor(texto: str, texto_pronto: str) -> bool:
-    valor = _VALOR.search(texto_pronto)
-    if valor is None:
-        # sem valor para garantir (spec 028: a estimativa da troca sem o valor do usado, quando a
-        # loja nao o mostra e a data da compra ainda nao saiu): nada a colar
-        return True
-    return _normalizar(valor.group()) in _normalizar(texto)
+def _valor_liberado(saida: dict[str, Any]) -> bool:
+    """O `status` libera valor e ha o dado dele (a troca que cobre o aparelho tambem conta)."""
+    if saida.get("status") == "a_partir_de":
+        dados = saida.get("a_partir_de")
+        return isinstance(dados, dict) and _primeiro_valor(dados.get("preco_pix")) is not None
+    return _primeiro_valor(saida.get("preco_pix")) is not None
 
 
-def _ultima_estimativa(resultados: Sequence[dict[str, Any]]) -> str | None:
-    """O `texto_pronto` da ultima estimativa da troca do turno (`registrar_usado` sem erro)."""
-    achado: str | None = None
+def _ja_traz(texto: str, valor: Decimal | None) -> bool:
+    """O texto traz o valor exato. Sem valor para garantir (spec 028: a estimativa da troca sem o
+    valor do usado; a troca que cobre o aparelho) nada falta."""
+    return valor is None or valor in valores_da_resposta(texto)
+
+
+def _ultima_estimativa(resultados: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    """A ultima estimativa FECHADA e ainda nao dita da troca do turno (`registrar_usado` sem erro,
+    `estimativa_troca.tipo == "estimado"`; spec 065: sem `texto_pronto`)."""
+    achado: dict[str, Any] | None = None
     for r in resultados:
         saida = r.get("saida")
         if r.get("nome") != "registrar_usado" or r.get("erro") or not isinstance(saida, dict):
             continue
         estimativa = saida.get("estimativa_troca")
-        pronto = estimativa.get("texto_pronto") if isinstance(estimativa, dict) else None
-        if isinstance(pronto, str) and pronto.strip():
-            achado = pronto.strip()
+        if isinstance(estimativa, dict) and (
+            estimativa.get("tipo") == "estimado" or estimativa.get("texto_pronto")
+        ):
+            achado = estimativa
     return achado
 
 
@@ -126,12 +172,11 @@ def _pendencia(
             pendente = False
         elif r.get("nome") == "consultar_preco":
             status = saida.get("status")
-            pronto = saida.get("texto_pronto")
-            if status == _STATUS_VALOR_EXATO and isinstance(pronto, str) and pronto.strip():
+            if status == _STATUS_VALOR_EXATO and _valor_liberado(saida):
                 dito = (
                     not texto.strip()
                     or e_mensagem_pronta(texto, resultados)
-                    or _ja_traz_o_valor(texto, pronto)
+                    or _ja_traz(texto, _pix(saida))
                 )
                 pendente = pediu and not dito
             elif (status == "a_partir_de" or status in _STATUS_SEM_VALOR) and pediu:
@@ -157,7 +202,7 @@ def pendencia_no_descarte(
 
 def _achados(
     ctx: ContextoTurno, estado: EstadoAtendimento, texto: str, resultados: Sequence[dict[str, Any]]
-) -> tuple[dict[str, Any] | None, str | None] | None:
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None] | None:
     """(consulta de preco, estimativa da troca) que o turno pede; None se o gancho nao age."""
     if not texto.strip():
         return None
@@ -169,17 +214,32 @@ def _achados(
     return consulta, estimativa
 
 
-def _prontos_que_faltam(
-    texto: str, consulta: dict[str, Any] | None, estimativa: str | None
+def _o_que_falta(
+    texto: str, consulta: dict[str, Any] | None, estimativa: dict[str, Any] | None
 ) -> list[str]:
-    """Os `texto_pronto` (preco, estimativa) cujo valor o texto da IA nao traz."""
+    """Os valores (preco, parcelamento, estimativa da troca) que o texto da IA nao traz, ja
+    descritos para a nota de reescrita. O Pix e a parcela exatos sao obrigatorios (spec 065)."""
     faltam: list[str] = []
     if consulta is not None:
-        pronto = consulta["saida"]["texto_pronto"].strip()
-        if not _ja_traz_o_valor(texto, pronto):
-            faltam.append(pronto)
-    if estimativa is not None and not _ja_traz_o_valor(texto, estimativa):
-        faltam.append(estimativa)
+        saida = consulta["saida"]
+        pix = _pix(saida)
+        if pix is not None and not _ja_traz(texto, pix):
+            if saida.get("status") == "a_partir_de":
+                faltam.append(f"o menor valor, a partir de {_brl(pix)} no Pix")
+            else:
+                faltam.append(f"o à vista no Pix, {_brl(pix)} (em _negrito_)")
+        parcela = _parcela(saida)
+        if parcela is not None and not _ja_traz(texto, parcela[1]):
+            vezes, valor = parcela
+            faltam.append(
+                f"o parcelamento, {vezes}x de {_brl(valor)}"
+                if vezes is not None
+                else f"o valor da parcela, {_brl(valor)}"
+            )
+    if estimativa is not None:
+        valor_troca = _primeiro_valor(estimativa.get("valor"))
+        if valor_troca is not None and not _ja_traz(texto, valor_troca):
+            faltam.append(f"a avaliação do usado, {_brl(valor_troca)}")
     return faltam
 
 
@@ -201,8 +261,7 @@ def _nota_de_chamar_a_ferramenta(
         return None
     return (
         "o cliente pediu o preço antes e ainda não recebeu o valor. Chame `consultar_preco` com o "
-        "que ele já disse (modelo, capacidade e condição) e envie o `texto_pronto` que a "
-        "ferramenta devolver, com as suas palavras e sem mudar nenhum número"
+        "que ele já disse (modelo, capacidade e condição) e escreva o preço " + _PEDIDO_DA_NOTA
     )
 
 
@@ -212,21 +271,20 @@ async def falta(
     texto: str,
     resultados: Sequence[dict[str, Any]],
 ) -> str | None:
-    """Verificador (spec 017): a nota do valor que a IA esqueceu, com o texto da ferramenta.
+    """Verificador (spec 017; spec 065): a nota do que a IA esqueceu, com os valores exatos.
 
-    As mesmas condicoes do `processar`; a IA reescreve com as palavras dela antes de o gancho
-    colar o texto pronto. O valor vem da ferramenta, nunca do modelo.
+    As mesmas condicoes do `processar`; a IA reescreve com as palavras dela. O valor vem da
+    ferramenta, nunca do modelo: o Pix e a parcela exatos do preco tem de estar no texto.
     """
     achados = _achados(ctx, estado, texto, resultados)
     if achados is None:
         return _nota_de_chamar_a_ferramenta(ctx, estado, texto, resultados)
-    faltam = _prontos_que_faltam(texto, *achados)
+    faltam = _o_que_falta(texto, *achados)
     if not faltam:
         return None
-    valores = " ".join(f'"{p}"' for p in faltam)
     return (
         "o cliente precisa ver o valor calculado pelo sistema e a sua resposta não o traz. "
-        f"Diga-o com as suas palavras, sem mudar nenhum número: {valores}"
+        f"Diga-o {_PEDIDO_DA_NOTA}: " + "; ".join(faltam)
     )
 
 

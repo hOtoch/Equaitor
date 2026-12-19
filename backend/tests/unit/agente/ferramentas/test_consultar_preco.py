@@ -88,9 +88,9 @@ async def test_com_troca_10x_usa_a_base_com_a_troca_descontada() -> None:
     assert com["parcelas"]["valor_parcela"] == str(esperado.valor_parcela)
     assert com["parcelas"]["total"] == str(esperado.total_pago)
     # o texto pronto (o que o gancho cola) e o cartao tambem saem com a troca, nunca sem ela
-    assert str(esperado.valor_parcela) in c["texto_pronto"]
-    assert "R$ 3.950,00" in c["texto_pronto"]
-    assert "R$ 5.000,00" not in c["texto_pronto"]
+    assert str(esperado.valor_parcela) in c["frase_reserva"]
+    assert "R$ 3.950,00" in c["frase_reserva"]
+    assert "R$ 5.000,00" not in c["frase_reserva"]
     assert c["cartao"]["valor_parcela"] == str(esperado.valor_parcela)
     assert "com_troca" in c["mensagem"]
 
@@ -124,7 +124,7 @@ async def test_avaliacao_aberta_nao_traz_com_troca() -> None:
     assert "com_troca" not in r.conteudo
     pix = (await _conta(amb, 5000, PixDinheiro())).total_pago
     assert r.conteudo["preco_pix"] == str(pix)
-    assert "R$ 5.000,00" in r.conteudo["texto_pronto"]
+    assert "R$ 5.000,00" in r.conteudo["frase_reserva"]
 
 
 async def test_sem_troca_nao_traz_com_troca() -> None:
@@ -150,7 +150,7 @@ async def test_troca_maior_que_o_aparelho_nao_deixa_valor_negativo() -> None:
     assert com["pix"] == str(Dinheiro.zero())
     assert com["parcelas"] is None
     assert com["troca_cobre_o_aparelho"] is True
-    assert "cobre" in r.conteudo["texto_pronto"]
+    assert "cobre" in r.conteudo["frase_reserva"]
 
 
 # --- spec 028, T4: valor do usado conforme a opcao da loja ---------------------------------------
@@ -162,7 +162,7 @@ async def test_opcao_desmarcada_o_preco_com_troca_nao_diz_o_valor_do_usado() -> 
     c = r.conteudo
     assert c["com_troca"]["pix"] == str(Dinheiro(Decimal(3950)))  # o valor final continua
     assert "troca" not in c["com_troca"]
-    texto = c["texto_pronto"]
+    texto = c["frase_reserva"]
     assert "R$ 3.950,00" in texto
     assert "R$ 1.050,00" not in texto and "R$ 1.050,00" not in str(c["com_troca"])
     assert "A troca do seu iPhone 11 já está descontada" in texto
@@ -184,8 +184,8 @@ async def test_opcao_desmarcada_troca_que_cobre_o_aparelho_nao_diz_o_valor() -> 
     )
     com = r.conteudo["com_troca"]
     assert com["troca_cobre_o_aparelho"] is True and "troca" not in com
-    assert "cobre" in r.conteudo["texto_pronto"]
-    assert str(Dinheiro(Decimal(1000))) not in r.conteudo["texto_pronto"]
+    assert "cobre" in r.conteudo["frase_reserva"]
+    assert str(Dinheiro(Decimal(1000))) not in r.conteudo["frase_reserva"]
 
 
 async def test_opcao_desmarcada_se_o_cliente_perguntar_o_valor_o_preco_traz_o_valor() -> None:
@@ -193,13 +193,13 @@ async def test_opcao_desmarcada_se_o_cliente_perguntar_o_valor_o_preco_traz_o_va
     amb.ctx = replace(amb.ctx, fala_do_cliente="quanto vale o meu iPhone 11 e quanto fica?")
     r = await amb.rodar("consultar_preco", PEDIDO, _estado())
     assert r.conteudo["com_troca"]["troca"] == str(Dinheiro(Decimal(1050)))
-    assert "R$ 1.050,00" in r.conteudo["texto_pronto"]
+    assert "R$ 1.050,00" in r.conteudo["frase_reserva"]
 
 
 async def test_opcao_marcada_o_preco_com_troca_diz_o_valor_do_usado() -> None:
     amb = await _amb(mostrar=True)
     r = await amb.rodar("consultar_preco", PEDIDO, _estado())
-    assert "A troca de R$ 1.050,00 já está descontada" in r.conteudo["texto_pronto"]
+    assert "A troca de R$ 1.050,00 já está descontada" in r.conteudo["frase_reserva"]
 
 
 # --- sem juros ate N ---------------------------------------------------------------------------
@@ -212,26 +212,26 @@ async def test_sem_juros_ate_3x_traz_o_dado_e_a_frase() -> None:
     assert cartao["sem_juros_ate"] == 3
     esperado = await _conta(amb, 5000, Credito(3))
     assert esperado.valor_parcela == Dinheiro(Decimal(5000) / 3)  # sem taxa
-    frase = cartao["frase_sem_juros"]
-    assert frase == (
-        f"sem juros em até 3x de {esperado.valor_parcela}; acima disso tem a taxa do cartão"
-    )
+    assert cartao["parcela_sem_juros"] == {
+        "parcelas": 3,
+        "valor_parcela": str(esperado.valor_parcela),
+        "acima_com_taxa": True,
+    }
 
 
 async def test_sem_juros_usa_a_base_com_a_troca() -> None:
     amb = await _amb(sem_juros_ate=3)
     r = await amb.rodar("consultar_preco", PEDIDO, _estado())
     esperado = await _conta(amb, 3950, Credito(3))
-    assert r.conteudo["cartao"]["frase_sem_juros"].startswith(
-        f"sem juros em até 3x de {esperado.valor_parcela}"
-    )
+    sem_juros = r.conteudo["cartao"]["parcela_sem_juros"]
+    assert sem_juros["parcelas"] == 3 and sem_juros["valor_parcela"] == str(esperado.valor_parcela)
 
 
 async def test_pedido_de_3x_com_sem_juros_marca_sem_juros_no_cartao() -> None:
     amb = await _amb(sem_juros_ate=3)
     r = await amb.rodar("consultar_preco", {**PEDIDO, "parcelas": 3}, _estado(fechada=False))
     assert r.conteudo["cartao"]["sem_juros"] is True
-    assert "sem juros" in r.conteudo["texto_pronto"]
+    assert "sem juros" in r.conteudo["frase_reserva"]
     r = await amb.rodar("consultar_preco", {**PEDIDO, "parcelas": 4}, _estado(fechada=False))
     assert r.conteudo["cartao"]["sem_juros"] is False
 
@@ -241,8 +241,8 @@ async def test_loja_sem_repasse_diz_sem_juros_ate_o_maximo() -> None:
     r = await amb.rodar("consultar_preco", PEDIDO, _estado(fechada=False))
     cartao = r.conteudo["cartao"]
     assert cartao["sem_juros_ate"] == 18
-    assert cartao["frase_sem_juros"].startswith("sem juros em até 18x de ")
-    assert "acima disso" not in cartao["frase_sem_juros"]
+    assert cartao["parcela_sem_juros"]["parcelas"] == 18
+    assert cartao["parcela_sem_juros"]["acima_com_taxa"] is False
 
 
 async def test_sem_juros_ate_1_nao_diz_sem_juros_em_1x() -> None:
@@ -250,18 +250,17 @@ async def test_sem_juros_ate_1_nao_diz_sem_juros_em_1x() -> None:
     r = await amb.rodar("consultar_preco", PEDIDO, _estado(fechada=False))
     cartao = r.conteudo["cartao"]
     assert cartao["sem_juros_ate"] == 1
-    frase = cartao["frase_sem_juros"]
-    assert "em até 1x" not in frase
-    assert "taxa" in frase and "Pix" in frase
+    assert "parcela_sem_juros" not in cartao  # nunca "sem juros em até 1x"
+    assert cartao["sem_juros_so_no"] == "Pix"  # o debito padrao da loja tem taxa
 
 
 async def test_sem_juros_ate_1_cita_o_debito_quando_ele_e_sem_taxa() -> None:
     amb = await _amb(regra_debito="normal")
     r = await amb.rodar("consultar_preco", PEDIDO, _estado(fechada=False))
-    assert "débito" in r.conteudo["cartao"]["frase_sem_juros"]
+    assert "débito" in r.conteudo["cartao"]["sem_juros_so_no"]
     amb = await _amb(regra_debito="com_taxa")
     r = await amb.rodar("consultar_preco", PEDIDO, _estado(fechada=False))
-    assert "débito" not in r.conteudo["cartao"]["frase_sem_juros"]
+    assert r.conteudo["cartao"]["sem_juros_so_no"] == "Pix"
 
 
 # --- passo final (spec 016, spec 052) ------------------------------------------------------------
@@ -271,7 +270,7 @@ async def _passo_final(amb: Ambiente, estado: EstadoAtendimento) -> Candidato:
     """O `passo` do retorno (a copia para o `ResultadoFerramenta` e do catalogo, spec 052)."""
     saida = await preco.FERRAMENTAS[0].handler(PEDIDO, estado, amb.ctx)
     assert saida.passo is not None, saida.conteudo
-    assert "?" not in saida.conteudo["texto_pronto"]
+    assert "?" not in saida.conteudo["frase_reserva"]
     return saida.passo
 
 
@@ -342,10 +341,10 @@ async def test_preco_com_desconto_liberado() -> None:
     assert c["parcelamento"]["parcelas"] == esperado.parcelas
     assert c["parcelamento"]["valor_parcela"] == str(esperado.valor_parcela)
     assert c["desconto_aplicado"] == str(Dinheiro(Decimal(100)))
-    assert str(esperado.valor_parcela) in c["texto_pronto"]
-    assert f"*{esperado.a_vista}*" in c["texto_pronto"]
-    assert f"já com o desconto de {Dinheiro(Decimal(100))}" in c["texto_pronto"]
-    assert "R$ 5.000,00" not in c["texto_pronto"]
+    assert str(esperado.valor_parcela) in c["frase_reserva"]
+    assert f"*{esperado.a_vista}*" in c["frase_reserva"]
+    assert f"já com o desconto de {Dinheiro(Decimal(100))}" in c["frase_reserva"]
+    assert "R$ 5.000,00" not in c["frase_reserva"]
     # o preco de tabela (base do teto de desconto) segue o mesmo
     assert r.estado.preco_mostrado is not None
     assert r.estado.preco_mostrado["preco_pix"] == "5000.00"
@@ -359,7 +358,7 @@ async def test_preco_com_desconto_e_troca() -> None:
     assert c["com_troca"]["pix"] == str(esperado.a_vista)
     assert c["com_troca"]["parcelas"]["valor_parcela"] == str(esperado.valor_parcela)
     assert c["sem_troca"]["pix"] == str(Dinheiro(Decimal(4900)))
-    assert f"já com o desconto de {Dinheiro(Decimal(100))}" in c["texto_pronto"]
+    assert f"já com o desconto de {Dinheiro(Decimal(100))}" in c["frase_reserva"]
 
 
 async def test_desconto_acima_do_teto_do_aparelho_e_limitado() -> None:
@@ -374,4 +373,4 @@ async def test_sem_desconto_liberado_nada_muda() -> None:
     amb = await _amb()
     r = await amb.rodar("consultar_preco", PEDIDO, _estado(tem_troca=False))
     assert "desconto_aplicado" not in r.conteudo
-    assert "desconto de" not in r.conteudo["texto_pronto"]
+    assert "desconto de" not in r.conteudo["frase_reserva"]

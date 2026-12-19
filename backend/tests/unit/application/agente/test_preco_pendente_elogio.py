@@ -13,6 +13,7 @@ from typing import Any
 from app.adapters.outbound.llm.fake import RespostaRoteirizada
 from app.application.llm import BlocoTexto, MensagemLLM
 
+from .apoio_preco import frase_do_preco
 from .apoio_processar import (
     Cenario,
     chamada,
@@ -52,9 +53,9 @@ def _com_o_valor(msgs: list[MensagemLLM]) -> RespostaRoteirizada:
         for m in reversed(msgs)
         if m.papel == "user"
         for r in resultados_json(m)
-        if r.get("texto_pronto")
+        if r.get("status") == "preco"
     )
-    return texto(f"Essa semana dá, sim! {ferramenta['texto_pronto']}")
+    return texto(f"Essa semana dá, sim! {frase_do_preco(ferramenta)}")
 
 
 async def _depois_do_bloqueio(*turno_b: Any) -> Cenario:
@@ -88,11 +89,11 @@ async def test_regressao_2026_12_11_a_data_chega_e_o_valor_sai() -> None:
     assert nota_de_reescrita.startswith("[Sistema]") and "consultar_preco" in nota_de_reescrita
     assert ("reescrita_pedida", {"faltas": ["preco_pedido"]}) in _eventos(c)
     valor = next(
-        r["texto_pronto"]
+        r["preco_pix"]
         for m in c.llm.chamadas[4].mensagens
         if m.papel == "user"
         for r in resultados_json(m)
-        if r.get("texto_pronto")
+        if r.get("status") == "preco"
     )
     assert valor in c.canal.textos[-1]
     assert "troca" not in c.canal.textos[-1]

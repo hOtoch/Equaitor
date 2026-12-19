@@ -64,7 +64,8 @@ async def test_erra_o_valor_duas_vezes_sai_a_reserva_com_a_pergunta_da_ia() -> N
 
     assert c.canal.textos == [f"{RESERVA} Qual cor você prefere?"]
     eventos = _eventos(c)
-    assert ("reescrita_pedida", {"faltas": ["valores"]}) in eventos
+    # spec 065 (EQ-503): o preco pedido tambem cobra o Pix e a parcela exatos
+    assert ("reescrita_pedida", {"faltas": ["preco_pedido", "valores"]}) in eventos
     assert ("saida_corrigida", {"tipo": "valor_sem_origem"}) in eventos
     # o codigo reparou o texto: nao sobra "conferencia nao cumprida" para os valores
     assert not any(t == "conferencia_nao_cumprida" and "valores" in p["faltas"] for t, p in eventos)

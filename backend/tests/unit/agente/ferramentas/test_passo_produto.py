@@ -460,7 +460,7 @@ async def test_pedir_cor_lista_sem_a_pergunta_e_passo_da_cor() -> None:
     saida = await _preco(entrada, estado)
     c = saida.conteudo
     assert c["status"] == "pedir_cor"
-    assert "Preto" in c["texto_pronto"] and "Rosa" in c["texto_pronto"]
+    assert "Preto" in c["frase_reserva"] and "Rosa" in c["frase_reserva"]
     assert _passo(saida).passo is Passo.COR
 
 
@@ -469,7 +469,7 @@ async def test_pedir_cor_com_cor_inexistente_e_na_insistencia_tambem_sem_pergunt
     entrada = {"modelo": "iPhone 14", "capacidade": "128GB", "condicao": "novo"}
     saida = await _preco(entrada, estado)
     assert saida.conteudo["status"] == "pedir_cor"
-    assert "Não temos" in saida.conteudo["texto_pronto"]
+    assert "Não temos" in saida.conteudo["frase_reserva"]
     insistente = _estado_preco(
         "iPhone 14", capacidade=128, condicao=Condicao.NOVO, vezes_cor_pedida=1
     )
@@ -487,7 +487,7 @@ async def test_preco_sem_troca_perguntada_o_passo_e_a_troca() -> None:
     saida = await _preco(entrada, estado)
     c = saida.conteudo
     assert c["status"] == "preco"
-    assert c["texto_pronto"].endswith(".")
+    assert c["frase_reserva"].endswith(".")
     assert _passo(saida).passo is Passo.TROCA
 
 
@@ -535,7 +535,7 @@ async def test_preco_com_a_vista_e_parcelas_mantem_os_valores_de_hoje() -> None:
     )
     entrada = {"modelo": "iPhone 15", "capacidade": "128GB", "condicao": "novo"}
     saida = await _preco(entrada, estado)
-    pronto = saida.conteudo["texto_pronto"]
+    pronto = saida.conteudo["frase_reserva"]
     assert saida.conteudo["preco_pix"] in pronto
     assert "no cartão" in pronto
     assert "Você prefere pagar" not in pronto

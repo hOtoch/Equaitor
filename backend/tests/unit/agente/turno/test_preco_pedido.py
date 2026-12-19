@@ -2,7 +2,7 @@
 
 Eval real de 2026-12-04 (roteiro `formal`, PRD 008, problema 2): o cliente abriu com "Boa tarde.
 Gostaria de informacoes sobre o iPhone 15 Pro Max 256 GB seminovo, valor a vista.".
-`consultar_preco` devolveu R$ 6.499,00 e o `texto_pronto`, mas a IA respondeu sem o valor e
+`consultar_preco` devolveu R$ 6.499,00 (o `texto_pronto` de entao), mas a IA respondeu sem o valor e
 perguntou da troca; o preco so saiu na 3a resposta (regra de 2026-11-30: preco em ate 2 mensagens).
 
 Spec 059 (EQ-461): o codigo NAO cola mais a frase do valor nem a da estimativa da troca. O gancho so
@@ -25,11 +25,8 @@ from app.application.config.modelos import PerfilLoja
 PEDIDO = (
     "Boa tarde. Gostaria de informações sobre o iPhone 15 Pro Max 256 GB seminovo, valor à vista."
 )
-TEXTO_PRONTO = (
-    "O iPhone 15 Pro Max 256GB seminovo, na cor Titânio Azul, com bateria em 89%, sai por "
-    "*R$ 6.499,00* à vista no Pix, e parcelamos em até 18x de R$ 415,36 no cartão. "
-    "Para quando você pensa em comprar?"
-)
+PIX = "R$ 6.499,00"
+PARCELA = "R$ 415,36"
 ABERTURA = "Boa tarde. Sou Lucas, especialista em iPhone da Loja Demo Celulares."
 RESPOSTA_DA_IA = (
     f"{ABERTURA} O *iPhone 15 Pro Max seminovo de 256 GB*, na cor Titânio Azul e com bateria em "
@@ -53,9 +50,9 @@ def _ctx(*textos: str) -> ContextoTurno:
 def _preco(**mudancas: Any) -> dict[str, Any]:
     saida = {
         "status": "preco",
-        "preco_pix": "R$ 6.499,00",
+        "preco_pix": PIX,
+        "cartao": {"parcelas": 18, "valor_parcela": PARCELA},
         "sku": "IP15PM-256-SEMI-AZUL",
-        "texto_pronto": TEXTO_PRONTO,
     }
     saida.update(mudancas)
     return {
@@ -94,48 +91,41 @@ async def test_sem_pergunta_da_ia_nada_e_colado() -> None:
     assert saida.texto == texto and saida.eventos == ()
 
 
-PRECO_NOVO = (
-    "O iPhone 15 128GB novo, na cor rosa, sai por *R$ 5.499,00* à vista no Pix, e parcelamos em "
-    "até 18x de R$ 356,34 no cartão. Você prefere pagar à vista ou quer que eu faça uma simulação?"
-)
-
-
 async def test_preco_nao_dito_nao_e_colado() -> None:
     """Spec 059: a IA nao trouxe o valor e o codigo deixa o texto como esta."""
-    r = _preco(texto_pronto=PRECO_NOVO, sku=None)
+    r = _preco(preco_pix="R$ 5.499,00", sku=None)
     saida = await _rodar("Qual a capacidade que você quer?", [r], "quanto custa o iphone 15?")
     assert saida.texto == "Qual a capacidade que você quer?"
     assert saida.eventos == ()
 
 
 async def test_status_dois_precos_antigo_nao_entra_mais() -> None:
-    r = _preco(status="dois_precos", texto_pronto=PRECO_NOVO, sku=None)
+    r = _preco(status="dois_precos", preco_pix="R$ 5.499,00", sku=None)
     saida = await _rodar("Qual a capacidade que você quer?", [r], "quanto custa o iphone 15?")
     assert saida.texto == "Qual a capacidade que você quer?"
 
 
 async def test_preco_com_o_valor_ja_na_resposta_nao_cola() -> None:
-    r = _preco(texto_pronto=PRECO_NOVO, sku=None)
+    r = _preco(preco_pix="R$ 5.499,00", sku=None)
     resposta = "O novo sai por R$ 5.499,00 à vista. Você tem algum aparelho para dar na troca?"
     saida = await _rodar(resposta, [r], "quanto custa o iphone 15?")
     assert saida.texto == resposta
 
 
 async def test_faixa_antiga_nao_entra_mais() -> None:
-    faixa = "O iPhone 15 sai a partir de *R$ 4.199,00* à vista no Pix. Qual a capacidade?"
-    r = _preco(status="faixa", texto_pronto=faixa, sku=None)
+    r = _preco(status="faixa", sku=None)
     saida = await _rodar("Qual a capacidade que você quer?", [r], "quanto custa o iphone 15?")
     assert saida.texto == "Qual a capacidade que você quer?"
 
 
 async def test_pedir_cor_nao_entra() -> None:
-    r = _preco(status="pedir_cor", texto_pronto="Temos:\n- Preto\n- Rosa\nQual cor?", sku=None)
+    r = _preco(status="pedir_cor", cores=["Preto", "Rosa"], sku=None)
     saida = await _rodar("Qual cor você quer?", [r], "quanto custa o iphone 15?")
     assert saida.texto == "Qual cor você quer?"
 
 
 async def test_usa_o_ultimo_consultar_preco_sem_erro() -> None:
-    velho = _preco(texto_pronto="O iPhone antigo sai por *R$ 1,00* à vista.")
+    velho = _preco(preco_pix="R$ 1,00")
     erro = {"nome": "consultar_preco", "entrada": {}, "saida": {"erro": "x"}, "erro": True}
     nota = await _falta("Posso ajudar?", [velho, _preco(), erro])
     assert nota is not None and "R$ 6.499,00" in nota and "R$ 1,00" not in nota
@@ -188,11 +178,6 @@ async def test_frase_com_outro_valor_nao_e_cortada() -> None:
 
 # --- estimativa da troca (spec 010, T4; spec 015, T3) ---
 
-PRONTO_ESTIMATIVA = (
-    "Pela nossa tabela, o seu iPhone 13 128GB sai por cerca de *R$ 2.000,00*. Essa é uma "
-    "pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. "
-    "Quando você pretende fazer a compra?"
-)
 ABERTA = {
     "maximo_sem_avarias": "R$ 2.000,00",
     "instrucao": "Não diga este valor; use só se o cliente perguntar.",
@@ -204,7 +189,6 @@ def _usado(**mudancas: Any) -> dict[str, Any]:
         "tipo": "estimado",
         "valor": "R$ 2.000,00",
         "diferenca": None,
-        "texto_pronto": PRONTO_ESTIMATIVA,
     }
     estimativa.update(mudancas)
     return {
@@ -241,10 +225,17 @@ async def test_estimativa_ja_no_texto_nao_mexe_no_texto_mas_marca_como_dita() ->
     assert saida.estado is not None and saida.estado.estimativa_troca_dita is True
 
 
-async def test_estimativa_sem_texto_pronto_ou_com_erro_nao_mexe() -> None:
+async def test_estimativa_ja_dita_ou_com_erro_nao_mexe() -> None:
+    """Estimativa ja dita (sem `tipo: estimado`: so os valores e a instrucao), com erro ou
+    ausente: o gancho nao age."""
     texto = "Anotei. A tela dele está trincada?"
-    sem_pronto = _usado(texto_pronto="")
-    assert await _rodar(texto, [sem_pronto], "troca") == SaidaProcessada(texto=texto)
+    ja_dita = {
+        "nome": "registrar_usado",
+        "entrada": {},
+        "saida": {"status": "ok", "estimativa_troca": {"valor": "R$ 2.000,00", "diferenca": None}},
+        "erro": False,
+    }
+    assert await _rodar(texto, [ja_dita], "troca") == SaidaProcessada(texto=texto)
     assert await _rodar(texto, [{**_usado(), "erro": True}], "troca") == SaidaProcessada(
         texto=texto
     )
@@ -311,25 +302,74 @@ async def _falta(texto: str, resultados: list[dict[str, Any]], *textos: str) -> 
     return await preco_pedido.falta(_ctx(*textos), EstadoAtendimento(), texto, resultados)
 
 
-async def test_falta_o_valor_pedido_devolve_a_nota_com_o_texto_pronto() -> None:
+async def test_falta_o_valor_pedido_devolve_a_nota_com_os_valores_exatos() -> None:
     nota = await _falta(RESPOSTA_DA_IA, [_preco()])
     assert nota is not None
-    assert "R$ 6.499,00" in nota
-    assert TEXTO_PRONTO in nota
+    assert PIX in nota and PARCELA in nota and "18x" in nota
+    assert "texto_pronto" not in nota
 
 
 async def test_falta_none_com_o_valor_no_texto() -> None:
-    texto = "Sai por *R$ 6.499,00* no Pix. Você vai dar um usado na troca?"
+    texto = "Sai por *R$ 6.499,00* no Pix ou 18x de R$ 415,36. Você vai dar um usado na troca?"
     assert await _falta(texto, [_preco()]) is None
+
+
+async def test_falta_o_parcelamento_quando_so_o_pix_saiu() -> None:
+    texto = "Sai por *R$ 6.499,00* no Pix. Você vai dar um usado na troca?"
+    nota = await _falta(texto, [_preco()])
+    assert nota is not None and PARCELA in nota and "18x" in nota and PIX not in nota
+
+
+async def test_falta_o_pix_quando_so_a_parcela_saiu() -> None:
+    texto = "Parcelamos em 18x de R$ 415,36. Você vai dar um usado na troca?"
+    nota = await _falta(texto, [_preco()])
+    assert nota is not None and PIX in nota and PARCELA not in nota
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Sai por *R$ 6.500,00* no Pix ou 18x de R$ 415,36. Vai dar um usado?",  # Pix arredondado
+        "Sai por *R$ 6.499,00* no Pix ou 18x de R$ 415,00. Vai dar um usado?",  # parcela errada
+    ],
+)
+async def test_falta_valor_arredondado_conta_como_ausente(texto: str) -> None:
+    assert await _falta(texto, [_preco()]) is not None
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Sai por 6.499,00 no Pix ou 18x de 415,36. Vai dar um usado?",  # sem "R$"
+        "Sai por R$6.499 no Pix ou 18x de R$415,36. Vai dar um usado?",  # sem espaco nem centavos
+    ],
+)
+async def test_falta_aceita_o_valor_exato_em_outro_formato(texto: str) -> None:
+    assert await _falta(texto, [_preco()]) is None
+
+
+async def test_falta_loja_sem_cartao_so_cobra_o_pix() -> None:
+    r = _preco()
+    del r["saida"]["cartao"]
+    assert await _falta("Sai por R$ 6.499,00 no Pix. Vai dar um usado?", [r]) is None
+    nota = await _falta(RESPOSTA_DA_IA, [r])
+    assert nota is not None and PIX in nota
+
+
+async def test_falta_troca_que_cobre_o_aparelho_nao_cobra_pix_nem_parcela() -> None:
+    r = _preco(preco_pix="R$ 0,00", com_troca={"troca_cobre_o_aparelho": True})
+    del r["saida"]["cartao"]
+    assert await _falta("A sua troca cobre o aparelho. Vai ao balcão?", [r]) is None
 
 
 async def test_falta_a_estimativa_da_troca() -> None:
     nota = await _falta("Anotei a bateria. Quando pretende comprar?", [_usado()], "bateria em 90%")
     assert nota is not None and "R$ 2.000,00" in nota
+    assert "texto_pronto" not in nota
 
 
 async def test_falta_com_preco_e_estimativa_cita_so_o_que_nao_veio() -> None:
-    texto = "Sai por *R$ 6.499,00* no Pix. Você vai dar um usado na troca?"
+    texto = "Sai por *R$ 6.499,00* no Pix ou 18x de R$ 415,36. Você vai dar um usado na troca?"
     nota = await _falta(texto, [_preco(), _usado()])
     assert nota is not None and "R$ 2.000,00" in nota and "6.499" not in nota
 
@@ -362,10 +402,22 @@ async def test_falta_none_com_mensagem_pronta_de_ferramenta() -> None:
     assert await _falta(ficha, [_preco(), pronta]) is None
 
 
+def _a_partir_de() -> dict[str, Any]:
+    return {
+        "nome": "consultar_preco",
+        "entrada": {"modelo": "iPhone 15"},
+        "saida": {
+            "status": "a_partir_de",
+            "a_partir_de": {"preco_pix": "R$ 4.299,00", "capacidade": "128GB"},
+            "faltam": ["capacidade"],
+        },
+        "erro": False,
+    }
+
+
 async def test_a_partir_de_tambem_e_cobrado_pelo_verificador() -> None:
     """Spec 059 (contrato da T1): `a_partir_de` e um status com valor, como `preco`."""
-    pronto = "O iPhone 15 sai a partir de *R$ 4.299,00* no Pix (128GB)."
-    r = _preco(status="a_partir_de", texto_pronto=pronto, sku=None)
+    r = _a_partir_de()
     nota = await _falta("Qual a capacidade que você quer?", [r], "quanto custa o iphone 15?")
     assert nota is not None and "R$ 4.299,00" in nota
     ok = await _falta("Sai a partir de R$ 4.299,00. Qual a capacidade?", [r], "quanto custa?")
@@ -374,8 +426,7 @@ async def test_a_partir_de_tambem_e_cobrado_pelo_verificador() -> None:
 
 async def test_a_partir_de_mantem_a_pendencia_mesmo_com_o_valor_no_texto() -> None:
     """O valor exato ainda nao saiu: o pedido continua pendente."""
-    pronto = "O iPhone 15 sai a partir de *R$ 4.299,00* no Pix (128GB)."
-    r = _preco(status="a_partir_de", texto_pronto=pronto, sku=None)
+    r = _a_partir_de()
     saida = await _rodar("Sai a partir de R$ 4.299,00. Qual a capacidade?", [r], "quanto custa?")
     assert saida.texto == "Sai a partir de R$ 4.299,00. Qual a capacidade?"
     assert saida.estado is not None and saida.estado.preco_pendente is True
@@ -396,7 +447,9 @@ PENDENTE = EstadoAtendimento(preco_pendente=True)
 
 
 def _preco_novo() -> dict[str, Any]:
-    return _preco(texto_pronto=PRECO_NOVO, sku=None)
+    return _preco(
+        preco_pix="R$ 5.499,00", cartao={"parcelas": 18, "valor_parcela": "R$ 356,34"}, sku=None
+    )
 
 
 async def _rodar_pendente(
@@ -431,8 +484,8 @@ async def test_preco_simples_com_o_valor_na_resposta_apaga_a_pendencia() -> None
 @pytest.mark.parametrize(
     "resultado",
     [
-        _preco(status="bloqueado", texto_pronto="", sku=None),
-        _preco(status="pedir_cor", texto_pronto="Temos:\n- Preto\n- Rosa\nQual cor?", sku=None),
+        _preco(status="bloqueado", preco_pix=None, sku=None),
+        _preco(status="pedir_cor", preco_pix=None, cores=["Preto", "Rosa"], sku=None),
     ],
 )
 async def test_bloqueado_ou_pedir_cor_mantem_a_pendencia(resultado: dict[str, Any]) -> None:
@@ -457,12 +510,13 @@ async def test_pendencia_apagada_com_estimativa_no_mesmo_turno_guarda_os_dois() 
 async def test_falta_pendencia_sem_consultar_preco_manda_chamar_a_ferramenta() -> None:
     nota = await preco_pedido.falta(_ctx(SO_A_DATA), PENDENTE, RESPOSTA_REAL_DA_IA_2026_12_11, [])
     assert nota is not None
-    assert "consultar_preco" in nota and "texto_pronto" in nota
+    assert "consultar_preco" in nota and "texto_pronto" not in nota
+    assert "suas palavras" in nota
 
 
 async def test_falta_pendencia_com_a_ferramenta_chamada_nao_cobra_a_chamada() -> None:
     # bloqueado/pedir_cor: a IA seguiu a ferramenta (pergunta ou lista de cores)
-    bloqueado = _preco(status="bloqueado", texto_pronto="", sku=None)
+    bloqueado = _preco(status="bloqueado", preco_pix=None, sku=None)
     assert await preco_pedido.falta(_ctx(SO_A_DATA), PENDENTE, "Qual a data?", [bloqueado]) is None
 
 
@@ -470,7 +524,7 @@ async def test_falta_com_preco_na_ferramenta_e_fora_do_texto_cobra_o_valor_pela_
     nota = await preco_pedido.falta(
         _ctx(SO_A_DATA), PENDENTE, RESPOSTA_REAL_DA_IA_2026_12_11, [_preco_novo()]
     )
-    assert nota is not None and PRECO_NOVO in nota
+    assert nota is not None and "R$ 5.499,00" in nota and "R$ 356,34" in nota
 
 
 async def test_falta_sem_pendencia_e_sem_pedido_nao_cobra() -> None:
@@ -504,7 +558,7 @@ async def test_falta_mensagem_pronta_nao_cobra() -> None:
 async def test_bloqueado_com_pedido_no_turno_liga_a_pendencia() -> None:
     """Revisao do PR #433: a pendencia so liga quando a `consultar_preco` do turno bloqueia ou
     pede a cor, com o cliente pedindo o preco."""
-    bloqueado = _preco(status="bloqueado", texto_pronto="", sku=None)
+    bloqueado = _preco(status="bloqueado", preco_pix=None, sku=None)
     saida = await preco_pedido.processar(
         _ctx(PEDIDO), EstadoAtendimento(), "Para quando é a compra?", [bloqueado]
     )

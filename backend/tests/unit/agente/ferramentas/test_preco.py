@@ -78,7 +78,7 @@ async def test_produto_definido_devolve_o_preco_na_primeira_vez() -> None:
     assert c["status"] == "preco"
     pix = (await _esperado(amb, 2399)).total_pago
     assert c["preco_pix"] == str(pix)
-    texto = c["texto_pronto"]
+    texto = c["frase_reserva"]
     assert str(pix) in texto
     assert "iPhone 13" in texto and "128GB" in texto and "seminovo" in texto
     assert "88%" in texto  # bateria do seminovo
@@ -99,8 +99,8 @@ async def test_parcelamento_maximo_usa_a_parcela_do_dominio() -> None:
     parc = r.conteudo["parcelamento"]
     assert parc["parcelas"] == cfg.regras.max_parcelas
     assert parc["valor_parcela"] == str(esperado.valor_parcela)
-    assert f"{cfg.regras.max_parcelas}x" in r.conteudo["texto_pronto"]
-    assert str(esperado.valor_parcela) in r.conteudo["texto_pronto"]
+    assert f"{cfg.regras.max_parcelas}x" in r.conteudo["frase_reserva"]
+    assert str(esperado.valor_parcela) in r.conteudo["frase_reserva"]
 
 
 async def test_primeiro_valor_do_resultado_e_o_preco_a_vista() -> None:
@@ -135,8 +135,8 @@ async def test_loja_sem_credito_nao_oferece_parcelamento() -> None:
     )
     assert r.conteudo["status"] == "preco"
     assert r.conteudo["parcelamento"] is None
-    assert "cartão" not in r.conteudo["texto_pronto"]
-    assert "parcel" not in r.conteudo["texto_pronto"]
+    assert "cartão" not in r.conteudo["frase_reserva"]
+    assert "parcel" not in r.conteudo["frase_reserva"]
 
 
 async def test_item_confirmado_define_o_produto() -> None:
@@ -180,7 +180,7 @@ async def test_com_data_prevista_e_troca_nao_perguntada_o_passo_e_a_troca() -> N
     amb = await _amb()
     estado = replace(_pedidos(1), ficha=VAZIO.ficha.com(data_prevista_compra=date(2026, 12, 5)))
     saida = await ferramenta_preco.FERRAMENTAS[0].handler(IPHONE_13, estado, amb.ctx)
-    texto = saida.conteudo["texto_pronto"].rstrip()
+    texto = saida.conteudo["frase_reserva"].rstrip()
     assert "?" not in texto and texto.endswith(".")
     assert saida.passo is not None
     assert saida.passo.passo is Passo.TROCA  # spec 037: a troca vem depois do preco
@@ -256,8 +256,8 @@ async def test_orcamento_deixa_so_o_que_cabe_na_faixa() -> None:
     assert "acima_do_orcamento" not in r.conteudo
     # R$ 5.400 + 15% = R$ 6.210: so o seminovo Azul de R$ 6.200 cabe (a opcao "um pouco acima");
     # o produto fica definido e sai o preco exato
-    assert "6.200" in r.conteudo["texto_pronto"]
-    assert "a partir de" not in r.conteudo["texto_pronto"].lower()
+    assert "6.200" in r.conteudo["frase_reserva"]
+    assert "a partir de" not in r.conteudo["frase_reserva"].lower()
     assert "6.400" not in texto and "7.800" not in texto
 
 
@@ -270,28 +270,28 @@ async def _com_garantia(amb: Ambiente, garantia: str | None) -> None:
     await amb.casos.atualizar_perfil(amb.loja_id, replace(perfil, garantia=garantia))
 
 
-async def test_texto_pronto_sem_garantia_cadastrada_nao_fala_de_garantia() -> None:
+async def test_frase_reserva_sem_garantia_cadastrada_nao_fala_de_garantia() -> None:
     amb = await _amb()
     await _com_garantia(amb, None)
     r = await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))
-    assert "garantia" not in r.conteudo["texto_pronto"].lower()
+    assert "garantia" not in r.conteudo["frase_reserva"].lower()
 
 
-async def test_texto_pronto_inclui_a_garantia_da_loja_quando_cadastrada() -> None:
+async def test_frase_reserva_inclui_a_garantia_da_loja_quando_cadastrada() -> None:
     amb = await _amb()
     await _com_garantia(amb, "90 dias no seminovo.")
     r = await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert "garantia da loja (90 dias no seminovo)" in texto
     # os pontos positivos vem antes do valor: tudo numa frase so
     assert texto.index("garantia") < texto.index("à vista")
     assert "?" not in texto
 
 
-async def test_texto_pronto_destaca_so_o_valor_a_vista_em_negrito() -> None:
+async def test_frase_reserva_destaca_so_o_valor_a_vista_em_negrito() -> None:
     amb = await _amb()
     r = await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     pix = (await _esperado(amb, 2399)).total_pago
     assert f"*{pix}*" in texto
     assert texto.count("*") == 2  # no maximo um destaque por mensagem
@@ -300,19 +300,19 @@ async def test_texto_pronto_destaca_so_o_valor_a_vista_em_negrito() -> None:
 
 
 @pytest.mark.parametrize("registro", ["informal", "giria"])
-async def test_texto_pronto_mais_leve_para_cliente_informal(registro: str) -> None:
+async def test_frase_reserva_mais_leve_para_cliente_informal(registro: str) -> None:
     """4a rodada real: o juiz reprovou o rapport pela frase formal do preco com cliente informal."""
     amb = await _amb()
     estado = _pedidos(1, replace(VAZIO, registro_cliente=registro))
-    texto = (await amb.rodar("consultar_preco", IPHONE_13, estado)).conteudo["texto_pronto"]
+    texto = (await amb.rodar("consultar_preco", IPHONE_13, estado)).conteudo["frase_reserva"]
     assert texto.startswith("Esse iPhone 13")
     assert "sai por" not in texto and "parcelamos" not in texto
     assert "?" not in texto
 
 
-async def test_texto_pronto_neutro_continua_igual() -> None:
+async def test_frase_reserva_neutro_continua_igual() -> None:
     amb = await _amb()
-    texto = (await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))).conteudo["texto_pronto"]
+    texto = (await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))).conteudo["frase_reserva"]
     assert texto.startswith("O iPhone 13") and "sai por" in texto
 
 
@@ -335,7 +335,7 @@ async def test_parcelas_pedidas_sem_bandeira() -> None:
         "valor_parcela": str(esperado.valor_parcela),
         "limitada_ao_maximo": False,
     }
-    texto = c["texto_pronto"]
+    texto = c["frase_reserva"]
     assert f"10x de até {esperado.valor_parcela}" in texto
     assert "bandeira" not in json.dumps(c, ensure_ascii=False).lower()
     # a conta pela maior taxa nunca fica abaixo da Mastercard
@@ -366,7 +366,7 @@ async def test_parcelas_acima_do_maximo_diz_o_maximo_da_loja() -> None:
     assert parc["parcelas"] == maximo
     assert parc["valor_parcela"] == str(esperado.valor_parcela)
     assert parc["limitada_ao_maximo"] is True
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert f"até {maximo}x" in texto
     assert str(esperado.valor_parcela) in texto
     assert "24x de" not in texto
@@ -382,7 +382,7 @@ async def test_sem_parcelas_pedidas_usa_o_maximo_pela_maior_taxa() -> None:
         "valor_parcela": str(esperado.valor_parcela),
         "limitada_ao_maximo": False,
     }
-    assert f"até 18x de {esperado.valor_parcela}" in r.conteudo["texto_pronto"]
+    assert f"até 18x de {esperado.valor_parcela}" in r.conteudo["frase_reserva"]
 
 
 async def test_parcelas_pedidas_em_loja_sem_credito_nao_oferece_parcelamento() -> None:
@@ -402,7 +402,7 @@ async def test_parcelas_pedidas_em_loja_sem_credito_nao_oferece_parcelamento() -
     )
     r = await amb.rodar("consultar_preco", IPHONE_16 | {"parcelas": 10}, _pedidos(1))
     assert r.conteudo["parcelamento"] is None
-    assert "parcel" not in r.conteudo["texto_pronto"]
+    assert "parcel" not in r.conteudo["frase_reserva"]
 
 
 async def test_parcelas_invalidas_devolvem_erro() -> None:
@@ -454,7 +454,7 @@ async def test_cartao_traz_parcela_e_total_do_codigo() -> None:
     assert cartao["valor_parcela"] == str(esperado.valor_parcela)
     assert cartao["total"] == str(esperado.total_pago)
     assert cartao["sem_juros"] is False
-    assert "sem juros" not in r.conteudo["texto_pronto"]
+    assert "sem juros" not in r.conteudo["frase_reserva"]
 
 
 async def test_sem_repasse_da_taxa_sai_sem_juros_no_dado_e_no_texto() -> None:
@@ -464,7 +464,7 @@ async def test_sem_repasse_da_taxa_sai_sem_juros_no_dado_e_no_texto() -> None:
     assert cartao["sem_juros"] is True
     assert cartao["valor_parcela"] == str(Dinheiro(Decimal(400)))
     assert cartao["total"] == str(Dinheiro(Decimal(4000)))
-    assert "sem juros" in r.conteudo["texto_pronto"]
+    assert "sem juros" in r.conteudo["frase_reserva"]
 
 
 async def test_cartao_sem_credito_nao_traz_o_bloco() -> None:
@@ -491,7 +491,7 @@ async def test_debito_com_desconto_de_3_por_cento() -> None:
     r = await amb.rodar("consultar_preco", {**IPHONE_14, "forma": "debito"}, _pedidos(1))
     assert not r.erro, r.conteudo
     assert r.conteudo["debito"]["valor"] == str(Dinheiro(Decimal("3880.00")))
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert "R$ 3.880,00" in texto and "débito" in texto
     assert texto.count("*") == 2  # um destaque so
     assert "?" not in texto
@@ -539,7 +539,7 @@ async def test_misto_metade_no_pix_sem_desconto_e_o_resto_parcelado() -> None:
     esperado = await _proposta(amb, EntradaMaisCredito(Dinheiro(Decimal(2000)), n))
     assert misto["parcelas"] == n
     assert misto["valor_parcela"] == str(esperado.valor_parcela)
-    texto = r.conteudo["texto_pronto"]
+    texto = r.conteudo["frase_reserva"]
     assert "R$ 2.000,00" in texto and str(esperado.valor_parcela) in texto
     assert "misto_recusado" not in r.conteudo
 
@@ -566,7 +566,7 @@ async def test_misto_loja_que_nao_aceita_devolve_recusado() -> None:
     assert not r.erro, r.conteudo
     assert r.conteudo["misto_recusado"] == "a loja não divide o pagamento"
     assert "misto" not in r.conteudo
-    assert "R$ 2.000" not in r.conteudo["texto_pronto"]
+    assert "R$ 2.000" not in r.conteudo["frase_reserva"]
 
 
 async def test_misto_com_entrada_maior_que_o_preco_vira_pix_total() -> None:
@@ -577,7 +577,7 @@ async def test_misto_com_entrada_maior_que_o_preco_vira_pix_total() -> None:
     assert not r.erro, r.conteudo
     assert "misto" not in r.conteudo
     assert r.conteudo["sugestao_pix_total"] == r.conteudo["preco_pix"]
-    assert "Pix" in r.conteudo["texto_pronto"]
+    assert "Pix" in r.conteudo["frase_reserva"]
 
 
 async def test_misto_sem_entrada_pede_o_percentual_ou_o_valor() -> None:
@@ -620,18 +620,18 @@ async def _com_garantias(
     )
 
 
-async def test_texto_pronto_usa_a_garantia_do_seminovo_sem_texto_antigo() -> None:
+async def test_frase_reserva_usa_a_garantia_do_seminovo_sem_texto_antigo() -> None:
     """Revisao do PR #255 (rodada 1): so os campos novos preenchidos e o preco saia sem garantia."""
     amb = await _amb()
     await _com_garantias(amb, None, "1 ano", "90 dias")
     r = await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))
-    assert "garantia da loja (90 dias)" in r.conteudo["texto_pronto"]
+    assert "garantia da loja (90 dias)" in r.conteudo["frase_reserva"]
 
 
-async def test_texto_pronto_prefere_a_garantia_do_tipo_ao_texto_antigo() -> None:
+async def test_frase_reserva_prefere_a_garantia_do_tipo_ao_texto_antigo() -> None:
     """Revisao do PR #255 (rodada 1): o preco repetia o texto antigo e contradizia o FAQ."""
     amb = await _amb()
     await _com_garantias(amb, "30 dias", "1 ano", "180 dias")
-    texto = (await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))).conteudo["texto_pronto"]
+    texto = (await amb.rodar("consultar_preco", IPHONE_13, _pedidos(1))).conteudo["frase_reserva"]
     assert "garantia da loja (180 dias)" in texto
     assert "30 dias" not in texto

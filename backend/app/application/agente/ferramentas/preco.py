@@ -33,6 +33,7 @@ from app.application.agente.acordo import destacar
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
 from app.application.agente.estado import EstadoAtendimento, tom_da_resposta
 from app.application.agente.proposta import garantia_do_item
+from app.application.agente.texto_resposta import FRASE_RESERVA
 from app.application.agente.troca_limite import limitar_ao_preco_de_venda
 from app.application.config.modelos import ConfigPreco
 from app.application.llm import DefinicaoFerramenta
@@ -105,12 +106,17 @@ _FALTA_CAPACIDADE = "capacidade"
 _FALTA_CONDICAO = "condição"
 
 _ENVIAR = (
-    "O texto_pronto traz os valores: pode adaptar o tom e o tratamento, mas não mude valores "
-    "nem parcelas. Não faça contas com os valores."
+    "Escreva o preço com as suas palavras, no tom do cliente, com os valores exatos do resultado: "
+    "não mude, não arredonde e não faça contas. Em toda resposta com preço entram o à vista no "
+    "Pix (`preco_pix`, em _negrito_) e o parcelamento (as vezes e o valor da parcela, de "
+    "`parcelamento`/`cartao`; sem `cartao` a loja não parcela). `aparelho` traz o que dizer do "
+    "produto (modelo, capacidade, condição, cor, bateria do seminovo e garantia da loja): cite só "
+    "o que ajuda a venda, sem inventar nada além disso."
 )
 _USAR_COM_TROCA = (
-    " O cliente já tem a troca avaliada: use SÓ os valores de `com_troca` (e o texto_pronto) em "
-    "todo valor que disser, Pix e parcelas; nunca o preço do aparelho sem a troca."
+    " O cliente já tem a troca avaliada: use SÓ os valores de `com_troca` em todo valor "
+    "que disser, Pix e parcelas; nunca o preço do aparelho sem a troca. `com_troca.aparelho_usado` "
+    "é o aparelho que ele dá na troca."
 )
 _USAR_COM_DESCONTO = (
     " O cliente já tem desconto liberado (`desconto_aplicado`): todos os valores desta resposta já "
@@ -121,7 +127,10 @@ _SEM_VALOR_DO_USADO = (
     "citar quanto vale o usado (só se o cliente perguntar diretamente)."
 )
 _USAR_SEM_JUROS = (
-    " Se ele perguntar até quantas vezes dá sem juros, responda com `cartao.frase_sem_juros`."
+    " Se ele perguntar até quantas vezes dá sem juros, responda com `cartao.sem_juros_ate` e, nas "
+    "lojas com parcelamento sem juros, a `cartao.parcela_sem_juros` (a parcela dele; "
+    "`acima_com_taxa` = acima disso tem a taxa do cartão); com `cartao.sem_juros_so_no`, o cartão "
+    'tem a taxa da maquininha e sem juros é só nessa forma (nunca "sem juros em até 1x").'
 )
 _BLOQUEADO = (
     "O valor ainda não sai: antes é preciso {falta}. Não cite valores nem faixas de preço, e não "
@@ -135,25 +144,25 @@ _EXTRA_USO = (
     "assunto, não volte a ele."
 )
 _ENVIAR_A_PARTIR_DE = (
-    "Envie o texto_pronto como está: é o menor valor entre as opções que batem, não o valor "
-    "final, e sem outra pergunta que não a do objetivo do turno (o dado que falta está em "
-    "`faltam`). Não cite outros valores, não faça contas e não diga que o valor não pode sair."
+    "Escreva com as suas palavras que o aparelho sai a partir do `a_partir_de.preco_pix` no Pix "
+    "(em _negrito_), com o valor exato: é o menor valor entre as opções que batem, não o valor "
+    "final. Cite a capacidade e a condição de `a_partir_de` e a cor só se `faltam` for a cor. Sem "
+    "outra pergunta que não a do objetivo do turno (o dado que falta está em `faltam`). Não cite "
+    "outros valores, não faça contas e não diga que o valor não pode sair."
 )
 _DATA_PENDENTE = (
     " O cliente pediu o preço de novo, então o valor sai agora, mesmo sem a data da compra "
     "(`data_pendente`): a pergunta do objetivo do turno é a da data."
 )
 _USAR_ASSUMIDA = (
-    " O texto_pronto já diz qual opção foi escolhida pelo sistema (`assumida`): mantenha essa "
-    "frase."
-)
-_ENVIAR_TEXTO_PRONTO = (
-    "Use o texto_pronto sem acrescentar nem tirar valores ou cores (a lista inclusive). Não faça "
-    "contas."
+    " O sistema escolheu uma opção por ele (`assumida`): diga qual foi (`escolhida`) e que ele "
+    "pode pedir a outra."
 )
 _ENVIAR_PEDIR_COR = (
-    f"{_ENVIAR_TEXTO_PRONTO} A cor define o valor: não cite nenhum valor nem faixa de preço, e "
-    "nunca escolha a cor pelo cliente."
+    "Escreva com as suas palavras as cores de `cores`, sem acrescentar nem tirar nenhuma (com "
+    'duas cores, junte-as com "e"; com três ou mais, uma lista, uma cor por linha). Se vier '
+    "`cor_pedida_inexistente`, diga que não temos essa cor nessa versão. A cor define o valor: "
+    "não cite nenhum valor nem faixa de preço, e nunca escolha a cor pelo cliente."
 )
 
 
@@ -584,9 +593,9 @@ async def _a_partir_de(
     decisao: APartirDe,
     itens: list[ItemEstoque],
 ) -> _Saida:
-    """2o pedido com o produto aberto (spec 059): o menor preco entre as opcoes que batem, em
-    frase pronta do codigo e sem pergunta (a do que falta vem do `passo`). Nao grava
-    `preco_mostrado` e a contagem dos pedidos fica."""
+    """2o pedido com o produto aberto (spec 059): o menor preco entre as opcoes que batem, como
+    dados (a IA escreve a frase; a do codigo vai em `frase_reserva`, spec 065) e sem pergunta (a do
+    que falta vem do `passo`). Nao grava `preco_mostrado` e a contagem dos pedidos fica."""
     item = decisao.item
     desconto = await _desconto_dado(ctx, estado, item.preco_pix)
     a_vista = await _a_vista(ctx, item.preco_pix, desconto)
@@ -602,12 +611,13 @@ async def _a_partir_de(
         "a_partir_de": {
             "sku": item.sku,
             "preco_pix": str(a_vista),
+            "modelo": _nome_exibicao(modelo),
             "capacidade": str(item.capacidade),
             "condicao": item.condicao.value,
-            "cor": item.cor,
+            "cor": cor_ao_cliente(item.cor) if item.cor and item.cor.strip() else None,
         },
         "faltam": [decisao.falta],
-        "texto_pronto": texto,
+        FRASE_RESERVA: texto,
         "mensagem": _ENVIAR_A_PARTIR_DE,
     }
     return _Saida(saida, estado, Candidato(_PASSO_DO_QUE_FALTA[decisao.falta], "preco", detalhe))
@@ -639,13 +649,16 @@ def _pedir_cor(decisao: PedirCor, cor_inexistente: str | None) -> dict[str, Any]
         )
     else:
         texto = f"{tem_nas_cores}\n{valor_muda}" if em_frase else f"{valor_muda} Temos:\n{lista}"
-    return {
+    saida: dict[str, Any] = {
         "status": "pedir_cor",
         "cores": list(decisao.cores),
         "insistencia": decisao.insistencia,
-        "texto_pronto": texto,
-        "mensagem": _ENVIAR_PEDIR_COR,
     }
+    if cor_inexistente is not None:
+        saida["cor_pedida_inexistente"] = cor_ao_cliente(cor_inexistente)
+    saida[FRASE_RESERVA] = texto
+    saida["mensagem"] = _ENVIAR_PEDIR_COR
+    return saida
 
 
 def _capitalizar(frase: str) -> str:
@@ -748,24 +761,27 @@ def _sem_juros_em(regras: RegrasPreco, parcelas: int) -> bool:
     )
 
 
-async def _frase_sem_juros(
+async def _dados_sem_juros(
     ctx: ContextoFerramentas, regras: RegrasPreco, base: Dinheiro, debito_sem_taxa: bool
-) -> str | None:
-    """Resposta pronta de "ate quanto sem juros?": o N da loja com a parcela dele (sobre a base
-    que o cliente paga) ou, sem parcelamento sem juros, a taxa do cartao e onde nao ha juros."""
+) -> dict[str, Any]:
+    """Os dados de "ate quanto sem juros?": o N da loja com a parcela dele (sobre a base que o
+    cliente paga) ou, sem parcelamento sem juros, onde nao ha juros (a taxa e da maquininha).
+    Vazio quando a loja nao parcela."""
     if regras.max_parcelas <= 1:
-        return None
+        return {}
     ate = _sem_juros_ate(regras)
     if ate <= 1:
-        onde = "Pix ou débito" if debito_sem_taxa else "Pix"
-        return f"o cartão de crédito tem a taxa da maquininha; sem juros é no {onde}"
+        return {"sem_juros_so_no": "Pix ou débito" if debito_sem_taxa else "Pix"}
     parcelamento = await _maior_parcelamento(ctx, base, ate)
     if parcelamento is None:
-        return None
-    frase = f"sem juros em até {parcelamento.parcelas}x de {parcelamento.valor_parcela}"
-    if regras.repassa_taxa and parcelamento.parcelas < regras.max_parcelas:
-        frase += "; acima disso tem a taxa do cartão"
-    return frase
+        return {}
+    return {
+        "parcela_sem_juros": {
+            "parcelas": parcelamento.parcelas,
+            "valor_parcela": str(parcelamento.valor_parcela),
+            "acima_com_taxa": regras.repassa_taxa and parcelamento.parcelas < regras.max_parcelas,
+        }
+    }
 
 
 def pode_dizer_o_valor_do_usado(tabela: TabelaTroca, ctx: ContextoFerramentas) -> bool:
@@ -886,6 +902,35 @@ async def _com_troca(
     )
 
 
+def _dados_do_aparelho(
+    modelo: ModeloAparelho, item: ItemEstoque, citar_cor: bool, garantia: str | None
+) -> dict[str, Any]:
+    """O que a IA pode dizer do produto (spec 065): modelo, capacidade, condicao, a cor em
+    portugues (so quando e para cita-la), a bateria do seminovo e a garantia da loja."""
+    dados: dict[str, Any] = {
+        "modelo": _nome_exibicao(modelo),
+        "capacidade": str(item.capacidade),
+        "condicao": item.condicao.value,
+    }
+    if item.cor and item.cor.strip() and citar_cor:
+        dados["cor"] = cor_ao_cliente(item.cor)
+    if item.condicao is Condicao.SEMINOVO and item.bateria_pct is not None:
+        dados["bateria_pct"] = item.bateria_pct
+    if garantia is not None:
+        dados["garantia"] = garantia
+    return dados
+
+
+def _dado_assumido(campo: CampoPreferencia, item: ItemEstoque) -> dict[str, Any]:
+    """A opcao que o sistema escolheu pelo cliente, como dado (a frase vai na reserva)."""
+    if campo is CampoPreferencia.CONDICAO:
+        outra = Condicao.SEMINOVO if item.condicao is Condicao.NOVO else Condicao.NOVO
+        return {"campo": campo.value, "escolhida": item.condicao.value, "outra": outra.value}
+    if campo is CampoPreferencia.CAPACIDADE:
+        return {"campo": campo.value, "escolhida": str(item.capacidade)}
+    return {"campo": campo.value, "escolhida": cor_ao_cliente(item.cor or "")}
+
+
 async def _preco_exato(
     ctx: ContextoFerramentas,
     estado: EstadoAtendimento,
@@ -974,10 +1019,11 @@ async def _preco_exato(
             }
         ),
         "sku": item.sku,
-        "texto_pronto": texto,
+        "aparelho": _dados_do_aparelho(modelo, item, citar_cor, garantia),
+        FRASE_RESERVA: texto,
     }
-    if assumida:
-        saida["assumida"] = assumida
+    if assumidas:
+        saida["assumida"] = [_dado_assumido(campo, item) for campo in assumidas]
     if desconto > Dinheiro.zero():
         saida["desconto_aplicado"] = str(desconto)
         mensagem += _USAR_COM_DESCONTO
@@ -999,6 +1045,7 @@ async def _preco_exato(
             ),
         }
         saida["com_troca"] = {
+            "aparelho_usado": com_troca.aparelho,
             **({"troca": str(com_troca.troca)} if com_troca.mostrar else {}),
             "pix": str(com_troca.pix),
             "parcelas": (
@@ -1028,15 +1075,17 @@ async def _preco_exato(
             "sem_juros": sem_juros,
             "sem_juros_ate": _sem_juros_ate(regras),
         }
-        frase = await _frase_sem_juros(
+        if parcelas is not None:
+            saida["cartao"]["parcelas_pedidas"] = parcelas
+        sem_juros_dados = await _dados_sem_juros(
             ctx,
             regras,
             base,
             debito_sem_taxa=debito is not None
             and regras.regra_debito in (RegraDebito.NORMAL, RegraDebito.DESCONTO),
         )
-        if frase is not None:
-            saida["cartao"]["frase_sem_juros"] = frase
+        if sem_juros_dados:
+            saida["cartao"].update(sem_juros_dados)
             mensagem += _USAR_SEM_JUROS
     saida["mensagem"] = mensagem
     if debito is not None:

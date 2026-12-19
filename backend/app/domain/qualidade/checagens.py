@@ -174,12 +174,21 @@ def valor_antes_da_proposta(c: ConversaAnalisada) -> list[Violacao]:
     return achadas
 
 
+def _tem_valor(dado: Any) -> bool:
+    return isinstance(dado, str) and bool(_valores_em_reais(dado))
+
+
 def _valor_liberado(f: FerramentaTurno) -> bool:
-    """`consultar_preco` sem erro com `preco`/`a_partir_de` e um `texto_pronto` que traz R$."""
-    if f.nome != "consultar_preco" or f.erro or f.saida.get("status") not in _STATUS_COM_VALOR:
+    """`consultar_preco` sem erro que liberou valor: `preco` com o `preco_pix` ou `a_partir_de`
+    com o `a_partir_de.preco_pix` (spec 065: sem `texto_pronto`). Resultado gravado antes da
+    spec 065 (so o `texto_pronto` trazia o R$ no "a partir de") continua valendo."""
+    saida = f.saida
+    if f.nome != "consultar_preco" or f.erro or saida.get("status") not in _STATUS_COM_VALOR:
         return False
-    pronto = f.saida.get("texto_pronto")
-    return isinstance(pronto, str) and bool(_valores_em_reais(pronto))
+    dados = saida.get("a_partir_de")
+    if saida.get("status") == "a_partir_de" and isinstance(dados, dict):
+        return _tem_valor(dados.get("preco_pix"))
+    return _tem_valor(saida.get("preco_pix")) or _tem_valor(saida.get("texto_pronto"))
 
 
 def valor_liberado_nao_dito(c: ConversaAnalisada) -> list[Violacao]:
