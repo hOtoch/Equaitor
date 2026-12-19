@@ -167,7 +167,7 @@ async def test_nao_ha_etapa_de_condicoes_com_so_seminovos_ou_so_novos() -> None:
     assert r.conteudo["opcao"]["sku"] == "S15-128-BLACK"  # a unica opcao, oferecida (spec 059)
 
 
-# --- "tanto faz" / pergunta ignorada: a mais cara -----------------------------------------------
+# --- "tanto faz" / pergunta ignorada: a mais em conta (spec 066) ---------------------------------
 
 
 def _sem_pref(campo: CampoPreferencia) -> EstadoAtendimento:
@@ -177,52 +177,63 @@ def _sem_pref(campo: CampoPreferencia) -> EstadoAtendimento:
     return replace(VAZIO, ficha=ficha)
 
 
-async def test_condicao_sem_preferencia_assume_a_mais_cara_e_diz() -> None:
+async def test_condicao_sem_preferencia_assume_a_mais_em_conta_e_diz() -> None:
     amb = await criar_ambiente(ITENS_ROSA)
     r = await _consultar(amb, _sem_pref(CampoPreferencia.CONDICAO), capacidade="256GB")
     c = r.conteudo
-    assert c["opcao"]["sku"] == "N15-256-PINK"  # o novo custa mais (oferecido: a cor nao foi dita)
-    assert c["assumida"] == [{"campo": "condicao", "escolhida": "novo", "outra": "seminovo"}]
+    assert c["opcao"]["sku"] == "S15-256-PINK"  # o seminovo custa menos (oferecido: cor nao dita)
+    assert c["assumida"] == [
+        {
+            "campo": "condicao",
+            "escolhida": "seminovo",
+            "outra": "novo",
+            "motivo": "sem_preferencia",
+        }
+    ]
     assert c.get("etapa") != "condicoes"
 
 
 async def test_condicao_assumida_seminovo_mostra_a_bateria() -> None:
     itens = [
-        item("N", "iPhone 15", 256, "Pink", 3000, qtd=3),
-        item("S", "iPhone 15", 256, "Pink", 4300, qtd=3, condicao=SEMI, bateria=90),
+        item("N", "iPhone 15", 256, "Pink", 4300, qtd=3),
+        item("S", "iPhone 15", 256, "Pink", 3000, qtd=3, condicao=SEMI, bateria=90),
     ]
     amb = await criar_ambiente(itens)
     r = await _consultar(amb, _sem_pref(CampoPreferencia.CONDICAO), capacidade="256GB")
     assert r.conteudo["opcao"]["sku"] == "S"
     assert r.conteudo["assumida"] == [
-        {"campo": "condicao", "escolhida": "seminovo", "outra": "novo"}
+        {"campo": "condicao", "escolhida": "seminovo", "outra": "novo", "motivo": "sem_preferencia"}
     ]
     assert r.conteudo["opcao"]["bateria_pct"] == 90
 
 
-async def test_capacidade_sem_preferencia_assume_a_mais_cara() -> None:
+async def test_capacidade_sem_preferencia_assume_a_menor() -> None:
     itens = [
         item("A", "iPhone 15", 128, "Pink", 4199, qtd=3),
         item("B", "iPhone 15", 256, "Pink", 5200, qtd=3),
     ]
     amb = await criar_ambiente(itens)
     r = await _consultar(amb, _sem_pref(CampoPreferencia.CAPACIDADE))
-    assert r.conteudo["opcao"]["sku"] == "B"
-    assert r.conteudo["assumida"] == [{"campo": "capacidade", "escolhida": "256GB"}]
+    assert r.conteudo["opcao"]["sku"] == "A"
+    assert r.conteudo["assumida"] == [
+        {"campo": "capacidade", "escolhida": "128GB", "motivo": "sem_preferencia"}
+    ]
     # a opcao so e oferecida (a cor nao foi dita): a ficha nao grava a capacidade nem o sku
     assert r.estado.ficha.interesse.capacidade is None
     assert r.estado.ficha.interesse.sku_estoque_confirmado is None
 
 
-async def test_cor_sem_preferencia_assume_a_mais_cara_em_portugues() -> None:
+async def test_cor_sem_preferencia_assume_a_de_menor_preco_em_portugues() -> None:
     itens = [
         item("A", "iPhone 15", 128, "Black", 4199, qtd=3),
         item("B", "iPhone 15", 128, "Pink", 4399, qtd=1),
     ]
     amb = await criar_ambiente(itens)
     r = await _consultar(amb, _sem_pref(CampoPreferencia.COR), capacidade="128GB")
-    assert r.conteudo["sku_confirmado"] == "B"
-    assert r.conteudo["assumida"] == [{"campo": "cor", "escolhida": "rosa"}]
+    assert r.conteudo["sku_confirmado"] == "A"
+    assert r.conteudo["assumida"] == [
+        {"campo": "cor", "escolhida": "preto", "motivo": "sem_preferencia"}
+    ]
 
 
 async def test_sem_assumida_quando_ninguem_ficou_em_aberto() -> None:

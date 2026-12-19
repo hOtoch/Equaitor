@@ -176,14 +176,15 @@ def test_segundo_pedido_nao_vence_a_pergunta_do_uso() -> None:
     assert _decidir(itens, capacidade=None, perguntar_uso=True) == FaltaDado("uso")
 
 
-def test_segundo_pedido_com_tanto_faz_segue_pela_opcao_mais_cara() -> None:
-    """Quem disse "tanto faz" ja escolheu: nao e "a partir de", e a opcao mais cara (spec 037)."""
+def test_segundo_pedido_com_tanto_faz_segue_pela_opcao_padrao() -> None:
+    """Quem disse "tanto faz" ja escolheu: nao e "a partir de", e a opcao padrao (spec 037 e 066:
+    a mais em conta)."""
     itens = [_item("a128", gb=128, preco=4299), _item("a256", gb=256, preco=4999)]
     decisao = _decidir(
         itens, capacidade=None, sem_preferencia=frozenset({CampoPreferencia.CAPACIDADE})
     )
     assert isinstance(decisao, PrecoExato)
-    assert decisao.item.sku == "a256"
+    assert decisao.item.sku == "a128"
 
 
 def test_segundo_pedido_com_tudo_definido_e_o_mesmo_valor_exato_de_antes() -> None:
