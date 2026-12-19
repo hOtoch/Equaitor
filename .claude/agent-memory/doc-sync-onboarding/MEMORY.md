@@ -21,3 +21,4 @@
 - [Só a marca sem erro (spec 062)](project_so_marca_sem_erro.md) — PedidoSemModelo, condicao_citada; reescreve linhas da 060 em agente.md; eval 57 casos
 - [Conversas modelo (spec 063)](project_conversas_modelo.md) — onde propagar lacuna, cores em frase, _uso_antes; eval 58 casos; ferramentas são 20
 - [Números em vez de frases (spec 065)](project_numeros_em_vez_de_frases.md) — conferidor de valores, frase_reserva, lacrado; eval 59 casos
+- [Objetivo como intenção (spec 066)](project_objetivo_intencao.md) — pergunta_opcional, opcao_padrao, assumida.motivo; eval 63 casos; restos de "mais cara"
