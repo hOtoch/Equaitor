@@ -1,6 +1,6 @@
 # Domínio (regras de negócio)
 
-> Código: `backend/app/domain/` (67 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (72 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
+> Código: `backend/app/domain/` (68 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (74 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
 
 ## Visão geral (para quem não é técnico)
 
@@ -1052,7 +1052,7 @@ Quem usa: `application/horario_loja.py` (`ConfigurarHorarioLoja`, a validação 
 | `APartirDe(item, falta)` | `dataclass(frozen=True, slots=True)`; `falta` é `"capacidade"`, `"condicao"` ou `"cor"` (o primeiro dado do aparelho que ainda falta, nessa ordem). `DecisaoPreco` passou a ser `FaltaDado \| PedirCor \| PrecoExato \| APartirDe` |
 | `decidir_preco(..., segundo_pedido=False)` | Com `segundo_pedido=True`: capacidade ou condição não ditas (e sem "tanto faz") e cores de preços diferentes (com `vezes_cor_pedida < 2` e sem "tanto faz" na cor) viram `APartirDe` no lugar de `FaltaDado`/`PedirCor`; a **data não segura** mais (`PrecoExato` sai sem `data_respondida`). `FaltaDado("uso")` (ritmo consultivo) continua primeiro, e "tanto faz" segue pela `opcao_mais_cara` (spec 037) |
 | `Passo.ACEITA_OPCAO_UNICA` (`proximo_passo.py`) | Pergunta-modelo fixa "Serve pra você?" (`_SERVE_A_OPCAO_UNICA`, sem versão por tom). `detalhe`: `opcao` (a frase "iPhone 17 Pro Max de 256GB na cor Azul intenso"), `sku` e `pedido` (o modelo pedido). `ja_resolvido` cai com o sku confirmado na ficha ou quando o modelo da ficha mudou em relação ao `pedido` |
-| `valor_liberado_nao_dito(c) -> list[Violacao]` (`qualidade/checagens.py`) | Métrica `regras`. Acusa o turno do dia em que o cliente pediu o preço (nele, ou antes sem valor dito desde então), houve `consultar_preco` sem erro com `status` `preco` ou `a_partir_de` e `texto_pronto` com R$ (`_valor_liberado`), houve resposta enviada e **nenhuma** resposta traz R$. Handoff zera o pedido pendente |
+| `valor_liberado_nao_dito(c) -> list[Violacao]` (`qualidade/checagens.py`) | Métrica `regras`. Acusa o turno do dia em que o cliente pediu o preço (nele, ou antes sem valor dito desde então), houve `consultar_preco` sem erro com `status` `preco` ou `a_partir_de` e o valor liberado (`_valor_liberado`; desde a spec 065 o `preco_pix` ou o `a_partir_de.preco_pix`, e o `texto_pronto` com R$ só nas conversas antigas), houve resposta enviada e **nenhuma** resposta traz R$. Handoff zera o pedido pendente |
 | `preco_demorou` (mudança) | Passa a contar a partir do **2º** pedido sem valor (`pedidos >= 2`): o 1º pode esperar o produto definido e a data. Handoff zera a contagem; o R$ na resposta encerra a espera |
 
 Dependências: `preco_aparelho.py` passou a importar `sem_cores_recusadas` de `cores.py` (já era dependência); `proximo_passo.py` e `qualidade/checagens.py` não ganharam import novo. O valor do "a partir de" sai à vista, **já com o desconto dado**, mas essa conta é da ferramenta (`consultar_preco::_a_partir_de`), não do domínio.
@@ -1084,6 +1084,25 @@ Quem usa: `ferramentas/_comum.py::_modelo_da_loja`, chamado por `consultar_estoq
 | `juntar_em_frase(opcoes) -> str` (`cores.py`) | Ver seção 29. Só monta o texto; usada por `consultar_estoque` e `consultar_preco` (ver [agente.md](agente.md), seção "Conversas modelo no prompt, duas cores em frase e uso antes do orçamento (spec 063)") |
 
 Ordem de prioridade do `decidir` agora: parada (`NENHUM`), valor do concorrente, **uso antes do orçamento ou da marca**, último candidato, nome, uso no ritmo consultivo, passo adiado ou primeira pendência. Sem migration, sem dependência nova.
+
+### 46. Conferidor de valores em reais (`valores_conferidos.py`, `qualidade/checagens.py`, spec 065)
+
+**Visão leiga:** a IA passou a escrever as frases de preço com as palavras dela, mas o **número** continua sendo do código. Este arquivo é o "fiscal de números": dado o texto que a IA escreveu, diz quais valores em reais aparecem nele e quais deles **não vieram** de uma ferramenta nem do próprio cliente. Conta exata, sem arredondar: se a ferramenta disse R$ 4.199,00 e a IA escreveu R$ 4.200,00, o segundo é erro.
+
+| Função (`backend/app/domain/valores_conferidos.py`) | O que faz |
+|---|---|
+| `valores_da_resposta(texto) -> tuple[Decimal, ...]` | Os valores do texto, na ordem (repetidos ficam), `Decimal` com 2 casas. Com "R$" vale qualquer formato (`R$ 4.199,00`, `R$4199`, `R$ 399,9`); sem "R$" só número com cara de dinheiro: milhar com ponto (`4.199`, `4.199,00`) ou centavos com vírgula (`399,90`). Nunca `128GB`, `12x`, `87%`, `iPhone 15`, `14:30`: número colado numa unidade (`mah`, `gb`, `tb`, `mb`, `mp`, `hz`, `khz`, `ghz`, `kg`, `mm`, `cm`, `w`, `m`, `x`, `%`, `polegadas`) não é dinheiro |
+| `valores_permitidos(*fontes) -> frozenset[Decimal]` | Junta fontes em `Decimal`: um `Decimal`, o decimal em texto do JSON (`"4199.00"`) ou um texto com R$ (`"R$ 4.199,00"`); o que não parece dinheiro é ignorado |
+| `valores_sem_origem(texto, permitidos) -> tuple[Decimal, ...]` | Os valores do texto que não estão em `permitidos`, exatos e sem repetir |
+| `valores_do_cliente(fala)` | Os números que o **cliente** disse: `4000`, `3.899,90`, `R$ 4.200`, `4 mil`, `5k` (o `_EM_MIL` multiplica por 1000). Qualquer número vale |
+| `valores_no_json(dados)` | Os valores das folhas de um JSON (resultado de ferramenta, estado): texto decimal puro ou com R$, `float`/`Decimal`; inteiro solto (parcelas, capacidade) e booleano não |
+| `frases_com_valor_sem_origem(texto, permitidos)` | As frases (cortadas em quebra de linha e em `. ! ?`) com valor sem origem; é o que `turno/valores.py` tira quando não há `frase_reserva` |
+
+Quem usa: `application/agente/turno/valores.py` (conferência e saída corrigida) e `turno/preco_pedido.py` (Pix e parcela exatos). Ver [agente.md](agente.md), seção "Números em vez de frases prontas (spec 065)".
+
+**Qualidade da IA.** `qualidade/checagens.py::_valor_liberado` (usada por `valor_liberado_nao_dito`, seção 43) deixou de depender do `texto_pronto` do preço: `consultar_preco` sem erro, com `status` `preco` e o `preco_pix` com R$, ou `a_partir_de` com `a_partir_de.preco_pix`. O `texto_pronto` com R$ continua valendo só para as conversas gravadas antes da spec 065.
+
+Sem migration, sem dependência nova. O arquivo é puro (só `re`, `decimal`, `typing`).
 
 ## Fluxos principais (com diagramas)
 
@@ -1267,7 +1286,8 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 | `test_horario_loja.py`, `test_fora_do_horario.py` | Spec 053: a grade (7 dias, ao menos um aberto, fecha depois de abrir, observação até 200), `de_mapa` e o que fica fora do canônico, `converter_texto_livre` (o exemplo real com feriado, variações de chave e de hora, o que não converte), `texto_do_horario` (canônico com e sem observação, meia hora, texto antigo como foi escrito); o ganho fora do horário (limites de abrir e fechar, hora local e não UTC, espera até abrir, uma conversa conta uma vez, acordos e prontos só de leads das conversas fora, médias sem amostra) |
 | `test_pendencia.py` | `pendencia_de` (spec 047): tabela da Nova (sem visto, visto antes e depois da atribuição, atribuição antiga), contagem das mensagens do cliente depois do marco, "Sem vendedor", `nova_do_vendedor` só para o gerente com login, visto de outro login não conta, admin vazio, `precisa_de_voce` |
 | `test_acesso.py`, `test_equipe.py` | `decidir_acesso_loja` (com a tabela papel × área × método), `pode_ver_lead` e `pode_remover_gerente`; `decidir_acesso_loja`: dono da própria loja e de outra, admin lendo, admin escrevendo em `ADMIN_ALTERA` e `SO_LOJA`, sessão sem loja que não é admin, `HEAD` e métodos em minúsculas |
-| `qualidade/test_valor_liberado_nao_dito.py` | Spec 059: `valor_liberado_nao_dito` (acusa quando o cliente pediu o preço, a ferramenta liberou `preco` ou `a_partir_de` com R$ e a resposta não o diz; não acusa com o valor dito, sem pedido, pedido antigo já atendido, `texto_pronto` sem valor, ferramenta com erro, turno sem resposta ou fora do dia; pedido de turno anterior sem valor dito desde então acusa) |
+| `qualidade/test_valor_liberado_nao_dito.py` | Spec 059 e 065: `valor_liberado_nao_dito` (spec 065: lê o `preco_pix` e o `a_partir_de.preco_pix`, e ainda o `texto_pronto` das conversas antigas; acusa quando o cliente pediu o preço, a ferramenta liberou `preco` ou `a_partir_de` com R$ e a resposta não o diz; não acusa com o valor dito, sem pedido, pedido antigo já atendido, `texto_pronto` sem valor, ferramenta com erro, turno sem resposta ou fora do dia; pedido de turno anterior sem valor dito desde então acusa) |
+| `test_valores_conferidos.py` | Spec 065: `valores_da_resposta` (com e sem R$, milhar, centavos, formatos `R$4.199` e `R$ 4199,00`; nunca `128GB`, `12x`, `87%`, `iPhone 15`, hora e data), `valores_permitidos`, `valores_sem_origem` (`test_arredondado_nao_bate`), `valores_do_cliente` ("4 mil", "5k") e `valores_no_json` (inteiro solto não vale) |
 | `test_anonimizar.py`, `qualidade/test_checagens.py`, `qualidade/test_agregacao.py` | Anonimização (CPF validado, nomes sem acento, `R$` preservado) e as checagens da qualidade da IA (positivos, negativos, recusa de negócio, saída indisponível, limites), agregação e mediana |
 
 `backend/tests/unit/test_camadas.py` e o `lint-imports` (CI) garantem a regra de camadas.
@@ -1354,6 +1374,7 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - **`_uso_antes` vale em qualquer ritmo, não só no consultivo (spec 063).** A regra `_quer_uso` (uso antes do preço, ritmo consultivo) continua existindo e só roda sem candidatos; a nova roda **com** candidato `ORCAMENTO`/`MARCA`. Quem mexer em uma precisa olhar a outra, para o uso não ser perguntado duas vezes (o `uso_perguntado` é a trava das duas).
 - **`_uso_antes` lê `origem != "estoque"` (spec 063).** É a string do rastro do candidato, não um tipo: quem renomear a origem do `ORCAMENTO` do "modelo fora do estoque" (`ferramentas/estoque.py`) reabre o bug de perguntar o uso a quem já tinha dito o modelo.
 - **`juntar_em_frase` não decide quando usar frase (spec 063).** O corte "duas opções = frase, três ou mais = lista" está em cada ferramenta (`len(cores) == 2`); uma terceira ferramenta que liste opções precisa repetir a regra.
+- **O conferidor de valores é exato e só lê dinheiro (spec 065).** `valores_sem_origem` não tem tolerância: R$ 4.200 contra 4199.00 é erro. Texto por extenso ("quatro mil", "4 mil") escrito pela IA não é lido; só o cliente tem o `_EM_MIL`. Um inteiro sem "R$" e sem milhar ou centavos ("sai 4199") também não conta. Mudar a regex `_DINHEIRO` mexe no `turno/valores.py`, no `turno/preco_pedido.py` e no `valores_em_reais` de `repeticao.py` (que tem o parser dele).
 
 ## Specs relacionadas
 
@@ -1397,3 +1418,4 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - [061-taxas-do-erp-e-sem-reuniao](../specs/061-taxas-do-erp-e-sem-reuniao/prd.md): `domain/onboarding.py` sem `ABAS_ADIAVEIS`, sem `FatosOnboarding.adiadas` e sem `EstadoAba.adiada`/`adiavel` (`completa` = só os dados).
 - [062-so-a-marca-sem-erro](../specs/062-so-a-marca-sem-erro/prd.md): `condicao_citada`, `so_marca` com condição e plural, Redmi/Poco como linhas e `resolver_modelo` com a marca antes do iPhone conhecido (seção 44) ([tech-spec](../specs/062-so-a-marca-sem-erro/tech-spec.md)).
 - [063-conversas-modelo](../specs/063-conversas-modelo/prd.md): `juntar_em_frase` (`domain/cores.py`) e a regra `_uso_antes` do `decidir` (`domain/proximo_passo.py`; seção 45) ([tech-spec](../specs/063-conversas-modelo/tech-spec.md)).
+- [065-numeros-em-vez-de-frases](../specs/065-numeros-em-vez-de-frases/prd.md): `domain/valores_conferidos.py` (conferidor de valores; seção 46) e `_valor_liberado` da Qualidade pelo `preco_pix` (tarefa EQ-480) ([tech-spec](../specs/065-numeros-em-vez-de-frases/tech-spec.md)).
