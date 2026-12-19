@@ -1,6 +1,6 @@
 # Tech-spec 066 — Objetivo do turno como intenção, não pergunta obrigatória
 
-- **Status:** aprovado em 2026-12-19
+- **Status:** aprovado em 2026-12-19 · implementado em 2026-12-19 (PR em revisão)
 - **PRD:** [prd.md](prd.md)
 - **Formato:** tarefa com subtarefas (EQ-481; subtarefas EQ-514 a EQ-516)
 - **Branch:** `task/066-objetivo-como-intencao`
@@ -114,3 +114,4 @@ snapshots do prompt e das definições: T3 · `estado.py`: ninguém.
 | 2026-12-19 | Rascunho inicial |
 | 2026-12-19 | Tech-spec aprovada pelo dono |
 | 2026-12-19 | Onda 1 (EQ-514, EQ-515): fala com pergunta **e** informação nova também libera a pergunta (a fórmula é "perguntou ou ficha parada"); `e_pergunta_do_cliente` aceita "mas" antes da palavra de pergunta e ignora o "?" de URL; o "preço travado" olha o último candidato do turno ou o `passo_adiado`; `opcao_mais_cara` saiu; `decidir_preco` ganhou `usos` e `PrecoExato.capacidade_pelo_uso`; `frase_assumida(pelo_uso=)`; o `consultar_preco` só grava a capacidade deduzida se o modelo da ficha é o do preço; "tanto faz" com uso fotos assume 256GB com `motivo: "sem_preferencia"` |
+| 2026-12-19 | Onda 2 (EQ-516): também `turno/repeticao.py` (`_ASSUMIDO`, a nota da pergunta ignorada dizia "a loja assumiu a mais cara") e seus testes; `_USAR_ASSUMIDA` do `preco.py`; prompt +~700 caracteres (folga `EXTRA_066_INTENCAO_*` em `test_prompt_metodo.py`); 4 casos novos do eval (`intencao_*_t2`); no fake os casos da pergunta e do comentário medem só a estrutura (os verificadores ficam desligados com o FakeLLM); a parte semântica é do juiz, no eval real. Capacidade ignorada com o uso dito sai `motivo: sem_preferencia` (256GB do mesmo jeito) |
