@@ -28,7 +28,11 @@ from app.domain.ficha import Pendencia
 from app.domain.nome_cliente import primeiro_nome_do_perfil
 from app.domain.perfil_atendimento import Ritmo
 from app.domain.pergunta_pendente import e_despedida
-from app.domain.perguntas_resposta import mais_de_uma_pergunta, perguntas_da_resposta
+from app.domain.perguntas_resposta import (
+    e_pergunta_do_cliente,
+    mais_de_uma_pergunta,
+    perguntas_da_resposta,
+)
 from app.domain.proximo_passo import (
     Candidato,
     MotivoSemPergunta,
@@ -140,6 +144,21 @@ def candidato_para_o_estado(c: Candidato | None) -> dict[str, Any] | None:
     return {"passo": c.passo.value, "origem": c.origem, "detalhe": dict(c.detalhe)}
 
 
+def _pergunta_livre(
+    ctx: ContextoTurno, estado: EstadoAtendimento, candidatos: Sequence[Candidato]
+) -> bool:
+    """Spec 066: o cliente perguntou ou so comentou, a resposta anterior da IA teve pergunta (a
+    pergunta opcional vale uma resposta seguida) e o passo nao e o do preco travado pela data."""
+    if not perguntas_reais(estado.ultima_resposta_ia or ""):
+        return False
+    perguntou = any(e_pergunta_do_cliente(t) for t in ctx.textos)
+    nada_novo = ctx.ficha_no_inicio is not None and ctx.ficha_no_inicio == estado.ficha
+    if not (perguntou or nada_novo):
+        return False
+    do_passo = candidatos[-1] if candidatos else candidato_do_estado(estado.passo_adiado)
+    return do_passo is None or do_passo.detalhe.get("motivo") != "preco"
+
+
 def montar_situacao(
     ctx: ContextoTurno, estado: EstadoAtendimento, candidatos: Sequence[Candidato]
 ) -> SituacaoTurno:
@@ -165,6 +184,7 @@ def montar_situacao(
         acordo=estado.acordo is not None,
         pedido_confirmado=estado.pedido_confirmado,
         pedido_pendente=estado.pedido_antes_do_nome,
+        pergunta_livre=_pergunta_livre(ctx, estado, candidatos),
     )
 
 
@@ -194,7 +214,7 @@ def falta_do_objetivo(objetivo: Objetivo, texto: str) -> str | None:
     reais = perguntas_reais(texto)
     if objetivo.proibe_pergunta and reais:
         return PERGUNTA_PROIBIDA
-    if objetivo.cobra_pergunta and not reais:
+    if objetivo.cobra_pergunta and not reais:  # com a pergunta opcional, nao cobra
         return SEM_PERGUNTA
     if mais_de_uma_pergunta(texto):
         return DUAS_PERGUNTAS
