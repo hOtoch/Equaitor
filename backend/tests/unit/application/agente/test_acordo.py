@@ -29,7 +29,7 @@ def test_cor_em_portugues() -> None:
     """Caso de 2026-12-14: o cadastro traz "Pink"; a mensagem final dizia "cor pink"."""
     texto = mensagem_fechamento(_acordo("Pink"), TipoPagamento.PIX)
 
-    assert "iPhone 15 novo de 256GB, cor rosa." in texto
+    assert "iPhone 15 lacrado de 256GB, cor rosa." in texto
     assert "pink" not in texto.lower()
 
 

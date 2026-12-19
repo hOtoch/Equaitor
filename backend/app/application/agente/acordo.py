@@ -188,9 +188,15 @@ def _valor_na_forma(acordo: Mapping[str, Any], tipo: TipoPagamento) -> str:
     return f"{parcelado} (total {ate}{forma['total_pago']})"
 
 
+def _condicao_ao_cliente(condicao: object) -> str:
+    """Como o texto do cliente chama a condicao: o dado `novo` vira "lacrado" (spec 065); o
+    seminovo segue seminovo. So a palavra muda; o valor gravado no acordo continua `novo`."""
+    return "lacrado" if str(condicao) == "novo" else str(condicao)
+
+
 def _aparelho(acordo: Mapping[str, Any]) -> str:
     ap = acordo["aparelho"]
-    texto = f"{ap['modelo']} {ap['condicao']} de {ap['capacidade']}"
+    texto = f"{ap['modelo']} {_condicao_ao_cliente(ap['condicao'])} de {ap['capacidade']}"
     return f"{texto}, cor {cor_ao_cliente(str(ap['cor']))}" if ap.get("cor") else texto
 
 

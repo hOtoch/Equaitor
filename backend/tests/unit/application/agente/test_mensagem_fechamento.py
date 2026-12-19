@@ -50,7 +50,7 @@ def _emojis(texto: str) -> int:
 def test_pix_sem_troca_em_paragrafos_com_poucos_emojis() -> None:
     texto = mensagem_fechamento(_acordo(), TipoPagamento.PIX)
     assert texto == (
-        "Fechado! 🎉 Resumo do seu pedido: iPhone 15 novo de 256GB, cor rosa.\n"
+        "Fechado! 🎉 Resumo do seu pedido: iPhone 15 lacrado de 256GB, cor rosa.\n"
         "\n"
         "Valor final: R$ 3.100,00 à vista no Pix\n"
         "\n"
