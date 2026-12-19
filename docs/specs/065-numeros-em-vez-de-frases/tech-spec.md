@@ -101,3 +101,4 @@ Nenhuma migration. Chave de estado nova `valores_do_cliente` com padrão (estado
 | Data | Mudança |
 |---|---|
 | 2026-12-19 | Rascunho inicial |
+| 2026-12-19 | Onda 1 (EQ-501): a saída `valores.processar` roda antes de `cor_mais_barata.processar` (que cola um valor calculado fora do JSON da ferramenta) e continua antes de `repeticao.depois`; origens extras: `ultima_resposta_ia` (estado antigo), `estado.acordo`, `estado.confirmacao`, e do cliente "4 mil"/"5k"; sem "R$", número seguido de unidade (GB, mAh, x, %…) não é dinheiro; inteiro solto no JSON (parcelas, capacidade) não é origem; reserva que já tem pergunta não ganha a pergunta da IA. O `criar_cenario` dos testes (`ganchos_sem_troca_presumida(reescrita=False)`) desliga a saída do conferidor como já desligava os verificadores |
