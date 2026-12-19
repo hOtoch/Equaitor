@@ -491,7 +491,9 @@ _DEF_REGISTRAR_USADO = DefinicaoFerramenta(
         "preencha só o que foi dito e use null no resto (null não apaga o que já está "
         "na ficha). bateria_pct é a saúde da bateria de 0 a 100. camera_ok, "
         "outros_defeitos e peca_trocada não são perguntados: preencha só se o cliente contar "
-        "por conta própria (null no resto)."
+        "por conta própria (null no resto). Devolve só dados: com a avaliação fechada, a "
+        "`estimativa_troca` traz o aparelho, o valor da troca e a diferença a pagar, e você "
+        "escreve a frase."
     ),
     esquema_json=_objeto(
         {

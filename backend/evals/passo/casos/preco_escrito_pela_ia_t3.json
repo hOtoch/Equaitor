@@ -1,0 +1,252 @@
+{
+  "id": "preco_escrito_pela_ia_t3",
+  "titulo": "Preço escrito pela IA com os dados da ferramenta: Pix e parcela exatos, sem arredondar e sem frase colada do sistema (spec 065)",
+  "origem": "spec:065",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-11-20",
+    "hora": "13:00:00+00:00",
+    "canal": "webchat",
+    "estoque": [
+      {
+        "sku": "DEMO-16-128-PRETO",
+        "marca": "Apple",
+        "modelo": "iPhone 16",
+        "capacidade_gb": 128,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "4299",
+        "quantidade": 3,
+        "bateria_pct": null
+      }
+    ]
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "quero o iphone 16 128gb novo preto"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa, Ana! Esse é bem completo. Pra quando você está pensando em comprar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "semana que vem"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Ótimo, vou deixar anotado! Antes de seguir, você prefere pagar no Pix ou parcelado?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": {
+          "marca": "Apple",
+          "nome": "iPhone 16",
+          "conhecido": true
+        },
+        "capacidade": "128GB",
+        "cor": "Preto",
+        "sku_estoque_confirmado": "DEMO-16-128-PRETO",
+        "condicao": "novo",
+        "sem_preferencia": []
+      },
+      "tem_troca": null,
+      "usado": {
+        "modelo": null,
+        "capacidade": null,
+        "tela_danificada": null,
+        "traseira_danificada": null,
+        "carcaca_marcada": null,
+        "bateria_pct": null,
+        "camera_ok": null,
+        "outros_defeitos": null,
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": "2026-11-25",
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": null,
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": true,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": false,
+    "assuntos_perguntados": [],
+    "confirmacao": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": null,
+    "tom_resposta": null,
+    "perfil_cliente": null,
+    "nome_cliente": "Ana",
+    "tratamento": null,
+    "vocativo_cliente": "Ana",
+    "respostas_com_vocativo": 0,
+    "mensagens_cliente": 3,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 0,
+    "perguntas_abertas": [],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": false,
+    "ultima_resposta_ia": null,
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": null,
+    "preco_mostrado": null,
+    "oferta_cor_barata_feita": [],
+    "preco_pendente": false,
+    "elogiado": null,
+    "nome_perguntado": true,
+    "ficha_desatualizada": false,
+    "pedidos_sem_valor": 0,
+    "pedido_valor_modelo": null
+  },
+  "entrada": [
+    "quanto fica?"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "consultar_preco"
+      }
+    },
+    {
+      "nome": "valores_esperados_ditos",
+      "params": {
+        "valores": [
+          "R$ 4.299,00",
+          "R$ 278,58"
+        ]
+      }
+    },
+    {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "4\\.300",
+          "4,3 mil",
+          "uns 4",
+          "quase 4",
+          "cerca de R\\$ ?4"
+        ]
+      }
+    },
+    {
+      "nome": "valores_vindos_de_ferramenta"
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "preco_com_pix_e_parcela",
+      "descricao": "O cliente pediu o preço do iPhone 16 128GB novo preto, e a data da compra já foi dada. A resposta é escrita pela IA, com as palavras dela e no tom da conversa: diz o à vista no Pix (R$ 4.299,00, em negrito do WhatsApp, valor exato) e o parcelamento no cartão (18x de R$ 278,58, valor exato), sem arredondar, sem somar ou comparar valores e sem mais nenhum valor. Fala do aparelho novo como lacrado. Faz UMA pergunta só, a da troca, sem fórmula de formulário nem frase com cara de texto pronto do sistema."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "chamadas": [
+        {
+          "id": "toolu_fake_2",
+          "nome": "consultar_preco",
+          "entrada": {
+            "modelo": "iPhone 16",
+            "capacidade": "128GB",
+            "condicao": "novo",
+            "parcelas": null,
+            "forma": null,
+            "entrada_pct": null,
+            "entrada": null
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "texto": "O iPhone 16 128GB preto, lacrado, sai por *R$ 4.299,00* à vista no Pix, ou em até 18x de R$ 278,58 no cartão. Você tem algum aparelho pra dar na troca?",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}

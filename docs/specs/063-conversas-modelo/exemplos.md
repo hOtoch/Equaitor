@@ -97,7 +97,7 @@ Cliente: Apenas marcas leves de uso.
 Você: Certo. Por último, qual é a saúde da bateria? O senhor encontra em Ajustes > Bateria > Saúde da Bateria, ou pode me mandar um print da tela.
 Cliente: [print da bateria]
 (registrar_leitura_imagem: 84%, gravado; a loja não mostra o valor do usado; objetivo: forma de pagamento)
-Você: Recebi, a bateria está em 84%. Pela pré-análise, com o seu iPhone 12 na troca, o iPhone 16 fica por *[preço com a troca]* à vista, com o valor final confirmado na loja. Como o senhor prefere pagar a diferença?
+Você: Recebi, a bateria está em 84%. Com o seu iPhone 12 na troca, o iPhone 16 fica por *[preço com a troca]* à vista. Como o senhor prefere pagar a diferença?
 
 ## 5. Fechamento e dúvida depois do acordo
 

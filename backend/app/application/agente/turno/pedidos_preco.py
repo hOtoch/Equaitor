@@ -22,14 +22,16 @@ from app.domain.preco_aparelho import libera_no_segundo_pedido, pede_preco
 
 _NOTA = (
     "O cliente pediu o preço: reconheça o pedido com as suas palavras (sem citar valor) e siga o "
-    "objetivo do turno. Chame `consultar_preco` com o que ele já disse e envie o `texto_pronto`. "
+    "objetivo do turno. Chame `consultar_preco` com o que ele já disse e escreva o preço com os "
+    "dados que ela devolver. "
     "Quem decide é a ferramenta: sem capacidade, sem a condição ou sem a data da compra ela "
     "devolve o que falta, sem valores; se a cor muda o valor, a lista de cores."
 )
 _NOTA_SEGUNDO_PEDIDO = (
     "O cliente pediu o preço de novo: chame `consultar_preco` com o que ele já disse, o valor "
-    "sai agora, mesmo sem a data da compra; envie o `texto_pronto` (se faltar capacidade, "
-    'condição ou cor, ele traz o "a partir de"). Se for outro aparelho, a ferramenta decide.'
+    "sai agora, mesmo sem a data da compra; escreva o preço com os dados que ela devolver (se "
+    'faltar capacidade, condição ou cor, vem o "a partir de"). Se for outro aparelho, a '
+    "ferramenta decide."
 )
 
 

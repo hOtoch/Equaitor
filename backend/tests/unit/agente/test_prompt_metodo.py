@@ -80,6 +80,11 @@ EXTRA_053_HORARIO_PALAVRAS = 20
 # objetivo do turno), mais "lacrado" na fala da IA e duas opcoes numa frase.
 EXTRA_063_EXEMPLOS_CARACTERES = 6300
 EXTRA_063_EXEMPLOS_PALAVRAS = 1050
+# Spec 065 (EQ-506): o preco, o estoque, a recomendacao e a estimativa da troca saem so com dados e
+# a IA escreve a frase: valor exato, Pix e parcelamento obrigatorios, os campos novos de cada
+# ferramenta. Saem as instrucoes de copiar o `texto_pronto` e a pre-analise.
+EXTRA_065_PRODUTO_CARACTERES = 350
+EXTRA_065_PRODUTO_PALAVRAS = 85
 
 
 def ficha_com_so_a_bateria_faltando() -> Ficha:
@@ -117,6 +122,7 @@ def test_texto_de_sistema_cabe_em_120_por_cento_do_anterior_ao_m13() -> None:
         + EXTRA_050_BATERIA_CARACTERES
         + EXTRA_053_HORARIO_CARACTERES
         + EXTRA_063_EXEMPLOS_CARACTERES
+        + EXTRA_065_PRODUTO_CARACTERES
     )
     assert len(prefixo) + len(bloco) <= teto, (
         f"sistema com {len(prefixo) + len(bloco)} caracteres; teto {teto:.0f}"
@@ -143,6 +149,7 @@ def test_palavras_do_sistema_cabem_em_120_por_cento_do_anterior_ao_m13() -> None
         + EXTRA_050_BATERIA_PALAVRAS
         + EXTRA_053_HORARIO_PALAVRAS
         + EXTRA_063_EXEMPLOS_PALAVRAS
+        + EXTRA_065_PRODUTO_PALAVRAS
     )
     assert palavras <= teto, f"{palavras} palavras; teto {teto:.0f}"
 
@@ -203,7 +210,7 @@ def test_necessidade_foto_e_aprovacao_da_escolha() -> None:
 def test_estoque_ate_3_opcoes_e_outras_nao_tem() -> None:
     prefixo = carregar_prefixo()
     assert "no máximo 3 opções" in prefixo
-    assert "`outras`" in prefixo
+    assert "`outras_opcoes`" in prefixo and "`outras`" not in prefixo
     assert "`nao_tem`" in prefixo and "equivalente" in prefixo
     # a orientacao antiga de listar todas as capacidades nao existe mais
     assert "TODAS" not in prefixo
@@ -214,7 +221,7 @@ def test_compromisso_antes_do_valor_e_preco_no_formato_do_metodo() -> None:
     passo5 = prefixo.split("5. Compromisso, preço e condições")[1].split("6. Fechamento")[0]
     assert "para quando é a compra" in passo5
     assert "compromisso antes do valor" in passo5
-    assert "`consultar_preco(" in passo5 and "`texto_pronto`" in passo5
+    assert "`consultar_preco(" in passo5 and "devolve só dados" in passo5
     assert "não segure" in passo5
     assert "garantia da loja" in passo5
     assert "referência" in passo5 and "recontato" in passo5
@@ -472,4 +479,4 @@ def test_bloqueio_do_preco_envia_a_pergunta_como_veio() -> None:
     pergunta e a do objetivo do turno (nao mais a `proxima_pergunta` da ferramenta)."""
     prefixo = carregar_prefixo()
     assert "faça só a pergunta do objetivo do turno (ela já diz por que precisa)" in prefixo
-    assert "mantenha-a como está no `texto_pronto`" in prefixo
+    assert "mantenha-a como está no `texto_pronto`" not in prefixo

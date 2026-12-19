@@ -425,7 +425,10 @@ def test_com_capacidade_escolhida_manda_consultar_para_ver_as_cores() -> None:
 def test_metodologia_pede_capacidade_condicao_cor_e_data_e_ate_3_opcoes() -> None:
     sistema = montar_sistema(perfil_demo(), config_demo())[0]
     assert "capacidade, condição, cor e data da compra, nessa ordem" in sistema
-    assert "lista as capacidades, depois as condições, depois as cores" in sistema
+    assert (
+        "devolve só dados e a frase é sua: as capacidades, depois as condições, depois as cores"
+        in sistema
+    )
     assert "no máximo 3 opções" in sistema  # #101: a lista de todas as opções acabou
 
 
@@ -670,11 +673,13 @@ def test_prompt_manda_dizer_o_valor_da_troca_so_no_fim_da_avaliacao_e_uma_vez() 
     maximo sem avarias so se o cliente pedir; nenhuma frase com valor repetida."""
     prefixo = carregar_prefixo()
     passo = next(linha for linha in prefixo.splitlines() if "   - Troca:" in linha)
-    assert "`estimativa_troca`" in passo and "`texto_pronto`" in passo
+    # spec 065: a estimativa vem so com dados (o `texto_pronto` e a pre-analise sairam)
+    assert "`estimativa_troca`" in passo and "texto_pronto" not in passo
+    assert "`troca_vira_desconto`" in passo and "`diferenca`" in passo
     assert "só no fim" in passo
     assert "`maximo_sem_avarias`" in passo and "só se o cliente perguntar" in passo
     assert "uma vez" in passo and "não o repita" in passo
-    assert "pré-análise" in prefixo
+    assert "pré-análise" not in prefixo
     # a regra antiga (estimativa a cada resposta, sem esperar a ficha) saiu
     assert "sem esperar a ficha completa" not in prefixo
     assert "O valor da troca só sai pela proposta" not in prefixo
@@ -689,7 +694,9 @@ def test_prompt_regra_invioleavel_do_valor_da_troca_segue_a_avaliacao_fechada() 
 def test_prompt_manda_enviar_foto_da_cor_pedida_e_explica_o_sem_juros_ate() -> None:
     prefixo = carregar_prefixo()
     assert "foto de uma cor" in prefixo and "não tenho foto dessa cor" in prefixo
-    assert "`frase_sem_juros`" in prefixo and "`sem_juros_ate`" in prefixo
+    # spec 065: a `frase_sem_juros` saiu; a IA escreve com os dados do `cartao`
+    assert "`frase_sem_juros`" not in prefixo and "`cartao.sem_juros_ate`" in prefixo
+    assert "`cartao.parcela_sem_juros`" in prefixo and "`cartao.sem_juros_so_no`" in prefixo
     assert "`com_troca`" in prefixo
     assert "`desconto_oportunidade.texto_pronto`" in prefixo
 

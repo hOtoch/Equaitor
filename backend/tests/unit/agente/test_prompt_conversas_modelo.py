@@ -68,7 +68,9 @@ def test_prompt_orienta_lacrado_na_fala_da_ia() -> None:
     antes = prefixo.split("# Conversas modelo", 1)[0]
     assert re.search(r"aparelho novo é .lacrado.", antes)
     assert "o 15 Pro Max lacrado" in antes
-    assert "os textos do sistema seguem como vieram" in antes
+    # spec 065: so a ficha e o fechamento (documentos do sistema) seguem como vieram
+    assert "só a ficha e o fechamento, que são do sistema, seguem como vieram" in antes
+    assert "os textos do sistema seguem como vieram" not in antes
 
 
 def test_duas_opcoes_numa_frase_tres_ou_mais_em_lista() -> None:
