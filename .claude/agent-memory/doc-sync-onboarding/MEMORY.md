@@ -20,3 +20,4 @@
 - [Taxas do ERP e sem reunião (spec 061)](project_taxas_erp_sem_reuniao.md) — botão de puxar, fim das abas adiadas, coluna órfã; front 170 testes
 - [Só a marca sem erro (spec 062)](project_so_marca_sem_erro.md) — PedidoSemModelo, condicao_citada; reescreve linhas da 060 em agente.md; eval 57 casos
 - [Conversas modelo (spec 063)](project_conversas_modelo.md) — onde propagar lacuna, cores em frase, _uso_antes; eval 58 casos; ferramentas são 20
+- [Números em vez de frases (spec 065)](project_numeros_em_vez_de_frases.md) — conferidor de valores, frase_reserva, lacrado; eval 59 casos
