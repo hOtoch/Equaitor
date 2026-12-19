@@ -47,7 +47,33 @@ def sem_repeticao(texto: str) -> str:
 FRASE_RESERVA = "frase_reserva"
 """Chave do resultado da ferramenta com a frase do valor montada pelo codigo (spec 065). Nunca vai
 a IA (o laco a tira do JSON enviado, como a `proxima_pergunta`); o gancho `valores` a usa quando a
-IA erra o valor mesmo depois da reescrita."""
+IA erra o valor mesmo depois da reescrita. Pode vir aninhada (a estimativa da troca a traz dentro de
+`estimativa_troca`): por isso `sem_frase_reserva` e `frase_reserva_em` olham em profundidade."""
+
+
+def sem_frase_reserva(valor: Any) -> Any:
+    """O resultado sem a `frase_reserva` em nenhum nivel (o que vai a IA)."""
+    if isinstance(valor, dict):
+        return {k: sem_frase_reserva(v) for k, v in valor.items() if k != FRASE_RESERVA}
+    if isinstance(valor, list):
+        return [sem_frase_reserva(v) for v in valor]
+    return valor
+
+
+def frase_reserva_em(valor: Any) -> str | None:
+    """A ultima `frase_reserva` (nao vazia) do resultado, em qualquer nivel."""
+    achada: str | None = None
+    if isinstance(valor, dict):
+        for k, v in valor.items():
+            if k == FRASE_RESERVA:
+                if isinstance(v, str) and v.strip():
+                    achada = v.strip()
+            else:
+                achada = frase_reserva_em(v) or achada
+    elif isinstance(valor, list):
+        for v in valor:
+            achada = frase_reserva_em(v) or achada
+    return achada
 
 
 def e_mensagem_pronta(texto: str, resultados: Sequence[dict[str, Any]]) -> bool:

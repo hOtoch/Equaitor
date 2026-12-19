@@ -243,3 +243,45 @@ def test_estado_grava_e_le_os_valores_do_cliente_e_estado_antigo_le_igual() -> N
     antigo = estado.para_dict()
     del antigo["valores_do_cliente"]
     assert EstadoAtendimento.de_dict(antigo).valores_do_cliente == ()
+
+
+# --- regressoes da revisao do PR #503 (rodada 1, 2026-12-19) -----------------------------------
+
+
+def _ctx_com_endereco(endereco: str, *textos: str) -> ContextoTurno:
+    return replace(_ctx(*textos), perfil=PerfilLoja("Loja Demo", "Lucas", endereco, {}, ""))
+
+
+async def test_endereco_da_loja_com_milhar_nao_e_valor_sem_origem() -> None:
+    """Revisao do PR #503 (rodada 1): o endereco da loja vem do perfil no prompt; com milhar
+    ("Av. Paulista, 1.578") ou CEP ("01.310-100") ele era lido como R$ 1.578,00 sem origem, e a
+    saida cortava o texto no "Av."."""
+    ctx = _ctx_com_endereco("Av. Paulista, 1.578 - CEP 01.310-100", "onde fica a loja?")
+    texto = "A loja fica na Av. Paulista, 1.578, CEP 01.310-100. Quer passar aqui amanhã?"
+    assert await valores.falta(ctx, EstadoAtendimento(), texto, []) is None
+    saida = await valores.processar(ctx, EstadoAtendimento(), texto, [])
+    assert saida.texto == texto
+    assert not saida.eventos
+
+
+async def test_reserva_aninhada_da_estimativa_da_troca_e_achada() -> None:
+    """Revisao do PR #503 (rodada 1): a `frase_reserva` da estimativa fica dentro de
+    `estimativa_troca`; a saida tem de acha-la (antes caia em "tirar a frase")."""
+    reserva = "Pela nossa tabela, o seu iPhone 13 128GB sai por cerca de *R$ 2.000,00*."
+    usado = {
+        "nome": "registrar_usado",
+        "entrada": {},
+        "saida": {
+            "status": "ok",
+            "estimativa_troca": {
+                "tipo": "estimado",
+                "usado": "iPhone 13 128GB",
+                "valor": "R$ 2.000,00",
+                FRASE_RESERVA: reserva,
+            },
+        },
+        "erro": False,
+    }
+    texto = "O seu iPhone 13 sai por R$ 2.100,00 na troca. Pra quando você pensa em comprar?"
+    saida = await valores.processar(_ctx("tenho um iphone 13"), EstadoAtendimento(), texto, [usado])
+    assert saida.texto == f"{reserva} Pra quando você pensa em comprar?"
