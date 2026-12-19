@@ -138,9 +138,7 @@ def _ultima_estimativa(resultados: Sequence[dict[str, Any]]) -> dict[str, Any] |
         if r.get("nome") != "registrar_usado" or r.get("erro") or not isinstance(saida, dict):
             continue
         estimativa = saida.get("estimativa_troca")
-        if isinstance(estimativa, dict) and (
-            estimativa.get("tipo") == "estimado" or estimativa.get("texto_pronto")
-        ):
+        if isinstance(estimativa, dict) and estimativa.get("tipo") == "estimado":
             achado = estimativa
     return achado
 
