@@ -4,7 +4,7 @@ Mesmo padrao do `_com_prova` do `registrar_compra`. Caso real de 2026-12-19: a I
 aparelhos, cores e condicoes que o cliente nao escolheu ("qual dos 2 e melhor?" virou o iPhone 15
 preto). Cada valor so e gravado se: a fala cita; e igual ao da ficha (do mesmo modelo); ou vem do
 aparelho oferecido que o cliente escolheu (`domain/escolha.ler_escolha`). O que fica sem prova volta
-em `nao_registrado`, com a instrucao de perguntar. Fala `None` (fora da conversa: eval, testes
+em `nao_registrado`, com a instrucao de nao presumir. Fala `None` (fora da conversa: eval, testes
 antigos, chamada interna) deixa tudo passar, como o `_com_prova`.
 """
 
@@ -215,8 +215,15 @@ def provar_item(
 
 
 def instrucao_nao_registrado(rotulos: Sequence[str]) -> str:
-    """A instrucao para a IA quando algo ficou de fora (mesmo tom do `registrar_compra`)."""
+    """O que ficou de fora, como fato: o texto unico das ferramentas que gravam so com prova.
+    Sem ordem de pergunta (spec 052: a pergunta vem do objetivo do turno)."""
     return (
-        f"O cliente ainda não escolheu: {', '.join(rotulos)}. Não presuma; responda o que ele "
-        "perguntou e pergunte o que ele prefere."
+        f"O cliente ainda não escolheu: {', '.join(rotulos)}. Não presuma: responda o que ele "
+        "perguntou e só registre depois que ele escolher."
     )
+
+
+MENSAGEM_ITEM_NAO_ESCOLHIDO = (
+    "O cliente ainda não escolheu este aparelho. Não presuma: responda o que ele perguntou e só "
+    "confirme o item depois que ele escolher."
+)

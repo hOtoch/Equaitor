@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Sequence
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any
@@ -41,6 +40,7 @@ from ._comum import (
 )
 from .prova_escolha import (
     escolha_do_turno,
+    instrucao_nao_registrado,
     provar_interesse,
 )
 
@@ -314,15 +314,6 @@ def _e_o_aparelho_dele(modelo: ModeloAparelho, estado: EstadoAtendimento, fala: 
     return bool(fala) and any(_termos(a) == termos for a in aparelhos_do_cliente(fala or ""))
 
 
-def _instrucao(rotulos: Sequence[str]) -> str:
-    """O que ficou de fora, como fato (sem ordem de forma: a pergunta vem do objetivo do turno;
-    `test_sem_ordem_de_forma` proibe "pergunte" na saida das ferramentas)."""
-    return (
-        f"O cliente ainda não escolheu: {', '.join(rotulos)}. Não presuma: responda o que ele "
-        "perguntou e só registre depois que ele escolher."
-    )
-
-
 def _preco(valor: Decimal) -> str:
     return str(Dinheiro(valor))
 
@@ -385,7 +376,7 @@ async def _registrar_interesse(
         ficha = com_orcamento_e_uso(estado.ficha, entrada)
         conteudo: dict[str, Any] = {"status": "ok", **faltas_da_ficha(ficha)}
         conteudo["nao_registrado"] = list(provado.nao_registrado)
-        conteudo["instrucao"] = _instrucao(provado.nao_registrado)
+        conteudo["instrucao"] = instrucao_nao_registrado(provado.nao_registrado)
         return _Saida(conteudo, replace(estado, ficha=ficha))
     capacidade, cor, condicao = provado.capacidade, provado.cor, provado.condicao
     prefs = preferencias_do_turno(
@@ -397,7 +388,7 @@ async def _registrar_interesse(
     conteudo = {"status": "ok", **faltas_da_ficha(ficha)}
     if provado.nao_registrado:
         conteudo["nao_registrado"] = list(provado.nao_registrado)
-        conteudo["instrucao"] = _instrucao(provado.nao_registrado)
+        conteudo["instrucao"] = instrucao_nao_registrado(provado.nao_registrado)
     if novo.ficha.interesse.sku_estoque_confirmado is None:
         conteudo["proximo_passo"] = "Chame consultar_estoque para ver as opções disponíveis."
     return _Saida(conteudo, novo)

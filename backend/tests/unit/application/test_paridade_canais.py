@@ -55,7 +55,7 @@ CLIENTE_WHATSAPP = "5511987654321"
 CLIENTE_INSTAGRAM = "1234567890123456"
 
 FALAS = [
-    "oi, quero um iphone 16 128",
+    "oi, quero um iphone 16 128 preto",
     "tenho um iphone 16 128 com a tela trincada, bateria 79",
     "compro hoje, 12x no mastercard",
     "e quanto fica?",

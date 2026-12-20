@@ -73,7 +73,7 @@ async def test_fluxo_completo_etapas_canal_e_transcricao_por_acrescimo() -> None
     await mostrar_valor_da_troca(c.amb)  # opcao da loja ligada (spec 028): o texto diz o usado
     assert c.etapa() is Etapa.NOVO_CONTATO
 
-    await c.turno("oi, quero um iphone 16 128")
+    await c.turno("oi, quero um iphone 16 128 preto")
     assert c.etapa() is Etapa.INTERESSE_IDENTIFICADO
     # o texto ja aprova a escolha: nenhum gancho mexe e o `bruto` (thinking) fica intacto
     assert c.canal.textos == [
@@ -476,7 +476,9 @@ async def test_acordo_fechado_avisa_o_vendedor_sem_transferir_e_a_ia_segue() -> 
             texto("Fica na Rua das Palmeiras, 123, te esperamos sábado às 10h."),
         ]
     )
-    await c.turno("quero o iphone 16, tenho um 13 pra troca, 12x no master, compro hoje")
+    await c.turno(
+        "quero o iphone 16 preto de 128, tenho um 13 pra troca, 12x no master, compro hoje"
+    )
     # o codigo manda a ficha de confirmacao, nao o texto do modelo
     assert len(c.canal.textos) == 1
     assert c.canal.textos[0].startswith("Confere seu pedido:")
@@ -583,7 +585,7 @@ async def test_estado_do_turno_lembra_de_fechar_o_acordo_depois_da_proposta() ->
         ]
     )
     await c.turno(
-        "quero o 16 de 128, tenho um 16 pra dar na troca, compro hoje em 12x no mastercard"
+        "quero o 16 preto de 128, tenho um 16 pra dar na troca, compro hoje em 12x no mastercard"
     )
     await c.turno("pode ser")
     ultima = c.llm.chamadas[-1].mensagens

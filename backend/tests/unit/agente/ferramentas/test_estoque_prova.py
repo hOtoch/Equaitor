@@ -15,6 +15,10 @@ from typing import Any
 
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.ferramentas import ResultadoFerramenta
+from app.application.agente.ferramentas.prova_escolha import (
+    MENSAGEM_ITEM_NAO_ESCOLHIDO,
+    instrucao_nao_registrado,
+)
 from app.application.config.modelos import LinhaEstoqueLocal
 from app.domain.escolha import Oferecido
 from app.domain.estoque import Condicao
@@ -93,7 +97,8 @@ async def test_pergunta_nao_confirma_a_opcao_unica_nem_grava_o_modelo() -> None:
     assert interesse.sku_estoque_confirmado is None
     assert interesse.cor is None
     assert "modelo" in c["nao_registrado"]
-    assert "ainda não escolheu" in c["instrucao"]
+    # o mesmo texto do registrar_interesse (um so em prova_escolha)
+    assert instrucao_nao_registrado(c["nao_registrado"]) in c["instrucao"]
 
 
 async def test_pergunta_do_15_tambem_nao_grava_nada() -> None:
@@ -111,7 +116,8 @@ async def test_confirmar_item_dos_dois_aparelhos_e_recusado() -> None:
         r = await amb.rodar("confirmar_item", {"sku": sku}, estado)
         assert r.erro
         assert r.conteudo["recusa"] is True
-        assert "ainda não escolheu" in r.conteudo["erro"]
+        assert r.conteudo["erro"] == MENSAGEM_ITEM_NAO_ESCOLHIDO
+        assert "pergunte" not in r.conteudo["erro"].lower()
         assert r.estado == estado  # estado intacto
         estado = r.estado
     assert estado.ficha.interesse.sku_estoque_confirmado is None

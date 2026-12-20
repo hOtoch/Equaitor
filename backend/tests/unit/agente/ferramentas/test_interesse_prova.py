@@ -12,6 +12,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 from app.application.agente.estado import EstadoAtendimento
+from app.application.agente.ferramentas.prova_escolha import instrucao_nao_registrado
 from app.domain.escolha import Oferecido
 from app.domain.estoque import Condicao, ItemEstoque
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
@@ -79,7 +80,7 @@ async def test_pergunta_de_comparacao_nao_grava_nada() -> None:
     assert r.estado.ficha.interesse.capacidade is None
     assert r.estado.ficha.interesse.condicao is None
     assert set(r.conteudo["nao_registrado"]) == {"modelo", "cor", "capacidade", "condição"}
-    assert "não escolheu" in r.conteudo["instrucao"]
+    assert r.conteudo["instrucao"] == instrucao_nao_registrado(r.conteudo["nao_registrado"])
     assert "proximo_passo" not in r.conteudo
 
 

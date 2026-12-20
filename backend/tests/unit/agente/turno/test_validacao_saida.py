@@ -204,7 +204,7 @@ async def test_orquestrador_fechamento_no_pix_leva_a_chave() -> None:
             texto("Cliente fechou no Pix."),  # observacoes do resumo
         ]
     )
-    await c.turno("quero o iphone 16, tenho um 13 pra troca, no pix, compro hoje")
+    await c.turno("quero o iphone 16 128 preto, tenho um 13 pra troca, no pix, compro hoje")
     assert CHAVE not in c.canal.textos[0]
     await c.turno("sim, pode fechar")
     fechamento = c.canal.textos[1]
