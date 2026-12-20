@@ -102,7 +102,7 @@ snapshots do prompt e das definições: T3 · `estado.py`: ninguém.
 | C1 | Pergunta com gancho, sem limite de frases, sem repetir nem narrar; eval | `templates/sistema_base.md`, `prompt.py` (lembrete da mensagem de estado), `domain/proximo_passo.py` (`_COMO_PERGUNTAR` e a frase da pergunta opcional), `docs/specs/063-conversas-modelo/exemplos.md`, snapshots do prompt e do estado, `test_prompt*.py`, `evals/passo/casos/` (EQ-518 e casos da conversa real) | EQ-516 (fix), EQ-518 |
 | C2 | Informação nova com palavra de pergunta cobra a pergunta; mensagens de 200 caracteres, até 4 | `domain/perguntas_resposta.py`, `turno/objetivo.py`, `domain/mensagem_partes.py` e os testes deles | EQ-514 (fix), EQ-517 |
 
-- **C2, pergunta livre:** com a ficha alterada no turno, só o "?" conta como pergunta do cliente; a palavra de pergunta no começo só vale com a ficha parada.
+- **C2, pergunta livre:** com a ficha alterada no turno, só o "?" conta como pergunta do cliente; a palavra de pergunta no começo só vale com a ficha parada (ou desconhecida, `ficha_no_inicio` nulo, fora do laço).
 - **C2, partes:** `LIMITE_PARTE = 200`, `MAX_PARTES = 4`; as regras de corte (parágrafo, linha, frase; nunca partir lista nem valor) não mudam.
 
 ## Riscos e decisões
@@ -123,5 +123,6 @@ snapshots do prompt e das definições: T3 · `estado.py`: ninguém.
 | 2026-12-19 | Rascunho inicial |
 | 2026-12-19 | Tech-spec aprovada pelo dono |
 | 2026-12-19 | Rodada de correção da avaliação local (C1, C2) |
+| 2026-12-19 | Revisão do PR #504 (rodada 2): a conversa modelo 5 (loja fechada) tinha duas perguntas; uma só, com teste que impede fala com duas perguntas nas conversas modelo |
 | 2026-12-19 | Onda 1 (EQ-514, EQ-515): fala com pergunta **e** informação nova também libera a pergunta (a fórmula é "perguntou ou ficha parada"); `e_pergunta_do_cliente` aceita "mas" antes da palavra de pergunta e ignora o "?" de URL; o "preço travado" olha o último candidato do turno ou o `passo_adiado`; `opcao_mais_cara` saiu; `decidir_preco` ganhou `usos` e `PrecoExato.capacidade_pelo_uso`; `frase_assumida(pelo_uso=)`; o `consultar_preco` só grava a capacidade deduzida se o modelo da ficha é o do preço; "tanto faz" com uso fotos assume 256GB com `motivo: "sem_preferencia"` |
 | 2026-12-19 | Onda 2 (EQ-516): também `turno/repeticao.py` (`_ASSUMIDO`, a nota da pergunta ignorada dizia "a loja assumiu a mais cara") e seus testes; `_USAR_ASSUMIDA` do `preco.py`; prompt +~700 caracteres (folga `EXTRA_066_INTENCAO_*` em `test_prompt_metodo.py`); 4 casos novos do eval (`intencao_*_t2`); no fake os casos da pergunta e do comentário medem só a estrutura (os verificadores ficam desligados com o FakeLLM); a parte semântica é do juiz, no eval real. Capacidade ignorada com o uso dito sai `motivo: sem_preferencia` (256GB do mesmo jeito) |

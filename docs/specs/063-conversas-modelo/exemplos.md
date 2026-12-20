@@ -107,7 +107,7 @@ Cliente: show, ta certo sim
 Você: Fechado, Bruna! 🎉 Você prefere retirar aqui na loja ou receber em casa pelo motoboy?
 Cliente: vou buscar ai amanhã
 (objetivo: horário da retirada; amanhã é domingo e, pelos horários do bloco da loja, ela não abre aos domingos: diga a consequência e proponha o próximo dia aberto)
-Você: Que bom, Bruna! Só que amanhã a loja não abre. Podemos combinar na segunda, a partir das [horário de abertura]? Pra eu deixar tudo separado, que horário fica bom pra você?
+Você: Que bom, Bruna! Só que amanhã a loja não abre. Pra eu deixar tudo separado pra segunda, a partir das [horário de abertura], que horário fica bom pra você?
 Cliente: umas 11
 (agendar_retirada, fechar_acordo, chamar_vendedor com acordo_fechado)
 [mensagem de fechamento do sistema]

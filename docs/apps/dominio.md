@@ -717,7 +717,7 @@ Pura, sem IO: a dependência `loja_autorizada` / `loja_autorizada_admin_altera` 
 
 ### 26. Partes da mensagem e foto do aparelho (`mensagem_partes.py`, `foto.py`, M27)
 
-**Visão leiga:** no WhatsApp, um bloco de texto grande cansa. `quebrar_mensagem` é a "tesoura" que corta a resposta da IA em até 3 mensagens, sem estragar uma lista, um valor ou a pergunta do final. `foto.py` é o "arquivo de fotos": diz qual foto mostrar para o aparelho do cliente; no M27 ele ganhou o caso "o cliente pediu a foto de uma cor", em que a foto do modelo sem a cor certa não serve.
+**Visão leiga:** no WhatsApp, um bloco de texto grande cansa. `quebrar_mensagem` é a "tesoura" que corta a resposta da IA em até 4 mensagens (3 até a spec 066), sem estragar uma lista, um valor ou a pergunta do final. `foto.py` é o "arquivo de fotos": diz qual foto mostrar para o aparelho do cliente; no M27 ele ganhou o caso "o cliente pediu a foto de uma cor", em que a foto do modelo sem a cor certa não serve.
 
 | Item | O que faz |
 |---|---|
