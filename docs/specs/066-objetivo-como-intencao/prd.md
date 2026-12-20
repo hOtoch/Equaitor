@@ -47,6 +47,11 @@ couber, deduzir a capacidade pelo uso. O código continua decidindo qual é o pr
 5. Quando o cliente conta o uso e a capacidade ainda não foi escolhida, o código escolhe a capacidade pelo uso; a IA diz qual
    assumiu e que ele pode pedir outra, e segue para a condição.
 6. "Tanto faz" ou etapa ignorada: o código assume a opção mais em conta que atende o uso e a IA diz qual foi.
+7. (Avaliação do dono, 2026-12-19) A resposta não tem mais limite de frases. Quando a IA puxa o próximo passo, a pergunta
+   vem amarrada ao que ela acabou de dizer, com o motivo ("pra te passar o valor certinho, me diz..."), e não colada no fim.
+8. A IA não repete o que o cliente disse nem narra o próprio raciocínio. Quando há um problema, ela diz a consequência e
+   propõe a saída.
+9. Textos longos saem em várias mensagens: até 200 caracteres cada, até 4 mensagens por resposta (era 300 e 3).
 
 ## Regras de negócio (com exemplos)
 | Situação | Resultado esperado |
@@ -65,6 +70,10 @@ couber, deduzir a capacidade pelo uso. O código continua decidindo qual é o pr
 | Cliente: "tanto faz" para a condição | Assume a mais em conta (em geral o seminovo, se houver) e diz qual, que ele pode pedir a outra |
 | Cliente: "tanto faz" para a cor | Assume a cor mais em conta (empate: a de mais unidades) e diz qual |
 | Cliente ignora a pergunta da capacidade e fala de outra coisa | Mesma regra do "tanto faz": a mais em conta que atende o uso |
+| Cliente: "qual dos 2 é melhor para tirar foto?"; a IA responde e precisa da data | A pergunta da data vem ligada ao que foi dito, com o motivo ("Se quiser, já vejo o valor certinho pra você: pra quando pensa em comprar?"), não solta depois da resposta |
+| Cliente: "amanhã" (domingo) e a loja não abre no domingo | "Amanhã a loja não abre. Podemos marcar pra segunda?" (não "A compra é para amanhã, domingo, mas a loja estará fechada") |
+| Cliente: "quanto antes melhor" ou "é pra trabalho" (respostas com informação, que começam com palavra de pergunta) | Contam como informação nova: a pergunta do próximo passo continua obrigatória |
+| Resposta da IA com 500 caracteres | Sai em 3 mensagens de até 200 caracteres (nunca partindo uma lista nem um valor) |
 
 ## Casos de borda
 - Cliente pergunta algo e a IA já está na pergunta proibida (aviso de handoff, ficha de confirmação, fechamento) → nada muda:
@@ -92,6 +101,10 @@ couber, deduzir a capacidade pelo uso. O código continua decidindo qual é o pr
 - [ ] **Dado** o prompt **então** não manda mais "assuma a opção mais cara" e diz que a pergunta do cliente vem antes do próximo passo.
 - [ ] **Dado** o eval de passo fake **então** fica verde, com casos novos (pergunta no meio da qualificação, comentário, uso que deduz a capacidade, "tanto faz").
 - [ ] **Dado** o projeto rodando no local **quando** o dono faz uma pergunta no meio da conversa no simulador **então** a IA responde a pergunta antes de seguir.
+- [ ] **Dado** o prompt e o objetivo do turno **então** não há limite de frases, a pergunta do próximo passo é pedida "ligada ao que você disse, com o motivo", e há a regra de não repetir o que o cliente disse nem narrar o raciocínio.
+- [ ] **Dado** "quanto antes melhor" ou "é pra trabalho" com a ficha mudando no turno **então** a pergunta do próximo passo continua obrigatória.
+- [ ] **Dado** uma resposta longa **então** ela sai em mensagens de até 200 caracteres, até 4.
+- [ ] **Dado** o eval de passo **então** o caso da pergunta do cliente aceita terminar com a pergunta da data e há casos da conversa real de 2026-12-19 (gancho na pergunta; loja fechada no dia pedido).
 
 ## Questões em aberto
 - Como o código sabe que o cliente "perguntou"? — suposição adotada: a mensagem tem "?" ou começa com palavra de pergunta
@@ -104,3 +117,4 @@ couber, deduzir a capacidade pelo uso. O código continua decidindo qual é o pr
 |---|---|
 | 2026-12-19 | Rascunho inicial |
 | 2026-12-19 | PRD aprovado pelo dono |
+| 2026-12-19 | Avaliação local do dono: sem limite de frases, pergunta com gancho e motivo, sem repetir nem narrar, mensagens de 200 caracteres (até 4); "quanto antes melhor"/"é pra trabalho" contam como informação (EQ-517); caso do eval que proibia a pergunta da data (EQ-518) |
