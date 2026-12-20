@@ -7,7 +7,11 @@ from dataclasses import replace
 from typing import Any
 
 from app.application.agente.aceite import parece_aceite
-from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
+from app.application.agente.contexto import (
+    ContextoFerramentas,
+    ErroFerramenta,
+    RecusaDeNegocio,
+)
 from app.application.agente.estado import EstadoAtendimento, chave_aparelho
 from app.application.config.modelos import LojaNaoEncontrada
 from app.application.llm import DefinicaoFerramenta
@@ -30,7 +34,7 @@ from app.domain.estoque import (
 )
 from app.domain.pagamento import PixDinheiro, calcular_pagamento
 from app.domain.preco_aparelho import capacidade_pelo_uso, deve_perguntar_uso, opcao_padrao
-from app.domain.preferencia import CampoPreferencia, resolver_sem_preferencia
+from app.domain.preferencia import CampoPreferencia, resolver_sem_preferencia, sem_preferencia_em
 from app.domain.proximo_passo import Candidato, Passo
 from app.domain.recomendacao import formatar_orcamento, teto_da_busca, usos_de
 from app.domain.repeticao import escolheu_condicao
@@ -55,11 +59,19 @@ from ._comum import (
 )
 from .interesse import (
     _aplicar_interesse,
+    _campos_da_entrada,
     faltas_da_ficha,
     preferencias_do_turno,
     sem_preferencia_esquema,
 )
 from .preco import _config_preco
+from .prova_escolha import (
+    ROTULO_CAPACIDADE,
+    ROTULO_CONDICAO,
+    ROTULO_COR,
+    provar_interesse,
+    provar_item,
+)
 
 
 async def itens_da_loja(ctx: ContextoFerramentas) -> list[ItemEstoque]:
@@ -576,8 +588,15 @@ async def _consultar_estoque(
         )
     atual = estado.ficha.interesse
     cor_da_ficha = atual.cor if familia_da_cor(atual.cor or "") not in recusadas else None
+    # a prova da escolha (spec 069): consultar nao e escolher, entao a busca segue os valores da IA;
+    # a ficha e a confirmacao da opcao unica so valem o que o cliente disse ou escolheu
+    provado = provar_interesse(
+        modelo, capacidade_da_entrada, condicao_da_entrada, cor_da_entrada, estado, ctx
+    )
+    modelo_provado = provado.modelo is not None
+    entrada_prefs, sem_prova_prefs = _tanto_faz_provado(entrada, ctx.fala_do_cliente)
     prefs = preferencias_do_turno(
-        entrada, estado.ficha, ctx, modelo, capacidade, cor, bateria_minima
+        entrada_prefs, estado.ficha, ctx, modelo, capacidade, cor, bateria_minima
     )
     if atual.modelo == modelo:
         if CampoPreferencia.CAPACIDADE not in prefs:
@@ -660,9 +679,25 @@ async def _consultar_estoque(
     )
     baterias_cor = baterias_por_cor(itens) if bateria_pedida else ()
 
-    ficha, _ = _aplicar_interesse(
-        estado.ficha, modelo, capacidade, cor, None if pergunta_da_bateria else condicao, prefs
+    # so o que o cliente disse (ou escolheu) entra na ficha; o que a IA mandou sem prova fica fora
+    gravar_capacidade = (
+        None if capacidade_da_entrada is not None and provado.capacidade is None else capacidade
     )
+    gravar_cor = None if cor_da_entrada is not None and provado.cor is None else cor
+    gravar_condicao = (
+        None if condicao_da_entrada is not None and provado.condicao is None else condicao
+    )
+    if modelo_provado:
+        ficha, _ = _aplicar_interesse(
+            estado.ficha,
+            modelo,
+            gravar_capacidade,
+            gravar_cor,
+            None if pergunta_da_bateria else gravar_condicao,
+            prefs,
+        )
+    else:
+        ficha = estado.ficha
     if aviso_condicao:
         ficha = ficha.com_interesse(
             capacidade=None, cor=None, condicao=None, sku_estoque_confirmado=None
@@ -677,6 +712,7 @@ async def _consultar_estoque(
     etapa: dict[str, Any]
     passo: Candidato | None = None
     oferta_unica: ItemEstoque | None = None
+    confirmou_aceite = False
     # a consulta traz algo a dizer ao cliente ("Não há...", a bateria pedida): a pergunta do uso
     # do consultivo fica para a consulta seguinte, para nao calar a resposta (revisao 2 do PR 487)
     tem_resposta = bool(aviso_condicao) or bateria_pedida or aviso_bateria is not None
@@ -727,9 +763,14 @@ async def _consultar_estoque(
         if (
             ja_aceita
             or aceitou_oferta
-            or _disse_tudo(i, capacidade_da_entrada, condicao_da_entrada, cor_da_entrada, prefs)
+            or (
+                modelo_provado
+                and _disse_tudo(i, provado.capacidade, provado.condicao, provado.cor, prefs)
+            )
         ):
+            confirmou_aceite = ja_aceita or aceitou_oferta
             ficha = ficha.com_interesse(
+                modelo=i.modelo,
                 capacidade=i.capacidade,
                 cor=i.cor if _informada(i) else None,
                 sku_estoque_confirmado=i.sku,
@@ -759,6 +800,8 @@ async def _consultar_estoque(
         if unica is not None:
             ficha = ficha.com_interesse(capacidade=unica)
 
+    if not modelo_provado and not confirmou_aceite:
+        ficha = estado.ficha  # o cliente nao escolheu este modelo: a consulta nao muda a ficha
     if (
         todos
         and not tem_resposta
@@ -779,7 +822,8 @@ async def _consultar_estoque(
     conteudo: dict[str, Any] = {
         "status": "ok",
         "total_opcoes": len(itens),
-        "confirmado": ficha.interesse.sku_estoque_confirmado is not None,
+        "confirmado": (modelo_provado or confirmou_aceite)
+        and ficha.interesse.sku_estoque_confirmado is not None,
         **etapa,
     }
     if "etapa" not in conteudo:
@@ -847,6 +891,18 @@ async def _consultar_estoque(
     novos_avisados = _sem_repetir(estado.bateria_avisada, [*a_avisar, *citados_no_aviso])
     if resolvidos and (instrucao := _instrucao_preferencia(resolvidos)):
         conteudo["instrucao_preferencia"] = instrucao
+    sem_prova = list(dict.fromkeys([*provado.nao_registrado, *sem_prova_prefs]))
+    if sem_prova and not confirmou_aceite:
+        conteudo["nao_registrado"] = sem_prova
+        conteudo["instrucao"] = " ".join(
+            t for t in (conteudo.get("instrucao"), _instrucao_sem_prova(sem_prova)) if t
+        )
+    if confirmou_aceite or modelo_provado:
+        oferta_guardada = (
+            {"sku": oferta_unica.sku, "rodada": ctx.rodada} if oferta_unica is not None else None
+        )
+    else:
+        oferta_guardada = estado.oferta_unica  # oferta de um modelo que ele nao escolheu: nao vale
     return _Saida(
         conteudo,
         replace(
@@ -855,14 +911,44 @@ async def _consultar_estoque(
             estoque_consultado=True,
             bateria_avisada=novos_avisados,
             uso_perguntado=uso_perguntado,
-            oferta_unica=(
-                {"sku": oferta_unica.sku, "rodada": ctx.rodada}
-                if oferta_unica is not None
-                else None
-            ),
+            oferta_unica=oferta_guardada,
         ),
         passo,
     )
+
+
+def _instrucao_sem_prova(rotulos: list[str]) -> str:
+    """Como `prova_escolha.instrucao_nao_registrado`, sem mandar perguntar: a pergunta da etapa e do
+    objetivo do turno (spec 052: nenhuma ferramenta dita a pergunta)."""
+    return (
+        f"O cliente ainda não escolheu: {', '.join(rotulos)}. Não presuma: responda o que ele "
+        "perguntou; o objetivo do turno diz o que perguntar sobre a preferência dele."
+    )
+
+
+_ROTULO_DO_CAMPO = {
+    CampoPreferencia.COR: ROTULO_COR,
+    CampoPreferencia.CAPACIDADE: ROTULO_CAPACIDADE,
+    CampoPreferencia.CONDICAO: ROTULO_CONDICAO,
+}
+
+
+def _tanto_faz_provado(
+    entrada: dict[str, Any], fala: str | None
+) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """O "tanto faz" que a IA mandou so vale o que a fala mostra (spec 069): a lista dela e
+    substituida pelos campos que o cliente deixou a criterio. Devolve a entrada ajustada e os
+    rotulos do que ficou de fora. Sem fala (fora da conversa) nada muda."""
+    pedidos = _campos_da_entrada(entrada)
+    if fala is None or not pedidos:
+        return entrada, ()
+    provados = {c for c in pedidos if sem_preferencia_em(fala, c)}
+    fora = tuple(
+        _ROTULO_DO_CAMPO[c]
+        for c in CampoPreferencia
+        if c in pedidos - provados and c in _ROTULO_DO_CAMPO
+    )
+    return {**entrada, "sem_preferencia": sorted(c.value for c in provados) or None}, fora
 
 
 _ACEITOU_A_OFERTA = (
@@ -1204,6 +1290,20 @@ _PROXIMO_PASSO_ITEM_CONFIRMADO = (
 )
 
 
+async def _itens_do_modelo_provado(
+    item: ItemEstoque, estado: EstadoAtendimento, ctx: ContextoFerramentas
+) -> list[ItemEstoque]:
+    """Os itens disponiveis do modelo do item, ja filtrados pela capacidade e pela condicao que o
+    cliente provou: sobre eles se decide se a cor (ou a capacidade) e unica (`provar_item`)."""
+    provado = provar_interesse(item.modelo, item.capacidade, item.condicao, None, estado, ctx)
+    itens = [i for i in await ctx.estoque.buscar(ctx.loja_id, item.modelo) if i.disponivel]
+    if provado.capacidade is not None:
+        itens = [i for i in itens if i.capacidade == item.capacidade]
+    if provado.condicao is not None:
+        itens = [i for i in itens if i.condicao is item.condicao]
+    return itens
+
+
 async def _confirmar_item(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
@@ -1217,6 +1317,15 @@ async def _confirmar_item(
     if not item.disponivel:
         raise ErroFerramenta(
             "Esse item está esgotado. Consulte o estoque e ofereça outra opção ao cliente."
+        )
+    if ctx.fala_do_cliente is not None and not provar_item(
+        item, estado, ctx, await _itens_do_modelo_provado(item, estado, ctx)
+    ):
+        # o cliente ainda nao escolheu este aparelho (spec 069, caso real de 2026-12-19)
+        raise RecusaDeNegocio(
+            "O cliente ainda não escolheu este aparelho: responda o que ele perguntou; o "
+            "objetivo do turno diz o que perguntar sobre a preferência dele. Não confirme "
+            "nenhum item por ele."
         )
     ficha = estado.ficha.com_interesse(
         modelo=item.modelo,

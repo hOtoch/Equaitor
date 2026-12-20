@@ -69,7 +69,7 @@ async def test_escolher_o_seminovo_grava_a_condicao() -> None:
 
 
 async def test_sem_ver_bateria_a_condicao_grava_como_antes() -> None:
-    r, _ = await _no_turno_da_pergunta("sim", {**BASE, "condicao": "seminovo"})
+    r, _ = await _no_turno_da_pergunta("quero o seminovo", {**BASE, "condicao": "seminovo"})
     assert r.estado.ficha.interesse.condicao is Condicao.SEMINOVO
 
 

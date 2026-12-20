@@ -267,6 +267,7 @@ async def test_condicao_assumida_vem_estruturada() -> None:
             item("N", "iPhone 15", 128, "Black", 4200, qtd=2),
             item("S", "iPhone 15", 128, "Black", 3500, condicao=SEMI, bateria=90),
         ],
+        fala="tanto faz a condição",
         entrada={
             "capacidade": "128GB",
             "cor": "preto",
@@ -291,6 +292,7 @@ async def test_capacidade_assumida_vem_estruturada() -> None:
             item("A", "iPhone 15", 128, "Black", 4200),
             item("B", "iPhone 15", 256, "Black", 5200),
         ],
+        fala="tanto faz a capacidade",
         entrada={"cor": "preto", "condicao": "novo", "sem_preferencia": ["capacidade"]},
     )
     assert r.conteudo["assumida"] == [

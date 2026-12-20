@@ -441,7 +441,8 @@ async def _sugerir_upgrade(
     }
     return _Saida(
         conteudo,
-        replace(estado, upgrade_oferecido=True),
+        # o upgrade e o unico aparelho oferecido: o aceite ("quero esse") o escolhe (spec 069)
+        replace(estado, upgrade_oferecido=True, oferecidos=_oferecidos([item])),
         Candidato(Passo.VER_UPGRADE, "upgrade"),
     )
 

@@ -227,7 +227,7 @@ async def test_reforco_nao_aplica_tanto_faz_de_outro_assunto_na_cor() -> None:
 async def test_reforco_nao_mexe_na_cor_que_o_modelo_ja_passou() -> None:
     amb = await _ambiente()
     r = await _rodar(
-        _com_fala(amb, "tanto faz, pode ser o rosa"),
+        _com_fala(amb, "tanto faz, pode ser o iphone 16 de 128 rosa"),
         "consultar_estoque",
         VAZIO,
         capacidade="128GB",

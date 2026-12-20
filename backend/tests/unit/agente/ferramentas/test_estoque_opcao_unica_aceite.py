@@ -53,7 +53,9 @@ async def _consultar(
 
 
 async def _oferta(amb: Ambiente) -> _Saida:
-    saida = await _consultar(amb, SO_O_MODELO, EstadoAtendimento(), "rodada-2", "hugo")
+    saida = await _consultar(
+        amb, SO_O_MODELO, EstadoAtendimento(), "rodada-2", "tem iphone 15 pro max?"
+    )
     assert saida.conteudo["etapa"] == "opcao_unica"
     return saida
 

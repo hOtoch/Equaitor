@@ -164,7 +164,25 @@
           "entrada": {
             "modelo": "iPhone 15",
             "capacidade": "256GB",
-            "cor": "azul"
+            "cor": null
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "chamadas": [
+        {
+          "id": "toolu_fake_94b",
+          "nome": "confirmar_item",
+          "entrada": {
+            "sku": "DEMO-IP15-256-AZUL-NO13"
           }
         }
       ],
