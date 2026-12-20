@@ -127,7 +127,10 @@ def pix_hoje() -> list[Roteiro]:
     vou pagar no Pix, compro hoje"): registra tudo e ja apresenta a proposta."""
     return [
         chama("registrar_interesse", modelo="iPhone 15", capacidade="256GB", cor=None),
-        chama("consultar_estoque", modelo="iPhone 15", capacidade="256GB", cor="azul"),
+        # o cliente nao falou a cor (so ha o azul): a consulta oferece e o confirmar_item confirma
+        # (spec 069: so grava o que ele disse ou o que e unico)
+        chama("consultar_estoque", modelo="iPhone 15", capacidade="256GB", cor=None),
+        chama("confirmar_item", sku="DEMO-IP15-256-AZUL-NO13"),
         chama("registrar_usado", tem_troca=False),
         chama("registrar_compra", data_prevista="2026-11-20", tipo_pagamento="pix"),
         chama("calcular_proposta"),

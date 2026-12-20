@@ -805,7 +805,11 @@ class _Turno:
             estoque=c._estoque,
             config=c._config,
             hoje=c._hoje(),
-            fala_do_cliente="\n".join(textos),
+            # o pedido da 1a mensagem (so a abertura a respondeu) tambem e fala dele: modelo e
+            # capacidade que ele disse ali provam o aparelho no turno seguinte (spec 069)
+            fala_do_cliente="\n".join(
+                [*filter(None, [self._estado_antes.pedido_antes_do_nome]), *textos]
+            ),
             rodada=self._rodada,
             enviar_imagem=self._enviar_imagem,
             fotos=c._fotos,
