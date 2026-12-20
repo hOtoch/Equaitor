@@ -125,7 +125,7 @@ async def test_post_no_webchat_vira_resposta_no_topico(
                     ChamadaFerramenta("t2", "consultar_estoque", interesse),
                 ]
             ),
-            RespostaRoteirizada(texto="Temos o iPhone 16 128GB! Vai dar algum aparelho na troca?"),
+            RespostaRoteirizada(texto="Temos o iPhone 16 128GB! Pra quando você pensa em comprar?"),
         ]
     )
 
@@ -152,7 +152,7 @@ async def test_post_no_webchat_vira_resposta_no_topico(
         await ouvinte.aclose()  # type: ignore[attr-defined]
 
     # spec 017: o codigo nao cola mais a apresentacao; o texto sai como a IA escreveu
-    assert msg["texto"] == "Temos o iPhone 16 128GB! Vai dar algum aparelho na troca?"
+    assert msg["texto"] == "Temos o iPhone 16 128GB! Pra quando você pensa em comprar?"
     assert len(llm.chamadas) == 2  # as duas mensagens viraram UM atendimento
     async with factory() as s:
         etapa = (await s.execute(select(Lead.etapa))).scalar_one()
