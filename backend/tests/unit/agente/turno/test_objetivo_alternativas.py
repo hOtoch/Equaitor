@@ -226,3 +226,66 @@ def test_sem_alternativa_escolhida_o_perguntado_e_o_preferido() -> None:
     assert objetivo.passo_perguntado(_objetivo(Passo.USO), "Me conta mais?") is Passo.USO
     alvo = _objetivo(Passo.NOME, Passo.CAPACIDADE)
     assert objetivo.passo_perguntado(alvo, PERGUNTA_DA_CAPACIDADE) is Passo.CAPACIDADE
+
+
+# --- spec 068 (EQ-525): pergunta com mais de um assunto -------------------------------------------
+
+
+def test_uso_no_dia_a_dia_passa_e_e_o_escolhido() -> None:
+    """Caso real de 2026-12-20: "usar o celular no dia a dia" era lido como data (reescrita)."""
+    alvo = _objetivo(Passo.CAPACIDADE, Passo.USO)
+    texto = "Como você vai usar o celular no dia a dia?"
+    assert objetivo.falta_do_objetivo(alvo, texto) is None
+    assert objetivo.assunto_escolhido(alvo, texto) is Passo.USO
+    assert objetivo.passo_perguntado(alvo, texto) is Passo.USO
+
+
+@pytest.mark.parametrize(
+    "pergunta",
+    [
+        "Quer que eu te mande de novo as opções de cor?",
+        "Qual você prefere: o preto de 256GB ou o azul?",
+    ],
+)
+def test_dois_assuntos_passa_se_um_e_permitido(pergunta: str) -> None:
+    """Casos reais de 2026-12-20, preferido cor: nem "de novo" nem a capacidade junto da cor
+    reprovam."""
+    alvo = _objetivo(Passo.COR)
+    assert objetivo.falta_do_objetivo(alvo, pergunta) is None
+    assert objetivo.assunto_escolhido(alvo, pergunta) is Passo.COR
+
+
+def test_justificativa_pra_que_nao_reescreve() -> None:
+    """Caso real de 2026-12-20: "pra que eu já te passe o valor" era lido como uso."""
+    texto = "Pra que eu já te passe o valor certo, qual capacidade você prefere?"
+    assert objetivo.falta_do_objetivo(CAPACIDADE_COM_DATA, texto) is None
+    assert objetivo.assunto_escolhido(CAPACIDADE_COM_DATA, texto) is Passo.CAPACIDADE
+
+
+def test_nenhum_assunto_permitido_continua_fora_do_conjunto() -> None:
+    texto = "Qual cor você quer, com aparelho na troca?"
+    alvo = _objetivo(Passo.CAPACIDADE, Passo.DATA)
+    assert objetivo.falta_do_objetivo(alvo, texto) == objetivo.FORA_DO_CONJUNTO
+
+
+def test_cliente_trouxe_todos_os_assuntos_de_fora_passa() -> None:
+    """Dois assuntos fora do conjunto: so passa se o cliente trouxe os dois."""
+    texto = "Qual cor você quer, com aparelho na troca?"
+    alvo = _objetivo(Passo.CAPACIDADE, Passo.DATA)
+    so_cor = ("quero a cor azul",)
+    assert objetivo.falta_do_objetivo(alvo, texto, so_cor) == objetivo.FORA_DO_CONJUNTO
+    os_dois = ("tenho troca", "quero a cor azul")
+    assert objetivo.falta_do_objetivo(alvo, texto, os_dois) is None
+
+
+def test_preferido_citado_vence_a_alternativa() -> None:
+    alvo = _objetivo(Passo.DATA, Passo.CAPACIDADE)
+    texto = "Qual capacidade você quer e pra quando pensa em comprar?"
+    assert objetivo.assunto_escolhido(alvo, texto) is Passo.DATA
+    assert objetivo.passo_perguntado(alvo, texto) is Passo.DATA
+
+
+def test_sem_preferido_citado_vale_a_primeira_alternativa_citada() -> None:
+    alvo = _objetivo(Passo.CAPACIDADE, Passo.DATA, Passo.USO)
+    assert objetivo.assunto_escolhido(alvo, "Vai usar pra quê, e quando compra?") is Passo.DATA
+    assert objetivo.assunto_escolhido(alvo, "Qual cor você prefere?") is None

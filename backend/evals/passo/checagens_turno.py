@@ -18,7 +18,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.domain.abertura import e_pergunta_de_cumprimento
-from app.domain.assunto_pergunta import assunto_da_pergunta
+from app.domain.assunto_pergunta import assuntos_da_pergunta
 from app.domain.perguntas_resposta import perguntas_da_resposta
 from app.domain.proximo_passo import (
     _DESCRICAO,
@@ -166,7 +166,8 @@ def _ultima_pergunta(turno: Turno) -> str | None:
 
 def _pergunta_no_conjunto(t: Transcricao) -> Checagem:
     """Spec 067: a pergunta da IA e sobre o passo preferido ou sobre uma alternativa do objetivo.
-    Reprova so o assunto livre reconhecido (`assunto_da_pergunta`) FORA do conjunto, e so quando o
+    Reprova so quando NENHUM assunto livre reconhecido (`assuntos_da_pergunta`, spec 068) esta no
+    conjunto e algum nao foi trazido pelo cliente (`turno.cliente`), e so quando o
     preferido tambem e livre: nos passos com ordem (escolher opcao, usado, parada) o decisor ja
     trava o assunto e o objetivo e uma pergunta so. Sem objetivo na transcricao, sem pergunta ou
     com assunto nao reconhecido, passa (como o verificador do turno)."""
@@ -182,9 +183,14 @@ def _pergunta_no_conjunto(t: Transcricao) -> Checagem:
     preferido, conjunto = lido
     if preferido not in PASSOS_LIVRES:
         return Checagem(nome, True)
-    assunto = assunto_da_pergunta(pergunta)
-    if assunto is None or assunto in conjunto:
+    citados = assuntos_da_pergunta(pergunta)
+    if not citados or any(c in conjunto for c in citados):
         return Checagem(nome, True)
+    do_cliente = {a for texto in turno.cliente for a in assuntos_da_pergunta(texto)}
+    fora = [c for c in citados if c not in do_cliente]
+    if not fora:
+        return Checagem(nome, True)  # o cliente trouxe o assunto: perguntar sobre ele e natural
+    assunto = fora[0]
     validos = ", ".join(sorted(p.value for p in conjunto))
     return Checagem(
         nome,

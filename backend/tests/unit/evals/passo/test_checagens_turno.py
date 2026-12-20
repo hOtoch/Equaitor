@@ -402,3 +402,36 @@ def test_conjunto_do_objetivo_le_o_preferido_e_as_alternativas_de_todo_passo() -
     assert conjunto_do_objetivo(com) == (Passo.CAPACIDADE, esperado)
     assert Passo.CAPACIDADE in PASSOS_LIVRES
     assert conjunto_do_objetivo("qualquer outro texto") is None
+
+
+def test_pergunta_no_conjunto_assunto_do_cliente_passa() -> None:
+    """Como o verificador do turno (spec 068): o assunto fora do conjunto que o proprio cliente
+    trouxe nao reprova."""
+    objetivo = _objetivo_067(alternativas=_alternativas_data_e_nome())
+    resposta = "Aceitamos, sim! Você tem um aparelho para dar na troca?"
+    sem_cliente = _t(
+        MensagemCliente("quero um iphone 15"),
+        _ferr("consultar_estoque", objetivo=objetivo),
+        MensagemAgente(resposta),
+        MarcaTurno(),
+    )
+    com_cliente = _t(
+        MensagemCliente("vcs aceitam troca?"),
+        _ferr("consultar_estoque", objetivo=objetivo),
+        MensagemAgente(resposta),
+        MarcaTurno(),
+    )
+    assert _rodar("pergunta_no_conjunto", sem_cliente)[0] is False
+    assert _rodar("pergunta_no_conjunto", com_cliente) == (True, True)
+
+
+def test_pergunta_no_conjunto_dois_assuntos_um_permitido() -> None:
+    objetivo = _objetivo_067(alternativas=_alternativas_data_e_nome())
+    ok = _turno_067(objetivo, "Qual capacidade você prefere, com aparelho na troca?")
+    uso = _turno_067(
+        objetivo, "Pra que eu já te passe o valor certo, qual capacidade você prefere?"
+    )
+    fora = _turno_067(objetivo, "Qual cor você quer, com aparelho na troca?")
+    assert _rodar("pergunta_no_conjunto", ok) == (True, True)
+    assert _rodar("pergunta_no_conjunto", uso) == (True, True)
+    assert _rodar("pergunta_no_conjunto", fora)[0] is False
