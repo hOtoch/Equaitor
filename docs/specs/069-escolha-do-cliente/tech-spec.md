@@ -132,3 +132,4 @@ Os nomes dos testes são indicativos; o operário pode ajustá-los, desde que ca
 | Data | Mudança |
 |---|---|
 | 2026-12-20 | Rascunho inicial |
+| 2026-12-20 | Onda 1 (EQ-528): com **um** oferecido só, um aceite curto ("pode ser", "esse mesmo") é `Escolheu` (caso de borda do PRD; com dois ou mais continua `NaoEscolheu`); `oferecidos` também vem da sugestão sem orçamento (`opcoes`); pergunta que cita 2 ou mais valores do mesmo tipo não prova nenhum deles; `provar_item` por atributos exige fala que não é pergunta, e a condição não dita vale se o item é novo ou se é a única. Helpers `oferecidos_do_estado` e `escolha_do_turno` em `prova_escolha.py` |
