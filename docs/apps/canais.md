@@ -415,7 +415,7 @@ graph TD
 | `STT_MODEL` | `gpt-4o-mini-transcribe` | Modelo de transcrição |
 | `TTS_MODEL` / `TTS_VOZ` | `gpt-4o-mini-tts` / `cedar` | Modelo e voz do TTS |
 | `FILA_JANELA_S` | `6` | Debounce entre a mensagem e o processamento (ver [atendimento-handoff.md](atendimento-handoff.md)) |
-| `MENSAGEM_PARTE_LIMITE` | `300` | Caracteres a partir dos quais a resposta de texto da IA sai em até 3 mensagens (M27; ver [agente.md](agente.md)) |
+| `MENSAGEM_PARTE_LIMITE` | `200` | Caracteres a partir dos quais a resposta de texto da IA sai em até 4 mensagens (M27; 300 e 3 até a spec 066; ver [agente.md](agente.md)) |
 | `MENSAGEM_PAUSA_S` | `1.5` | Pausa e "digitando..." entre as partes (M27) |
 
 Configuração da loja: `responder_em_audio` (perfil da loja, padrão `True`; ver [config-loja.md](config-loja.md)). Não há variáveis de ambiente para o Instagram (token por loja, app secret e verify token ainda não existem em `Settings`).

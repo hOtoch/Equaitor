@@ -448,7 +448,7 @@ Fonte: `backend/app/infra/settings.py`. Lê variáveis de ambiente e os arquivos
 | `FILA_JANELA_S` | `6.0` | Debounce: segundos sem mensagem nova antes de processar (era 10 até a spec 022). |
 | `WORKER_MAX_JOBS` | `40` | `Field(ge=1)`: valor 0, negativo ou texto faz o `Settings` recusar e o worker não sobe. Vagas de conversa por worker. |
 | `FILA_MAX_DESCARTES` | `2` | Respostas seguidas descartáveis porque o cliente escreveu durante a geração; passado o limite, sai mesmo assim. |
-| `MENSAGEM_PARTE_LIMITE` | `300` | M27: caracteres a partir dos quais a resposta da IA sai em até 3 mensagens; `criar_processador` o passa a `montar_processar_conversa(mensagem_parte_limite=...)`. |
+| `MENSAGEM_PARTE_LIMITE` | `200` | M27: caracteres a partir dos quais a resposta da IA sai em até 4 mensagens (300 e 3 até a spec 066); `criar_processador` o passa a `montar_processar_conversa(mensagem_parte_limite=...)`. |
 | `MENSAGEM_PAUSA_S` | `1.5` | M27: pausa (com o "digitando...") entre as partes (`mensagem_pausa_s`). |
 | `FILA_TRAVA_TTL_S` | `300.0` | Validade da trava da conversa (expira se o worker morrer); cobre o turno inteiro (era 120 s até a spec 031). |
 | `FILA_TRAVA_RENOVACAO_S` | `60.0` | De quanto em quanto tempo o turno renova a trava enquanto roda (spec 031). |

@@ -1616,6 +1616,8 @@ flowchart TD
 
 Sem migration, rota nem variável de ambiente. O prompt e as ferramentas mudaram: o CD roda o eval real (`backend/scripts/mudancas.py`) quando o dono publicar.
 
+**Avaliação local do dono (2026-12-19, rodada de correção).** (1) O prompt perdeu o limite "2 ou 3 frases" e o lembrete "no máximo 3 frases"; a pergunta do próximo passo nasce do que a IA acabou de dizer, com o motivo de perguntar (`_COMO_PERGUNTAR`: "escreva-a ligada ao que você disse, com o motivo de perguntar"), nunca colada no fim. (2) Regra nova: não repetir o que o cliente disse nem narrar o raciocínio; com um problema (ex.: loja fechada no dia pedido), dizer a consequência e propor a saída (o próximo dia aberto). Conversas modelo 1, 3 e 4 com o gancho e a 5 com a loja fechada. (3) `domain/perguntas_resposta.tem_interrogacao`: com a ficha alterada no turno, só o "?" de verdade libera a pergunta; a palavra de pergunta no começo ("quanto antes melhor", "é pra trabalho") só vale com a ficha parada. (4) `MENSAGEM_PARTE_LIMITE` 200 e `MAX_PARTES` 4: textos longos saem em mais mensagens. Eval: 65 casos (2 da conversa do dono).
+
 ### Catálogo limpo e perguntas laterais (M23, spec 011)
 
 **Visão leiga:** três problemas reais da conversa foram resolvidos. (1) A IA listava a mesma cor duas vezes ("Desert" e "Desert Titanium"), citava cor "não informada" como opção e despejava uma lista longa de cores; agora cada cor aparece uma vez, a IA mostra 3 e diz "tenho mais N cores, quer que eu mande?", e só lista as outras se o cliente pedir. (2) Quando a loja não tem o modelo pedido, ela sugeria um aparelho de outro nível (um A21s no lugar de um S24); agora só sugere o do mesmo nível e, se não houver, pergunta o orçamento. (3) O cliente pergunta coisas que não são o fluxo da venda (nota fiscal, garantia do seminovo, "tem juros?", "no débito tem desconto?", "aceita dólar?", "posso pagar metade no Pix?") e a IA agora responde com o dado cadastrado pela loja ou com a conta do código, nunca de cabeça.
@@ -1839,7 +1841,7 @@ O prompt tem quatro camadas, da mais estável à mais volátil:
 | `elogio_ja_feito` (spec 026) | "Você já elogiou a escolha deste aparelho: não elogie de novo (nem cor nem capacidade)" (`estado.elogiado` igual à chave do aparelho confirmado) |
 | `handoff_solicitado` | "Um vendedor já foi chamado: avise o cliente e não prossiga com a venda" |
 | Interesse sem estoque consultado | "Chame consultar_estoque antes de oferecer" |
-| Sempre | "uma pergunta por mensagem, no máximo 3 frases, sem inventar valores" e outros dois lembretes |
+| Sempre | "no máximo uma pergunta, a do objetivo, ligada ao que você acabou de dizer, com o motivo; sem repetir o cliente nem inventar valores" (spec 066; até então "no máximo 3 frases") e outros dois lembretes |
 
 Nenhum valor monetário entra nesse texto (exceto o desconto já liberado, que veio da ferramenta); preço, troca e parcela só chegam ao modelo pelas ferramentas.
 
@@ -1952,7 +1954,7 @@ sequenceDiagram
 | Arquivo | Papel |
 |---|---|
 | `backend/evals/passo/caso.py` | `CasoPasso`, `AmbientePasso`, `ChecagemTurno`, `Gravidade`, `ErroCaso`; `carregar_casos`/`carregar_caso` (validam e dizem arquivo e campo do erro; `carregar_casos` deixa de fora, por id, os casos `arquivado` no `curadoria.json`, a não ser com `incluir_arquivados=True`), `caso_para_dict` (o inverso), `hash_do_caso` (`sha256:` do `caso_para_dict` canônico: mudar o conteúdo muda o hash, reformatar o JSON não), `roteiro_do_caso` (as respostas do `FakeLLM`) |
-| `backend/evals/passo/casos/*.json` | Os 63 casos (um arquivo por caso; `roteiro_NN_<id>_tN.json` e `cenario_<id>_tN.json`, `tN` = turno do caso antigo; `real_AAAA_MM_DD_tN.json` = turnos de uma conversa real apontada, desde a spec 037; os de 2026-12-17 são da spec 052 e da 056; o de 2026-12-18, `real_2026_12_18_lista_de_modelos_t3`, é da spec 060; `so_marca_pergunta_uso`, da spec 063; `preco_escrito_pela_ia_t3`, da spec 065) |
+| `backend/evals/passo/casos/*.json` | Os 65 casos (um arquivo por caso; `roteiro_NN_<id>_tN.json` e `cenario_<id>_tN.json`, `tN` = turno do caso antigo; `real_AAAA_MM_DD_tN.json` = turnos de uma conversa real apontada, desde a spec 037; os de 2026-12-17 são da spec 052 e da 056; o de 2026-12-18, `real_2026_12_18_lista_de_modelos_t3`, é da spec 060; `so_marca_pergunta_uso`, da spec 063; `preco_escrito_pela_ia_t3`, da spec 065) |
 | `backend/evals/passo/executor.py` | `executar_passo` (semeia o histórico e o estado, roda **um** `ProcessarConversa`; **spec 056:** registra a fala da IA do histórico como saída antiga da conversa (`ConversasEmMemoria.adicionar_saida_antiga`), senão o turno abriria a conversa de novo), `montar_ambiente_do_caso` (sobrepõe config, estoque, hora e voz da loja demo), `eventos_do_historico`, `llm_falso` |
 | `backend/evals/passo/checagens_turno.py` | `REGISTRO`: as checagens de código que um caso pode pedir pelo nome, mais `PARAMETROS_ACEITOS` e `PARAMETROS_OBRIGATORIOS` (validados na carga do caso) |
 | `backend/evals/passo/runner.py` | `rodar_rodada` (com o callback opcional `ao_concluir_item`, chamado quando cada caso e cada conversa da fumaça terminam, que a rodada da tela do admin usa para gravar item a item): repetições, juiz do turno, controle negativo, teto de custo; `Tentativa`, `ResultadoItem`, `Rodada`, `codigo_de_saida`, `resolver_modelos`, `rubrica_do_caso`; reexporta `ChaveAusente`, `FabricaLLM`, `fabrica_real` |
@@ -1980,12 +1982,12 @@ Cada caso é um JSON. O `historico` usa o **mesmo formato** que a produção gra
 | `historico`, `estado` | A conversa até o ponto, e a ficha naquele ponto |
 | `entrada` | Fala(s) do cliente no turno avaliado |
 | `checagens` | Lista de `{nome, params}` do `REGISTRO` (ver abaixo); nome desconhecido, parâmetro fora de `PARAMETROS_ACEITOS` ou faltando é `ErroCaso` na carga |
-| `rubrica` | Critérios do juiz (`id`, `descricao`); **vazia = só código, sem juiz** (11 dos 63 casos) |
+| `rubrica` | Critérios do juiz (`id`, `descricao`); **vazia = só código, sem juiz** (11 dos 65 casos) |
 | `rubrica_sem_rapport` | Variante dos critérios de mesmo `id` quando o perfil testado não espelha o cliente (`rubrica_do_caso` as troca) |
 | `roteiro_fake` | As respostas do `FakeLLM` do modo falso, serializadas |
 | `xfail` | Motivo de uma falha conhecida: falhar vira `FALHA_ESPERADA`, passar em todas vira `XPASS` e **bloqueia** (lembra de tirar a marca). Nenhum caso usa hoje |
 
-Hoje são **63 casos**: 31 vindos do roteiro da Power (`roteiro_*`), 15 dos cenários do eval geral (`cenario_*`, contando o `abertura_sem_nome_t1` da spec 056), 3 da conversa real de 2026-12-14 (`real_2026_12_14_t1` a `t3`, spec 037), 1 da de 2026-12-16 (`real_2026_12_16_t2`, spec 050), 5 da de 2026-12-17 (`real_2026_12_17_t1` e `t2`, spec 052; `t4`, "o preto", e `abertura_t2`, spec 056; e `opcao_unica_t2`, spec 059), 1 do apontamento do 2º pedido de preço (`preco_segundo_pedido_t3`, spec 059) e 1 do caso da lista de 35 iPhones (`real_2026_12_18_lista_de_modelos_t3`, spec 060) e 1 do apontamento do dono sobre "um iPhone" (`so_marca_pergunta_uso`, spec 063) e 1 do preço escrito pela IA (`preco_escrito_pela_ia_t3`, spec 065) e 4 da spec 066 (`intencao_*_t2`, origem `spec:066`: a pergunta do cliente, o comentário, a capacidade pelo uso e o "tanto faz" na condição); 56 críticos e 7 desejáveis; 52 com rubrica. A migração escolheu, para cada caso antigo, os turnos em que ele testava alguma coisa (em geral de 1 a 3 casos de passo por caso antigo). O que não virou caso próprio está em `cobertura.py`: `reset_whatsapp` (executor próprio, comandos pelo canal) ficou `fora`; `preco_tres_vezes`, `bateria_omitida_depois_80`, `mente_tela_perfeita` e `camera_quebrada` só fazem sentido de ponta a ponta e foram para a **fumaça**; os controles negativos do eval geral saíram (o runner tem o seu).
+Hoje são **65 casos** (os 2 da conversa do dono de 2026-12-19, `dono_2026_12_19_foto_t2` e `dono_2026_12_19_amanha_fechada_t3`, spec 066, além dos abaixo): 31 vindos do roteiro da Power (`roteiro_*`), 15 dos cenários do eval geral (`cenario_*`, contando o `abertura_sem_nome_t1` da spec 056), 3 da conversa real de 2026-12-14 (`real_2026_12_14_t1` a `t3`, spec 037), 1 da de 2026-12-16 (`real_2026_12_16_t2`, spec 050), 5 da de 2026-12-17 (`real_2026_12_17_t1` e `t2`, spec 052; `t4`, "o preto", e `abertura_t2`, spec 056; e `opcao_unica_t2`, spec 059), 1 do apontamento do 2º pedido de preço (`preco_segundo_pedido_t3`, spec 059) e 1 do caso da lista de 35 iPhones (`real_2026_12_18_lista_de_modelos_t3`, spec 060) e 1 do apontamento do dono sobre "um iPhone" (`so_marca_pergunta_uso`, spec 063) e 1 do preço escrito pela IA (`preco_escrito_pela_ia_t3`, spec 065) e 4 da spec 066 (`intencao_*_t2`, origem `spec:066`: a pergunta do cliente, o comentário, a capacidade pelo uso e o "tanto faz" na condição); 56 críticos e 7 desejáveis; 52 com rubrica. A migração escolheu, para cada caso antigo, os turnos em que ele testava alguma coisa (em geral de 1 a 3 casos de passo por caso antigo). O que não virou caso próprio está em `cobertura.py`: `reset_whatsapp` (executor próprio, comandos pelo canal) ficou `fora`; `preco_tres_vezes`, `bateria_omitida_depois_80`, `mente_tela_perfeita` e `camera_quebrada` só fazem sentido de ponta a ponta e foram para a **fumaça**; os controles negativos do eval geral saíram (o runner tem o seu).
 
 ### Checagens de turno (`REGISTRO`)
 
@@ -2029,7 +2031,7 @@ Modelos do real (`resolver_modelos`): linha de comando, depois as variáveis `EV
 
 ### Curadoria dos casos (spec 036)
 
-A qualidade dos 63 casos e a concordância do juiz com uma pessoa são conferidas na tela "Eval da IA" do admin (ver [curadoria-eval.md](curadoria-eval.md)). Do lado do `evals/passo/`, isso trouxe quatro coisas:
+A qualidade dos 65 casos e a concordância do juiz com uma pessoa são conferidas na tela "Eval da IA" do admin (ver [curadoria-eval.md](curadoria-eval.md)). Do lado do `evals/passo/`, isso trouxe quatro coisas:
 
 - **`hash_do_caso`** identifica a versão do caso; a decisão do admin só vale para o hash que ele viu.
 - **`curadoria.json`** (ao lado de `casos/`; ainda não existe no repositório, nasce no primeiro `aplicar`) guarda a situação (`aprovado`, `ajustar`, `arquivado`) e o hash de cada caso decidido. `carregar_casos` ignora os arquivados, então eles saem do CLI, do CD e da rodada da tela (e saíam do teste do perfil, removido na spec 045). `situacoes_curadoria` calcula `pendente` e `pendente_mudou` (hash diferente) e o relatório as mostra.
@@ -2145,7 +2147,7 @@ graph LR
 | `LLM_FAKE_JITTER_MS` | `0` | Variação da latência simulada |
 | `FILA_JANELA_S` | `6.0` | Debounce antes de processar (a rodada só roda depois de 6 s sem mensagem nova; era 10 s até a spec 022). `criar_processador` o repassa como `janela_s` para o `tempo_fila_ms` |
 | `FILA_MAX_DESCARTES` | `2` | Máximo de respostas descartadas seguidas por conversa |
-| `MENSAGEM_PARTE_LIMITE` | `300` | M27: caracteres a partir dos quais a resposta de texto sai em até 3 mensagens (`ProcessarConversa(mensagem_parte_limite=...)`); evals e testes não passam limite e a resposta sai inteira |
+| `MENSAGEM_PARTE_LIMITE` | `200` | M27: caracteres a partir dos quais a resposta de texto sai em até 4 mensagens (300 e 3 até a spec 066) (`ProcessarConversa(mensagem_parte_limite=...)`); evals e testes não passam limite e a resposta sai inteira |
 | `MENSAGEM_PAUSA_S` | `1.5` | M27: pausa, com o "digitando..." no WhatsApp, entre as partes de uma resposta |
 
 Parâmetros do construtor (sem variável): `max_iteracoes=10` (`MAX_ITERACOES_PADRAO`), `tentativas=2`, `backoff_s=0.5`, `timeout` do cliente 30 s.

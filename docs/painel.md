@@ -423,7 +423,7 @@ Dono (gerente) e admin geral fazem do mesmo jeito. A tela é a mesma em dois lug
   - **Estado (JSON)**: o estado interno do atendimento; **Copiar** leva o JSON para a área de transferência (útil para anexar a um relato de erro).
   - Antes da primeira resposta aparece "Aguardando a primeira resposta"; se não carregar, "Não foi possível carregar" com **Tentar de novo** (o chat segue funcionando).
 
-**Respostas longas chegam em até 3 mensagens** (a IA corta entre parágrafos ou frases, com a pergunta na última; o resumo "Confere seu pedido" vem sempre numa mensagem só), como no WhatsApp: no Simulador elas aparecem em sequência, com uma pausa curta entre elas. O limite é a variável `MENSAGEM_PARTE_LIMITE` (300 caracteres).
+**Respostas longas chegam em até 4 mensagens de até 200 caracteres** (eram 3, de 300, até a spec 066) (a IA corta entre parágrafos ou frases, com a pergunta na última; o resumo "Confere seu pedido" vem sempre numa mensagem só), como no WhatsApp: no Simulador elas aparecem em sequência, com uma pausa curta entre elas. O limite é a variável `MENSAGEM_PARTE_LIMITE` (300 caracteres).
 
 A conversa **sobrevive a recarregar a página** (fica guardada na aba do navegador); **Nova conversa** a apaga. O rastro de cada rodada fica guardado por 30 dias.
 
@@ -560,7 +560,7 @@ Depois de cada ação a lista recarrega. A senha provisória **não fica guardad
 
 **Para quem é:** o admin da plataforma, não o dono da loja. O item **Eval da IA** só aparece no menu do admin; quem abrir o endereço sem ser admin vê "Acesso só para o admin".
 
-**Para que serve:** o eval é a prova que mede a IA (63 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
+**Para que serve:** o eval é a prova que mede a IA (65 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
 
 **Como usar:**
 1. Na lista de rodadas, aperte **Rodar eval**. A prova roda no servidor, com a IA de verdade, e **custa dinheiro** (até US$ 1,00 por rodada; leva uns 20 minutos). O botão fica desligado com o aviso "Já há uma rodada em andamento" ou "Limite de 3 rodadas por dia". A barra de andamento se atualiza sozinha. Rodada que falhou antes de gastar não conta no limite.
