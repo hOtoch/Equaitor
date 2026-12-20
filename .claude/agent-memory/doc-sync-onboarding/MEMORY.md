@@ -22,3 +22,4 @@
 - [Conversas modelo (spec 063)](project_conversas_modelo.md) — onde propagar lacuna, cores em frase, _uso_antes; eval 58 casos; ferramentas são 20
 - [Números em vez de frases (spec 065)](project_numeros_em_vez_de_frases.md) — conferidor de valores, frase_reserva, lacrado; eval 59 casos
 - [Objetivo como intenção (spec 066)](project_objetivo_intencao.md) — pergunta_opcional, opcao_padrao, assumida.motivo; eval 63 casos; restos de "mais cara"
+- [Passos permitidos (spec 067)](project_passos_permitidos.md) — onde propagar alternativas/assunto_da_pergunta/FORA_DO_CONJUNTO; eval 68 casos; §1.6 defasado
