@@ -9,6 +9,10 @@ ordem de prioridade fixa e testada. O codigo decide O QUE perguntar; o LLM decid
 o `Objetivo` traz a pergunta-modelo no tom da loja (`perguntas.py`, spec 050) e das pendencias da
 ficha (`pergunta_pendente.py`), e o LLM adapta as palavras sem mudar o assunto.
 
+Spec 067 (EQ-521): alem do passo preferido, o `Objetivo` traz ate 2 `alternativas` entre os passos
+livres (`PASSOS_LIVRES`: nao dependem um do outro). A IA le o cliente e escolhe a que encaixa; o
+codigo continua mandando o preferido e travando o que tem ordem (preco, usado, escolha de opcao...).
+
 Dominio puro: sem IO e sem importar a camada de aplicacao.
 """
 
@@ -63,6 +67,24 @@ class Passo(StrEnum):
     DATA_RETORNO = "data_retorno"
     INDICAR = "indicar"
     NENHUM = "nenhum"
+
+
+PASSOS_LIVRES: Final[frozenset[Passo]] = frozenset(
+    {
+        Passo.NOME,
+        Passo.USO,
+        Passo.DATA,
+        Passo.CAPACIDADE,
+        Passo.CONDICAO,
+        Passo.COR,
+        Passo.TROCA,
+        Passo.PAGAMENTO_TIPO,
+    }
+)
+"""Spec 067: passos que a IA pode perguntar em qualquer ordem entre si (so como preferido ou
+alternativa; as travas de preco, troca e etapas do aparelho continuam valendo)."""
+
+MAX_ALTERNATIVAS: Final = 2
 
 
 class MotivoSemPergunta(StrEnum):
@@ -131,10 +153,22 @@ class SituacaoTurno:
     pergunta_livre: bool = False
     """Spec 066: o cliente perguntou ou so comentou (nada novo na ficha), a resposta anterior da IA
     teve pergunta e o passo nao e o do preco travado: a pergunta do objetivo fica opcional."""
+    preco_dito: bool = False
+    """Spec 067: o preco ja saiu ao cliente neste atendimento; so entao a troca e o tipo de
+    pagamento entram como alternativas."""
     pedido_pendente: str | None = None
     """O que o cliente escreveu antes de dizer o nome, quando a 1a mensagem foi respondida so pela
     abertura (EQ-435): o objetivo do modelo diz o que ele ja escreveu, para a IA registrar antes de
     perguntar."""
+
+
+@dataclass(frozen=True, slots=True)
+class Alternativa:
+    """Spec 067: um passo livre que a IA pode perguntar no lugar do preferido, com a pergunta-modelo
+    no tom do turno."""
+
+    passo: Passo
+    pergunta_modelo: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +188,10 @@ class Objetivo:
     pergunta_opcional: bool = False
     """Spec 066: a IA responde primeiro o que o cliente perguntou ou comentou e so faz a pergunta
     do passo se couber (so com passo diferente de `NENHUM`)."""
+
+    alternativas: tuple[Alternativa, ...] = ()
+    """Spec 067: ate `MAX_ALTERNATIVAS` passos livres que a IA pode perguntar no lugar do preferido
+    (ver `alternativas_do_turno`); vazio com passo travado ou parada."""
 
     @property
     def cobra_pergunta(self) -> bool:
@@ -288,7 +326,7 @@ def _objetivo(
     d = dict(detalhe or {})
     if passo is Passo.MODELO and s.pedido_pendente:
         d["ja_escreveu"] = s.pedido_pendente
-    return Objetivo(
+    preferido = Objetivo(
         passo=passo,
         modo=ModoResposta.NORMAL,
         pergunta_modelo=_pergunta_modelo(passo, d, s),
@@ -300,6 +338,7 @@ def _objetivo(
             da_ficha and passo in _PASSOS_DE_ESTOQUE and not s.estoque_consultado
         ),
     )
+    return replace(preferido, alternativas=alternativas_do_turno(s, preferido))
 
 
 _PASSOS_DE_ESTOQUE: Final = frozenset(
@@ -410,6 +449,95 @@ def _uso_antes(s: SituacaoTurno, candidato: Candidato) -> bool:
         and not (s.ficha.uso or "").strip()
         and not s.uso_perguntado
     )
+
+
+_ORDEM_DAS_ALTERNATIVAS: Final = (
+    Passo.CAPACIDADE,
+    Passo.CONDICAO,
+    Passo.COR,
+    Passo.DATA,
+    Passo.TROCA,
+    Passo.PAGAMENTO_TIPO,
+    Passo.USO,
+    Passo.NOME,
+)
+"""A ordem natural dos passos livres (a mesma do `assunto_da_pergunta`): as etapas do aparelho, a
+data, a troca e o pagamento (a ordem da ficha), o uso e, por ultimo, o nome."""
+
+_ETAPAS_DO_APARELHO: Final = (Passo.CAPACIDADE, Passo.CONDICAO, Passo.COR)
+
+_PENDENCIA_DO_LIVRE: Final[dict[Passo, Pendencia]] = {
+    Passo.CAPACIDADE: Pendencia.APARELHO_CAPACIDADE,
+    Passo.COR: Pendencia.ESTOQUE_CONFIRMADO,
+    Passo.DATA: Pendencia.DATA_COMPRA,
+    Passo.TROCA: Pendencia.TEM_TROCA,
+    Passo.PAGAMENTO_TIPO: Pendencia.PAGAMENTO_TIPO,
+}
+
+
+def _livres_pendentes(s: SituacaoTurno) -> dict[Passo, Mapping[str, str]]:
+    """Os passos livres que ainda valem uma pergunta neste turno, com o detalhe do candidato (a
+    lista de cores, por exemplo). So UMA etapa do aparelho: a capacidade em aberto, ou a condicao
+    ou a cor que o estoque trouxe neste turno."""
+    ficha = s.ficha
+    i = ficha.interesse
+    em_aberto = set(pendencias(ficha))
+    pendentes: dict[Passo, Mapping[str, str]] = {}
+    if i.modelo is not None:
+        if (
+            i.capacidade is None
+            and CampoPreferencia.CAPACIDADE not in i.sem_preferencia
+            and i.sku_estoque_confirmado is None
+        ):
+            pendentes[Passo.CAPACIDADE] = {}
+        else:
+            do_estoque = [c for c in s.candidatos if c.passo in (Passo.CONDICAO, Passo.COR)]
+            if do_estoque:
+                pendentes[do_estoque[-1].passo] = do_estoque[-1].detalhe
+        if Pendencia.DATA_COMPRA in em_aberto:
+            pendentes[Passo.DATA] = {}
+    if s.preco_dito:
+        if Pendencia.TEM_TROCA in em_aberto:
+            pendentes[Passo.TROCA] = {}
+        if Pendencia.PAGAMENTO_TIPO in em_aberto:
+            pendentes[Passo.PAGAMENTO_TIPO] = {}
+    if _quer_uso(s):
+        pendentes[Passo.USO] = {}
+    if not s.nome_conhecido and not s.nome_perguntado:
+        pendentes[Passo.NOME] = {}
+    return {
+        passo: detalhe
+        for passo, detalhe in pendentes.items()
+        if _PENDENCIA_DO_LIVRE.get(passo) not in s.pular
+    }
+
+
+def alternativas_do_turno(s: SituacaoTurno, preferido: Objetivo) -> tuple[Alternativa, ...]:
+    """Spec 067: ate `MAX_ALTERNATIVAS` passos livres pendentes, na ordem natural, diferentes do
+    preferido. Vazio quando o preferido nao e livre (usado, escolha de opcao, concorrente,
+    paradas...), vem do preco travado (`detalhe["motivo"] == "preco"`) ou nao ha outro livre
+    pendente.
+
+    Regras: `NOME` (nao conhecido e nao perguntado); `USO` (as condicoes do uso de hoje:
+    consultivo, nem dito nem perguntado, aparelho ainda nao escolhido); so a PROXIMA etapa do
+    aparelho (nunca duas: com o preferido na etapa do aparelho, nenhuma outra entra); `DATA`
+    (modelo conhecido, data em aberto); `TROCA` e `PAGAMENTO_TIPO` so com `preco_dito`. O que a
+    ficha ja resolveu e os assuntos de `pular` ficam de fora.
+    """
+    if preferido.passo not in PASSOS_LIVRES or preferido.detalhe.get("motivo") == "preco":
+        return ()
+    s = replace(s, candidatos=tuple(c for c in s.candidatos if not ja_resolvido(c, s.ficha)))
+    pendentes = _livres_pendentes(s)
+    if preferido.passo in _ETAPAS_DO_APARELHO:
+        pendentes = {p: d for p, d in pendentes.items() if p not in _ETAPAS_DO_APARELHO}
+    alternativas: list[Alternativa] = []
+    for passo in _ORDEM_DAS_ALTERNATIVAS:
+        if passo not in pendentes or passo is preferido.passo:
+            continue
+        pergunta = _pergunta_modelo(passo, pendentes[passo], s)
+        if pergunta is not None:
+            alternativas.append(Alternativa(passo, pergunta))
+    return tuple(alternativas[:MAX_ALTERNATIVAS])
 
 
 def decidir(s: SituacaoTurno) -> Objetivo:
@@ -570,6 +698,21 @@ def _linhas_do_nenhum(o: Objetivo) -> Sequence[str]:
     return (f"OBJETIVO DO TURNO: {quando}não há pergunta obrigatória.",)
 
 
+_OU_ALTERNATIVA: Final = (
+    "Ou, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só "
+    "nesta resposta): "
+)
+
+
+def _alternativas_em_texto(o: Objetivo) -> str:
+    """Spec 067: as alternativas depois da pergunta do preferido; sem alternativas, nada (o texto
+    fica igual ao de antes)."""
+    if not o.alternativas:
+        return ""
+    itens = "; ".join(f'{_DESCRICAO[a.passo]}: "{a.pergunta_modelo}"' for a in o.alternativas)
+    return f"\n{_OU_ALTERNATIVA}{itens}."
+
+
 def texto_do_objetivo(o: Objetivo) -> str:
     """O bloco que o LLM le (mensagem de estado e resultado de ferramenta)."""
     if o.passo is Passo.NENHUM:
@@ -591,4 +734,4 @@ def texto_do_objetivo(o: Objetivo) -> str:
             "Ofereça todas estas opções, sem deixar nenhuma de fora."
         )
     opcional = f"\n{PERGUNTA_OPCIONAL}" if o.pergunta_opcional else ""
-    return f'{cabeca}{opcional}\n{_COMO_PERGUNTAR}"{o.pergunta_modelo}"'
+    return f'{cabeca}{opcional}\n{_COMO_PERGUNTAR}"{o.pergunta_modelo}"{_alternativas_em_texto(o)}'
