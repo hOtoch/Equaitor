@@ -160,6 +160,14 @@ def test_janela_padrao_e_6_segundos(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Settings(_env_file=None).fila_janela_s == 6.0
 
 
+def test_mensagem_parte_limite_padrao_e_o_do_dominio(monkeypatch: pytest.MonkeyPatch) -> None:
+    """EQ-514 (decisao do dono, 2026-12-19): o limite em producao e o mesmo do dominio (200)."""
+    from app.domain.mensagem_partes import LIMITE_PARTE
+
+    monkeypatch.delenv("MENSAGEM_PARTE_LIMITE", raising=False)
+    assert Settings(_env_file=None).mensagem_parte_limite == LIMITE_PARTE == 200
+
+
 def test_trava_da_conversa_cobre_o_turno_inteiro(monkeypatch: pytest.MonkeyPatch) -> None:
     """A trava (300 s) cobre o turno mais longo (ate 5 min); a renovacao a cada 60 s (SCRUM-170)."""
     monkeypatch.delenv("FILA_TRAVA_TTL_S", raising=False)

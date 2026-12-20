@@ -14,6 +14,7 @@ from app.domain.perguntas_resposta import (
     inserir_antes_da_pergunta,
     mais_de_uma_pergunta,
     perguntas_da_resposta,
+    tem_interrogacao,
 )
 
 
@@ -223,3 +224,27 @@ def test_e_pergunta_do_cliente(fala: str) -> None:
 )
 def test_comentario_nao_e_pergunta_do_cliente(fala: str) -> None:
     assert not e_pergunta_do_cliente(fala)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    ["o 16 é melhor que o 15?", "quero o de 256, mas o 16 é melhor?", "tem? e o preço?"],
+)
+def test_tem_interrogacao(fala: str) -> None:
+    assert tem_interrogacao(fala)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "é pra trabalho",
+        "quanto antes melhor",
+        "como presente",
+        "qual a diferença entre eles",
+        "meu link é a?id=3",
+        "",
+    ],
+)
+def test_sem_interrogacao_de_verdade(fala: str) -> None:
+    """EQ-517: so o "?" conta; a palavra de pergunta no comeco nao (e o "?" de URL tambem nao)."""
+    assert not tem_interrogacao(fala)

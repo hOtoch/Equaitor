@@ -1,4 +1,5 @@
-"""Quebra da resposta da IA em ate 3 mensagens curtas (spec 015; regras puras, sem IO).
+"""Quebra da resposta da IA em ate 4 mensagens curtas de ate 200 caracteres (spec 015; limites
+da spec 066, EQ-514; regras puras, sem IO).
 
 O WhatsApp le melhor texto curto. Corta primeiro entre paragrafos, depois entre linhas e por fim
 entre frases, juntando o que couber no `limite`. Nunca parte uma linha de lista (`•`, `-`, `1.`),
@@ -11,8 +12,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-LIMITE_PARTE = 300
-MAX_PARTES = 3
+LIMITE_PARTE = 200
+MAX_PARTES = 4
 
 _ITEM_DE_LISTA = re.compile(r"^\s*(?:[•\-*]|\d+[.)])\s+")
 _FIM_DE_FRASE = re.compile(r"(?<=[.!?])\s+")

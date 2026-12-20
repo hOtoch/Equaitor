@@ -106,12 +106,20 @@ _ABRE_PERGUNTA_DO_CLIENTE: Final = re.compile(
 _INTERROGACAO: Final = re.compile(r"\?(?:\s|$)")
 
 
+def tem_interrogacao(texto: str) -> bool:
+    """A fala tem "?" de verdade (EQ-517): o de uma URL, `a?id=3`, nao conta. Com a ficha mudando
+    no turno e o unico sinal de pergunta do cliente: "e pra trabalho" e "quanto antes melhor"
+    abrem com palavra de pergunta, mas sao resposta."""
+    return _INTERROGACAO.search(texto.strip()) is not None
+
+
 def e_pergunta_do_cliente(texto: str) -> bool:
     """A fala do cliente pergunta algo (spec 066): tem "?" (o de uma URL, `a?id=3`, nao conta) ou
     comeca, depois de uma saudacao curta, com palavra de pergunta ("qual", "quanto", "como",
-    "onde", "quando", "tem", "é", "será", "por que", "e o", "e a")."""
+    "onde", "quando", "tem", "é", "será", "por que", "e o", "e a"). A palavra de pergunta so vale
+    quando a ficha nao mudou no turno (EQ-517); com a ficha mudando, use `tem_interrogacao`."""
     corpo = texto.strip()
-    if _INTERROGACAO.search(corpo):
+    if tem_interrogacao(corpo):
         return True
     sem_saudacao = _SAUDACAO_CURTA.sub("", corpo)
     return _ABRE_PERGUNTA_DO_CLIENTE.match(sem_saudacao) is not None
