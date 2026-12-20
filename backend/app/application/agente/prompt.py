@@ -444,8 +444,8 @@ def mensagem_estado(
         linhas.extend(f"- {nota}" for nota in notas)
     linhas.extend(
         [
-            "Lembretes: no máximo uma pergunta, a do objetivo, e no máximo 3 frases, sem inventar "
-            "valores.",
+            "Lembretes: no máximo uma pergunta, a do objetivo, ligada ao que você acabou de dizer, "
+            "com o motivo; sem repetir o cliente nem inventar valores.",
             "Registre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.",
             "Se o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: "
             "chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: "

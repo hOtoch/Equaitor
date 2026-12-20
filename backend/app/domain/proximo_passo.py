@@ -537,7 +537,8 @@ PERGUNTA_OPCIONAL: Final = (
     "resposta: faça-a só se couber."
 )
 _COMO_PERGUNTAR: Final = (
-    "Pergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): "
+    "Pergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas "
+    "palavras e sem mudar o assunto): "
 )
 
 

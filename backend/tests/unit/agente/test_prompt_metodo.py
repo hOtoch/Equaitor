@@ -89,6 +89,11 @@ EXTRA_065_PRODUTO_PALAVRAS = 85
 # disser), o "tanto faz" assume a opcao mais em conta que atende o uso e a capacidade sai do uso.
 EXTRA_066_INTENCAO_CARACTERES = 700
 EXTRA_066_INTENCAO_PALAVRAS = 120
+# Spec 066, rodada de correcao C1 (EQ-516): sem limite de frases, a pergunta nasce da resposta com o
+# motivo, nao repetir o cliente nem narrar, loja fechada no dia pedido vira o proximo dia aberto, e
+# as conversas modelo mostram o gancho e a loja fechada.
+EXTRA_066_GANCHO_CARACTERES = 1150
+EXTRA_066_GANCHO_PALAVRAS = 210
 
 
 def ficha_com_so_a_bateria_faltando() -> Ficha:
@@ -128,6 +133,7 @@ def test_texto_de_sistema_cabe_em_120_por_cento_do_anterior_ao_m13() -> None:
         + EXTRA_063_EXEMPLOS_CARACTERES
         + EXTRA_065_PRODUTO_CARACTERES
         + EXTRA_066_INTENCAO_CARACTERES
+        + EXTRA_066_GANCHO_CARACTERES
     )
     assert len(prefixo) + len(bloco) <= teto, (
         f"sistema com {len(prefixo) + len(bloco)} caracteres; teto {teto:.0f}"
@@ -156,6 +162,7 @@ def test_palavras_do_sistema_cabem_em_120_por_cento_do_anterior_ao_m13() -> None
         + EXTRA_063_EXEMPLOS_PALAVRAS
         + EXTRA_065_PRODUTO_PALAVRAS
         + EXTRA_066_INTENCAO_PALAVRAS
+        + EXTRA_066_GANCHO_PALAVRAS
     )
     assert palavras <= teto, f"{palavras} palavras; teto {teto:.0f}"
 

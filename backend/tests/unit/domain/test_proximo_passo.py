@@ -343,7 +343,8 @@ def test_texto_do_nome_no_primeiro_turno_livre() -> None:
     texto = texto_do_objetivo(o)
     assert texto.startswith("OBJETIVO DO TURNO: saber como chamar o cliente")
     assert '"Como posso te chamar?"' in texto
-    assert "adapte as palavras sem mudar o assunto e não faça outra pergunta" in texto
+    assert "ligada ao que você disse, com o motivo de perguntar" in texto
+    assert "sem mudar o assunto" in texto
     # spec 056: os modos "fatos e nome" e "so cumprimento" nao existem mais
     assert "responda com fatos" not in texto and "só cumprimente" not in texto
 
@@ -367,7 +368,7 @@ def test_texto_nenhum_sem_motivo() -> None:
 def test_texto_traz_o_detalhe_do_candidato() -> None:
     texto = texto_do_objetivo(decidir(_situacao(candidatos=(EQUIVALENTE,))))
     assert "iPhone 17 Pro" in texto
-    assert "Pergunta (modelo; adapte as palavras" in texto
+    assert "Pergunta (modelo; escreva-a ligada ao que você disse" in texto
 
 
 def test_objetivo_e_imutavel() -> None:
