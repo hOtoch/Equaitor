@@ -27,6 +27,7 @@ from app.application.agente.proposta import montar_proposta
 from app.application.agente.texto_resposta import FRASE_RESERVA
 from app.application.llm import DefinicaoFerramenta
 from app.domain.cores import cor_ao_cliente
+from app.domain.escolha import Oferecido
 from app.domain.estoque import Condicao, ItemEstoque
 from app.domain.ficha import Ficha, pendencias
 from app.domain.proximo_passo import Candidato, Passo
@@ -206,6 +207,23 @@ def _conteudo(rec: Recomendacao, orcamento: Dinheiro) -> dict[str, Any]:
     return conteudo
 
 
+def _oferecidos(itens: list[ItemEstoque]) -> tuple[dict[str, Any], ...]:
+    """Os aparelhos da lista, na ordem em que a IA a escreve (posicao 1..n), para o estado: so a
+    fala que escolhe um deles prova o aparelho (spec 069)."""
+    return tuple(
+        Oferecido(
+            sku=i.sku,
+            modelo=i.modelo.nome,
+            capacidade_gb=int(i.capacidade),
+            condicao=i.condicao,
+            cor=i.cor,
+            preco_pix=i.preco_pix.valor,
+            posicao=n,
+        ).para_dict()
+        for n, i in enumerate(itens, 1)
+    )
+
+
 def _passo_da_recomendacao(rec: Recomendacao) -> Candidato:
     """Com a lista, o cliente escolhe; so com o principal, ele topa ou nao seguir com ele."""
     if rec.acima is None and rec.abaixo is None:
@@ -310,6 +328,11 @@ async def _recomendar_aparelho(
         if AssuntoPergunta.ORCAMENTO.value in estado.perguntas_anteriores:
             # a IA perguntou o orcamento e o cliente nao deu valor: sugere em vez de repetir
             sugestao, passo_da_sugestao = _sugestao_de_entrada(itens, condicao, marca, pediu_barato)
+            if "opcoes" in sugestao:
+                por_sku = {i.sku: i for i in itens}
+                novo = replace(
+                    novo, oferecidos=_oferecidos([por_sku[o["sku"]] for o in sugestao["opcoes"]])
+                )
             return _Saida(sugestao, novo, passo_da_sugestao)
         return _Saida(
             {
@@ -325,6 +348,9 @@ async def _recomendar_aparelho(
     rec = recomendar(itens, orcamento, ficha.uso, condicao, marca, pediu_barato)
     if rec is None:
         return _Saida(_SEM_ESTOQUE, novo)
+    lista = [rec.principal]
+    lista.extend(a.item for a in (rec.acima, rec.abaixo) if a is not None)
+    novo = replace(novo, oferecidos=_oferecidos(lista))
     return _Saida(_conteudo(rec, orcamento), novo, _passo_da_recomendacao(rec))
 
 
