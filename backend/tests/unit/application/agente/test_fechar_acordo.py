@@ -338,8 +338,8 @@ async def test_opcao_desmarcada_mensagem_final_nao_diz_o_valor_do_usado() -> Non
     msg = r.conteudo["mensagem_ao_cliente"]
     valor = estado.ultima_proposta["troca"]["valor"]  # type: ignore[index]
     assert valor not in msg
-    assert "Troca do seu iPhone 16 128GB: já descontada" in msg
-    assert "Valor final, já descontada a troca:" in msg
+    assert "Com o seu iPhone 16 128GB na troca, fica" in msg
+    assert "já descontada" not in msg
 
 
 async def test_opcao_marcada_mensagem_final_diz_o_valor_do_usado() -> None:
@@ -348,4 +348,4 @@ async def test_opcao_marcada_mensagem_final_diz_o_valor_do_usado() -> None:
     estado = await _com_proposta(amb)
     r = await amb.rodar("fechar_acordo", {}, estado)
     valor = estado.ultima_proposta["troca"]["valor"]  # type: ignore[index]
-    assert f"Seu iPhone 16 128GB na troca: {valor}" in r.conteudo["mensagem_ao_cliente"]
+    assert f"Seu iPhone 16 128GB entra na troca por {valor}" in r.conteudo["mensagem_ao_cliente"]

@@ -220,8 +220,9 @@ def _valores(
     *,
     destaque: bool = False,
 ) -> str:
-    """O usado na troca (com o valor, se a loja mostra; senao "ja descontada"), o desconto e o
-    valor final (ja com a troca descontada).
+    """O usado na troca, o desconto e o valor final (ja com a troca descontada): com o valor
+    visivel, "Seu X entra na troca por R$ ..." e "Fica ..."; sem ele, uma linha so, "Com o seu X
+    na troca, fica ...".
 
     `destaque` poe o valor final em negrito (um destaque por mensagem, como manda o metodo).
     Acordo sem `mostrar_valor` (gravado antes da spec 028) mostra o valor, como sempre foi.
@@ -233,14 +234,16 @@ def _valores(
         valor = destacar(valor)
     linha_desconto = [] if desconto is None else [f"Desconto: {desconto}"]
     if troca.get("status") == "avaliada":
-        linha_troca = (
-            f"Seu {usado} na troca: {troca['valor']}"
-            if troca.get("mostrar_valor", True)
-            else f"Troca do seu {usado}: já descontada"
-        )
-        return "\n".join(
-            [linha_troca, *linha_desconto, f"Valor final, já descontada a troca: {valor}"]
-        )
+        # avaliacao local do dono (2026-12-19): sem "ja descontada" repetido nem cara de formulario
+        if troca.get("mostrar_valor", True):
+            return "\n".join(
+                [
+                    f"Seu {usado} entra na troca por {troca['valor']}",
+                    *linha_desconto,
+                    f"Fica {valor}",
+                ]
+            )
+        return "\n".join([*linha_desconto, f"Com o seu {usado} na troca, fica {valor}"])
     if troca.get("status") == "avaliacao_na_loja":
         return "\n".join(
             [

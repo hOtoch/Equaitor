@@ -73,6 +73,7 @@ couber, deduzir a capacidade pelo uso. O código continua decidindo qual é o pr
 | Cliente: "qual dos 2 é melhor para tirar foto?"; a IA responde e precisa da data | A pergunta da data vem ligada ao que foi dito, com o motivo ("Se quiser, já vejo o valor certinho pra você: pra quando pensa em comprar?"), não solta depois da resposta |
 | Cliente: "amanhã" (domingo) e a loja não abre no domingo | "Amanhã a loja não abre. Podemos marcar pra segunda?" (não "A compra é para amanhã, domingo, mas a loja estará fechada") |
 | Cliente: "quanto antes melhor" ou "é pra trabalho" (respostas com informação, que começam com palavra de pergunta) | Contam como informação nova: a pergunta do próximo passo continua obrigatória |
+| Ficha e fechamento com troca, loja que não mostra o valor do usado | "Com o seu iPhone 13 256GB na troca, fica *R$ 3.989,05* à vista no Pix" numa linha só (era "Troca do seu iPhone 13 256GB: já descontada" e "Valor final, já descontada a troca: ..."); com o valor visível, "Seu iPhone 13 256GB entra na troca por R$ 1.500,00" e "Fica ..." |
 | Resposta da IA com 500 caracteres | Sai em 3 mensagens de até 200 caracteres (nunca partindo uma lista nem um valor) |
 
 ## Casos de borda
@@ -117,4 +118,5 @@ couber, deduzir a capacidade pelo uso. O código continua decidindo qual é o pr
 |---|---|
 | 2026-12-19 | Rascunho inicial |
 | 2026-12-19 | PRD aprovado pelo dono |
+| 2026-12-19 | Avaliação local do dono (2ª): texto da troca na ficha e no fechamento numa linha só, sem "já descontada" repetido; feito sem nova rodada do revisor, a pedido do dono |
 | 2026-12-19 | Avaliação local do dono: sem limite de frases, pergunta com gancho e motivo, sem repetir nem narrar, mensagens de 200 caracteres (até 4); "quanto antes melhor"/"é pra trabalho" contam como informação (EQ-517); caso do eval que proibia a pergunta da data (EQ-518) |

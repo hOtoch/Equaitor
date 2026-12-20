@@ -290,7 +290,7 @@ Faça com pelo menos 1 hora de folga. Marque cada item.
       (sem worker o cliente manda mensagem e nada responde).
 - [ ] Painel: `cd frontend && npm run dev` (http://localhost:3000; `NEXT_PUBLIC_API_URL` apontando para
       a API).
-- [ ] Valor do usado na ficha (spec 028): a loja demo nasce com a caixa "Mostrar ao cliente quanto vale o aparelho da troca" **desmarcada** (o seed não a marca), então a IA diz só o valor final "com a troca já descontada" e a ficha traz "Troca do seu iPhone 16: já descontada". Para ensaiar com "troca R$ 2.310,00" como acima, marque a caixa em Ajustes > Minha loja > Troca e salve.
+- [ ] Valor do usado na ficha (spec 028): a loja demo nasce com a caixa "Mostrar ao cliente quanto vale o aparelho da troca" **desmarcada** (o seed não a marca), então a IA diz só o valor final "com a troca já descontada" e a ficha traz "Com o seu iPhone 16 na troca, fica R$ ..." (spec 066). Para ensaiar com "troca R$ 2.310,00" como acima, marque a caixa em Ajustes > Minha loja > Troca e salve.
 - [ ] Se o avaliador usar o próprio aparelho no chat web, ele precisa de URL pública (túnel cloudflared ou
       ngrok) **e de um login da loja** (o chat deixou de ser público): ajuste `NEXT_PUBLIC_API_URL`, `CORS_ORIGINS` e `PAINEL_URL`, e suba o painel de novo.
 

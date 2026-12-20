@@ -242,7 +242,9 @@ async def test_proposta_com_bandeira_dita_continua_exata() -> None:
     amb = await criar_ambiente()
     r = await _ate_proposta(amb, USADO_EXEMPLO, COMPRA_HOJE_12X)
     assert r.conteudo["forma_escolhida"]["rotulo"] == "Cartão de crédito em 12x Mastercard"
-    assert " até " not in r.conteudo["mensagem_ao_cliente"].split("Valor final")[1].split("\n")[0]
+    msg = r.conteudo["mensagem_ao_cliente"]
+    linha_final = next(linha for linha in msg.split("\n") if "no cartão" in linha)
+    assert " até " not in linha_final
 
 
 async def test_cor_em_portugues() -> None:

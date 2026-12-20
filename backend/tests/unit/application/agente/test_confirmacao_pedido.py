@@ -79,7 +79,7 @@ async def test_ficha_tem_aparelho_troca_valor_na_forma_escolhida_data_e_pergunta
     assert p is not None
     assert msg.startswith("Confere seu pedido:")
     assert "iPhone 15 seminovo de 128GB, cor azul" in msg
-    assert f"Seu iPhone 16 128GB na troca: {p['troca']['valor']}" in msg
+    assert f"Seu iPhone 16 128GB entra na troca por {p['troca']['valor']}" in msg
     assert f"10x de {p['forma_escolhida']['valor_parcela']} no cartão Mastercard" in msg
     assert f"(total {p['forma_escolhida']['total_pago']})" in msg
     assert "Data prevista da compra: 20/11/2026" in msg
@@ -104,8 +104,8 @@ async def test_opcao_desmarcada_a_ficha_diz_troca_descontada_sem_o_valor_do_usad
     p = r.estado.ultima_proposta
     assert p is not None and p["troca"]["status"] == "avaliada"
     assert p["troca"]["valor"] not in msg
-    assert "Troca do seu iPhone 16 128GB: já descontada" in msg
-    assert "Valor final, já descontada a troca:" in msg
+    assert "Com o seu iPhone 16 128GB na troca, fica" in msg
+    assert "já descontada" not in msg
     # o desconto negociado continua na ficha
     # spec 028 (T5): o desconto sai em frase curta; a ficha nova vem no aceite (calcular_proposta)
     d = await amb.rodar("liberar_desconto", {"pedido": "mais_desconto", "motivo": "x"}, r.estado)
@@ -120,9 +120,8 @@ async def test_opcao_marcada_a_ficha_diz_o_valor_do_usado_como_antes() -> None:
     r = await _com_ficha_mostrada(amb)
     p = r.estado.ultima_proposta
     assert p is not None
-    assert (
-        f"Seu iPhone 16 128GB na troca: {p['troca']['valor']}" in r.conteudo["mensagem_ao_cliente"]
-    )
+    msg = r.conteudo["mensagem_ao_cliente"]
+    assert f"Seu iPhone 16 128GB entra na troca por {p['troca']['valor']}" in msg
 
 
 async def test_ficha_so_mostra_desconto_quando_ha() -> None:
