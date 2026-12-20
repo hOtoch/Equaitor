@@ -298,7 +298,8 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-479 | Conversas modelo no prompt da IA | `task/063-conversas-modelo` | 2026-12-22 | ✅ na `main` em 2026-12-19, sem deploy (spec `docs/specs/063-conversas-modelo/`, subtarefas EQ-488 a EQ-490; o CD estava desligado) |
 | EQ-498 | CD só pelo botão manual | `task/064-cd-so-manual` | 2026-12-19 | ✅ na `main` em 2026-12-19 (spec `docs/specs/064-cd-so-manual/`) |
 | EQ-480 | Números em vez de frases prontas: produto | `task/065-numeros-em-vez-de-frases` | 2026-12-26 | ✅ na `main` em 2026-12-19, sem deploy (spec `docs/specs/065-numeros-em-vez-de-frases/`, subtarefas EQ-501 a EQ-506; PR #503) |
-| EQ-481 | Objetivo do turno como intenção | `task/066-objetivo-como-intencao` | 2026-12-26 | ✅ implementado (spec `docs/specs/066-objetivo-como-intencao/`, subtarefas EQ-514 a EQ-516; PR em revisão, merge depois da avaliação local) |
+| EQ-481 | Objetivo do turno como intenção | `task/066-objetivo-como-intencao` | 2026-12-26 | ✅ na `main` em 2026-12-19, sem deploy (spec `docs/specs/066-objetivo-como-intencao/`, subtarefas EQ-514 a EQ-516; PR #504) |
+| EQ-482 | Passos permitidos: o código diz o que pode, a IA escolhe o melhor | `task/067-passos-permitidos` | 2026-12-26 | 🟡 planejado (spec `docs/specs/067-passos-permitidos/`, subtarefas EQ-521 a EQ-523) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -376,6 +377,7 @@ Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda
 | EQ-479 | EQ-488 conversas modelo no prompt e lacuna barrada, EQ-489 duas cores numa frase, EQ-490 uso antes do orçamento para quem não sabe o aparelho | | | |
 | EQ-480 | EQ-501 conferidor de valores com frase de reserva, EQ-502 "lacrado" na ficha e no fechamento | EQ-503 preço só com dados, EQ-504 estoque só com dados, EQ-505 recomendação e estimativa da troca só com dados | EQ-506 prompt e descrições sem `texto_pronto` de produto | |
 | EQ-481 | EQ-514 pergunta opcional quando o cliente pergunta ou comenta, EQ-515 opção padrão mais em conta e capacidade pelo uso | EQ-516 prompt, descrições e eval de passo | | |
+| EQ-482 | EQ-521 alternativas no decisor e assunto da pergunta | EQ-522 verificador do conjunto e preferido de volta, EQ-523 prompt e eval das alternativas | | |
 
 Para a call de sábado: M0–M3 completos + kanban (M4) já mostrando a conversa ponta a ponta no chat web.
 
