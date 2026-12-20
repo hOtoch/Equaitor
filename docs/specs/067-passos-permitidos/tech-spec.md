@@ -1,6 +1,6 @@
 # Tech-spec 067 — Passos permitidos: o código diz o que pode, a IA escolhe o melhor
 
-- **Status:** aprovado em 2026-12-19
+- **Status:** aprovado em 2026-12-19 · implementado em 2026-12-19 (PR em revisão)
 - **PRD:** [prd.md](prd.md)
 - **Formato:** tarefa com subtarefas (EQ-482; subtarefas EQ-521 a EQ-523)
 - **Branch:** `task/067-passos-permitidos`
@@ -116,3 +116,4 @@ snapshots: T3 · `estado.py`: ninguém (o campo já existe).
 | 2026-12-19 | Rascunho inicial |
 | 2026-12-19 | Tech-spec aprovada pelo dono |
 | 2026-12-19 | Onda 1 (EQ-521): ordem natural das alternativas e do classificador = CAPACIDADE, CONDICAO, COR, DATA, TROCA, PAGAMENTO_TIPO, USO, NOME (como o exemplo do PRD: "Capacidade → data, nome"); USO perto do fim para "para que eu te passe o valor" não virar uso; NOME só com "seu nome", "te chamar", "lhe chamar", "se chama" (sem "como posso"); alternativas respeitam `pular` e `ja_resolvido`; perguntas-modelo das alternativas sem a justificativa do preço; linha do objetivo "Ou, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só nesta resposta): ..." só quando há alternativas (turnos sem alternativas com texto idêntico) |
+| 2026-12-19 | Onda 2 (EQ-522, EQ-523): `preco_dito` = `preco_mostrado` ou proposta apresentada; a checagem `FORA_DO_CONJUNTO` só age com o preferido livre (nos passos fixos o classificador confunde "quando", "dia", "cor", "novo") e olha só a última pergunta real; assunto que o próprio cliente trouxe no turno ("vcs aceitam troca?") não é fora do conjunto (`falta_do_objetivo(..., textos_do_cliente)`); com NOME/USO como preferido o adiado não é trocado e a marca de perguntado não é gravada quando a IA escolhe uma alternativa; função `assunto_escolhido`; a checagem do eval `pergunta_no_conjunto` lê o conjunto do texto do objetivo (`conjunto_do_objetivo`) e só reprova com o preferido livre; conversa modelo 1 com a IA escolhendo a data como alternativa à cor; eval com 68 casos (3 novos `alternativas_*`); estimativa do eval real com o modelo do CD: US$ 0,34 |
