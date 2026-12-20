@@ -73,3 +73,4 @@ Tarefa simples apesar de tocar 3 pastas: são ~100 linhas, o contrato e os dois 
 | Data | Mudança |
 |---|---|
 | 2026-12-20 | Rascunho inicial |
+| 2026-12-20 | Implementada (EQ-525, PR em revisão). O controle negativo do caso `alternativas_cartao_depois_do_preco_t4` no teste do eval passou da cor (o cliente disse "preto") para a data, por causa da exceção do cliente |
