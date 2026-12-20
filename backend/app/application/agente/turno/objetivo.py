@@ -279,6 +279,14 @@ def assunto_escolhido(objetivo: Objetivo, texto: str) -> Passo | None:
     return assunto if assunto in permitidos else None
 
 
+def passo_perguntado(objetivo: Objetivo, texto: str) -> Passo:
+    """O passo que a resposta de fato perguntou: a alternativa escolhida, se houver; senao o
+    preferido. E o que ganha a marca de "perguntado" (nome, uso) no fim do turno: a alternativa de
+    nome ou uso perguntada nao volta como alternativa no turno seguinte."""
+    escolhido = assunto_escolhido(objetivo, texto)
+    return escolhido if escolhido is not None else objetivo.passo
+
+
 def falta_do_objetivo(
     objetivo: Objetivo, texto: str, textos_do_cliente: Sequence[str] = ()
 ) -> str | None:

@@ -56,6 +56,7 @@ from app.application.agente.turno.objetivo import (
     falta_do_objetivo,
     montar_situacao,
     origem_do_objetivo,
+    passo_perguntado,
 )
 from app.application.agente.turno.preco_pedido import pendencia_no_descarte
 from app.application.audio_entrada import FalhaTranscricao, TranscreverAudio
@@ -1001,19 +1002,22 @@ class _Turno:
         if objetivo is None:
             return
         escolhido: Passo | None = None
+        perguntado = objetivo.passo
         if not pronta and not e_mensagem_pronta(texto, self._ferramentas):
             falta = falta_do_objetivo(objetivo, texto, self._textos)
             if falta is not None:
                 await self._evento(EVENTO_NAO_CUMPRIDO, {"falta": falta})
             escolhido = assunto_escolhido(objetivo, texto)
+            perguntado = passo_perguntado(objetivo, texto)
         self._assunto_escolhido = escolhido
         # spec 067: a IA perguntou uma alternativa; o preferido nao foi perguntado e volta no turno
-        # seguinte (nome e uso voltam sozinhos: seguem sem a marca de "perguntado")
+        # seguinte (nome e uso voltam sozinhos: seguem sem a marca de "perguntado"); o passo de
+        # fato perguntado (a alternativa ou o preferido) ganha a marca
         alternativa = escolhido is not None and escolhido is not objetivo.passo
         estado = self._estado
-        if objetivo.passo is Passo.NOME and not estado.nome_perguntado and not alternativa:
+        if perguntado is Passo.NOME and not estado.nome_perguntado:
             await self._aplicar_estado(replace(estado, nome_perguntado=True))
-        elif objetivo.passo is Passo.USO and not estado.uso_perguntado and not alternativa:
+        elif perguntado is Passo.USO and not estado.uso_perguntado:
             await self._aplicar_estado(replace(estado, uso_perguntado=True))
         # o passo que perdeu para o nome (ou o concorrente) fica para o proximo turno; cumprido
         # ou substituido por outro passo, cai (EQ-389)
