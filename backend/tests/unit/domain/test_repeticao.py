@@ -148,6 +148,19 @@ def test_pergunta_sobre_a_condicao_nao_e_ignorada(fala: str) -> None:
     assert ignoradas([A.CONDICAO], [fala]) == ()
 
 
+@pytest.mark.parametrize(
+    "fala",
+    ["quais tem disponível?", "quais cores tem?", "tem de quanto?", "que cores tem disponíveis?"],
+)
+@pytest.mark.parametrize("assunto", [A.COR, A.CAPACIDADE])
+def test_pergunta_das_opcoes_nao_deixa_a_cor_nem_a_capacidade_ignoradas(
+    assunto: A, fala: str
+) -> None:
+    """Caso real de 2026-12-19: a IA perguntou a cor, o cliente devolveu "quais tem
+    disponivel?" e o codigo gravou "tanto faz" para a cor."""
+    assert ignoradas([assunto], [fala]) == ()
+
+
 def test_condicao_sem_resposta_nem_pergunta_continua_ignorada() -> None:
     assert ignoradas([A.CONDICAO], ["passa a visão"]) == (A.CONDICAO,)
 

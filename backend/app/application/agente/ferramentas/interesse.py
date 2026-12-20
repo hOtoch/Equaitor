@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import replace
+from decimal import Decimal
 from typing import Any
 
-from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
+from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta, RecusaDeNegocio
 from app.application.agente.estado import EstadoAtendimento
+from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
 from app.domain.catalogo import inferir_marca
+from app.domain.escolha import Parecido
 from app.domain.estoque import (
     Condicao,
     ModeloForaDoEstoque,
@@ -34,6 +38,10 @@ from ._comum import (
     _texto_obrigatorio,
     _texto_opcional,
     _txt,
+)
+from .prova_escolha import (
+    escolha_do_turno,
+    provar_interesse,
 )
 
 
@@ -154,18 +162,30 @@ def preferencias_do_turno(
     capacidade: Capacidade | None,
     cor: str | None,
     bateria_minima: int | None = None,
+    *,
+    so_com_a_fala: bool = False,
 ) -> frozenset[CampoPreferencia]:
     """Campos "tanto faz" deste turno: os da ficha + os do modelo + os que o codigo achou na fala.
 
     `capacidade`, `cor` e `bateria_minima` sao os valores EXPLICITOS da chamada: o que o cliente
     ou o modelo escolheu de fato vence o "tanto faz".
+
+    `so_com_a_fala` (spec 069): com fala, o "tanto faz" que a IA mandou so vale se a fala mostra
+    (caso real de 2026-12-19: "quais tem disponivel?" virou "tanto faz" da cor); sem fala (eval,
+    teste), como antes. O `registrar_interesse` liga; o `consultar_estoque` liga na T3 (EQ-530).
     """
     atual = ficha.interesse if ficha.interesse.modelo == modelo else InteresseInformado()
     da_entrada = _campos_da_entrada(entrada)
+    fala = ctx.fala_do_cliente
+    entrada_provada = (
+        da_entrada
+        if fala is None or not so_com_a_fala
+        else {c for c in da_entrada if sem_preferencia_em(fala, c)}
+    )
     # o "tanto faz" solto so e atribuido pelo codigo quando o modelo nao disse de que campo era
     # (spec 037: com a condicao no meio, ele atribuiria a cor a um "tanto faz" da condicao)
     da_fala = _campos_da_fala(ctx.fala_do_cliente, atual, capacidade, cor, solto=not da_entrada)
-    prefs = {*atual.sem_preferencia, *da_entrada, *da_fala}
+    prefs = {*atual.sem_preferencia, *entrada_provada, *da_fala}
     if capacidade is not None:
         prefs.discard(CampoPreferencia.CAPACIDADE)
     if cor is not None:
@@ -294,10 +314,59 @@ def _e_o_aparelho_dele(modelo: ModeloAparelho, estado: EstadoAtendimento, fala: 
     return bool(fala) and any(_termos(a) == termos for a in aparelhos_do_cliente(fala or ""))
 
 
+def _instrucao(rotulos: Sequence[str]) -> str:
+    """O que ficou de fora, como fato (sem ordem de forma: a pergunta vem do objetivo do turno;
+    `test_sem_ordem_de_forma` proibe "pergunte" na saida das ferramentas)."""
+    return (
+        f"O cliente ainda não escolheu: {', '.join(rotulos)}. Não presuma: responda o que ele "
+        "perguntou e só registre depois que ele escolher."
+    )
+
+
+def _preco(valor: Decimal) -> str:
+    return str(Dinheiro(valor))
+
+
+async def _precos_do_modelo(modelo: str, ctx: ContextoFerramentas) -> list[Decimal] | None:
+    """Os precos a vista (sem repetir, do menor ao maior) do modelo, so o que tem unidade; None
+    se o estoque nao respondeu."""
+    try:
+        itens = await ctx.estoque.buscar(ctx.loja_id, ModeloAparelho.de(modelo))
+    except EstoqueIndisponivel:
+        return None
+    alvo = modelo.lower()
+    return sorted(
+        {i.preco_pix.valor for i in itens if i.disponivel and i.modelo.nome.lower() == alvo}
+    )
+
+
+async def _recusar_parecido(parecido: Parecido, ctx: ContextoFerramentas) -> RecusaDeNegocio:
+    """O cliente disse "iPhone 16" e a IA tinha recomendado o "iPhone 16e": nao e o mesmo
+    aparelho; a IA pergunta qual dos dois ele quer, com o preco de cada um (spec 069)."""
+    oferecido = parecido.oferecido
+    do_oferecido = f"{oferecido.modelo} ({_preco(oferecido.preco_pix)} no Pix)"
+    precos = await _precos_do_modelo(parecido.citado, ctx)
+    if precos is None:
+        do_citado = f"o preço do {parecido.citado} você vê no consultar_estoque"
+    elif precos:
+        a_partir = "a partir de " if len(precos) > 1 else ""
+        do_citado = f"o {parecido.citado} custa {a_partir}{_preco(precos[0])} no Pix"
+    else:
+        do_citado = f"a loja não tem o {parecido.citado} no estoque"
+    return RecusaDeNegocio(
+        f"O cliente disse '{parecido.citado}', mas o aparelho que você recomendou foi o "
+        f"{do_oferecido}; {do_citado}. São modelos diferentes: não registre nenhum dos dois. "
+        f"Ele precisa dizer qual dos dois quer: mostre os dois, com o preço de cada um."
+    )
+
+
 async def _registrar_interesse(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
     texto_modelo = _texto_obrigatorio(entrada, "modelo")
+    escolha = escolha_do_turno(estado, ctx)
+    if isinstance(escolha, Parecido):
+        raise await _recusar_parecido(escolha, ctx)
     resolucao = resolver_modelo(texto_modelo, await _modelos_em_estoque(ctx))
     if isinstance(resolucao, ModeloForaDoEstoque):
         return await _nao_tem_o_modelo(texto_modelo, estado, ctx)
@@ -311,11 +380,24 @@ async def _registrar_interesse(
     capacidade = _capacidade_opcional(entrada)
     cor = _texto_opcional(entrada, "cor")
     condicao = _condicao_opcional(entrada)
-    prefs = preferencias_do_turno(entrada, estado.ficha, ctx, modelo, capacidade, cor)
+    provado = provar_interesse(modelo, capacidade, condicao, cor, estado, ctx)
+    if provado.modelo is None:  # o cliente nao escolheu o aparelho: so orcamento e uso entram
+        ficha = com_orcamento_e_uso(estado.ficha, entrada)
+        conteudo: dict[str, Any] = {"status": "ok", **faltas_da_ficha(ficha)}
+        conteudo["nao_registrado"] = list(provado.nao_registrado)
+        conteudo["instrucao"] = _instrucao(provado.nao_registrado)
+        return _Saida(conteudo, replace(estado, ficha=ficha))
+    capacidade, cor, condicao = provado.capacidade, provado.cor, provado.condicao
+    prefs = preferencias_do_turno(
+        entrada, estado.ficha, ctx, modelo, capacidade, cor, so_com_a_fala=True
+    )
     ficha, mudou = _aplicar_interesse(estado.ficha, modelo, capacidade, cor, condicao, prefs)
     ficha = com_orcamento_e_uso(ficha, entrada)
     novo = replace(estado, ficha=ficha, estoque_consultado=estado.estoque_consultado and not mudou)
-    conteudo: dict[str, Any] = {"status": "ok", **faltas_da_ficha(ficha)}
+    conteudo = {"status": "ok", **faltas_da_ficha(ficha)}
+    if provado.nao_registrado:
+        conteudo["nao_registrado"] = list(provado.nao_registrado)
+        conteudo["instrucao"] = _instrucao(provado.nao_registrado)
     if novo.ficha.interesse.sku_estoque_confirmado is None:
         conteudo["proximo_passo"] = "Chame consultar_estoque para ver as opções disponíveis."
     return _Saida(conteudo, novo)

@@ -246,18 +246,39 @@ def _perguntou_da_condicao(falas: Sequence[str]) -> bool:
     return any(_CONDICAO.search(n) is not None and _e_pergunta(n) for n in normais)
 
 
+_PERGUNTA_DAS_OPCOES = re.compile(
+    r"\bquais\b.*\b(tem|temos|tinha|disponiv\w*|cores?|capacidades?|opcoes|opcao|gb|gigas?)\b|"
+    r"\b(que|quais) (cores?|capacidades?|tamanhos?|opcoes|memorias?)\b|"
+    r"\btem de quanto\b|\bde quanto (tem|temos)\b|\bcores? (tem|temos|disponiv\w*)\b|"
+    r"\b(tem|temos) (em )?(que|quais|outr[ao]s?) (cores?|capacidades?)\b|\bdisponiv\w*"
+)
+
+
+def _perguntou_das_opcoes(falas: Sequence[str]) -> bool:
+    """Alguma fala pergunta que opcoes existem ("quais tem disponivel?", "quais cores tem?", "tem
+    de quanto?"): nao escolhe cor nem capacidade, mas tambem nao ignora a pergunta."""
+    normais = [_normalizar(f) for f in falas]
+    return any(_PERGUNTA_DAS_OPCOES.search(n) is not None and _e_pergunta(n) for n in normais)
+
+
 def ignoradas(
     anteriores: Sequence[AssuntoPergunta], falas: Sequence[str]
 ) -> tuple[AssuntoPergunta, ...]:
     """Perguntados na ultima resposta da IA e nao respondidos nas falas deste turno. A pergunta da
     condicao que o cliente devolveu com uma pergunta sobre ela nao conta como ignorada (nem como
-    "tanto faz"): a IA responde e repete a pergunta (regressao de 2026-12-16)."""
+    "tanto faz"): a IA responde e repete a pergunta (regressao de 2026-12-16). Vale o mesmo para a
+    cor e a capacidade quando ele pergunta que opcoes existem ("quais tem disponivel?"; caso real
+    de 2026-12-19, spec 069)."""
     nao_respondidos: list[AssuntoPergunta] = []
     for assunto in anteriores:
         if assunto in nao_respondidos or respondeu(assunto, falas):
             continue
         if assunto is AssuntoPergunta.CONDICAO and _perguntou_da_condicao(falas):
             continue  # o cliente nao escolheu, mas tambem nao ignorou: perguntou dela
+        if assunto in (AssuntoPergunta.COR, AssuntoPergunta.CAPACIDADE) and _perguntou_das_opcoes(
+            falas
+        ):
+            continue  # perguntou que opcoes existem: a IA responde e repete a pergunta
         nao_respondidos.append(assunto)
     return tuple(nao_respondidos)
 
