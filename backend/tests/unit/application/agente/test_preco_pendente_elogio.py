@@ -87,7 +87,8 @@ async def test_regressao_2026_12_11_a_data_chega_e_o_valor_sai() -> None:
     assert "O cliente pediu o preço antes e ainda não recebeu" in nota_de_entrada
     nota_de_reescrita = _texto_da(c.llm.chamadas[3].mensagens[-1])
     assert nota_de_reescrita.startswith("[Sistema]") and "consultar_preco" in nota_de_reescrita
-    assert ("reescrita_pedida", {"faltas": ["preco_pedido"]}) in _eventos(c)
+    # spec 067: a troca tambem era fora do conjunto (o objetivo era o nome, sem preco dito)
+    assert ("reescrita_pedida", {"faltas": ["preco_pedido", "objetivo"]}) in _eventos(c)
     valor = next(
         r["preco_pix"]
         for m in c.llm.chamadas[4].mensagens

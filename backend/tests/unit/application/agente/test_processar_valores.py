@@ -25,9 +25,9 @@ from .apoio_processar import (
 )
 
 RESERVA = "O iPhone 15 128GB lacrado sai por *R$ 4.199,00* à vista no Pix, ou 12x de R$ 399,90."
-CERTO = "Sai por R$ 4.199,00 no Pix, ou 12x de R$ 399,90. Qual cor você prefere?"
-ERRADO = "Sai por R$ 4.200,00 no Pix, ou 12x de R$ 400,00. Qual cor você prefere?"
-OUTRO_ERRADO = "Fica em R$ 4.150,00 no Pix. Qual cor você prefere?"
+CERTO = "Sai por R$ 4.199,00 no Pix, ou 12x de R$ 399,90. Quer ver mais detalhes?"
+ERRADO = "Sai por R$ 4.200,00 no Pix, ou 12x de R$ 400,00. Quer ver mais detalhes?"
+OUTRO_ERRADO = "Fica em R$ 4.150,00 no Pix. Quer ver mais detalhes?"
 
 
 class _CatalogoDePreco(CatalogoFerramentas):
@@ -62,7 +62,7 @@ async def test_erra_o_valor_duas_vezes_sai_a_reserva_com_a_pergunta_da_ia() -> N
     c = await _cenario(ERRADO, OUTRO_ERRADO)
     await c.turno("quanto custa o iPhone 15 128GB lacrado?")
 
-    assert c.canal.textos == [f"{RESERVA} Qual cor você prefere?"]
+    assert c.canal.textos == [f"{RESERVA} Quer ver mais detalhes?"]
     eventos = _eventos(c)
     # spec 065 (EQ-503): o preco pedido tambem cobra o Pix e a parcela exatos
     assert ("reescrita_pedida", {"faltas": ["preco_pedido", "valores"]}) in eventos
@@ -109,8 +109,8 @@ async def test_acerta_de_primeira_nao_pede_reescrita() -> None:
 async def test_valor_do_cliente_grava_no_estado_e_passa_no_turno_seguinte() -> None:
     c = await criar_cenario(
         [
-            texto("Entendi, com R$ 4.000,00 dá para olhar o iPhone 13. Qual cor você prefere?"),
-            texto("Dentro dos seus R$ 4.000,00 temos o iPhone 13. Qual cor você prefere?"),
+            texto("Entendi, com R$ 4.000,00 dá para olhar o iPhone 13. Quer ver mais detalhes?"),
+            texto("Dentro dos seus R$ 4.000,00 temos o iPhone 13. Quer ver mais detalhes?"),
         ],
         ganchos=ganchos_padrao_sem_abertura(),
     )
