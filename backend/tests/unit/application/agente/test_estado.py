@@ -292,3 +292,23 @@ def test_estado_antigo_le_pedidos_sem_valor_como_zero() -> None:
     antigo.pop("pedido_valor_modelo")
     lido = EstadoAtendimento.de_dict(antigo)
     assert (lido.pedidos_sem_valor, lido.pedido_valor_modelo) == (0, None)
+
+
+def test_oferecidos_vao_e_voltam_no_json_e_estado_antigo_le_vazio() -> None:
+    """Spec 069 (EQ-528): os aparelhos que a recomendacao ofereceu vivem no JSON do estado."""
+    oferecido = {
+        "sku": "IP16E-128-BRA",
+        "modelo": "iPhone 16e",
+        "capacidade_gb": 128,
+        "condicao": "novo",
+        "cor": "Branco",
+        "preco_pix": "3609.05",
+        "posicao": 1,
+    }
+    estado = EstadoAtendimento(oferecidos=(oferecido,))
+    volta = EstadoAtendimento.de_dict(json.loads(json.dumps(estado.para_dict())))
+    assert volta.oferecidos == (oferecido,)
+    antigo = EstadoAtendimento().para_dict()
+    antigo.pop("oferecidos")
+    assert EstadoAtendimento.de_dict(antigo).oferecidos == ()
+    assert EstadoAtendimento().oferecidos == ()

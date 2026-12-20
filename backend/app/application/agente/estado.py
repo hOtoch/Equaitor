@@ -192,6 +192,10 @@ class EstadoAtendimento:
     """A unica opcao que o `consultar_estoque` ofereceu: `{"sku", "rodada"}`. Um aceite curto
     ("pode ser", "sim") numa rodada seguinte confirma esse sku, mesmo que a LLM chame a consulta
     de novo em vez de `confirmar_item` (caso real de 2026-12-19)."""
+    # --- escolha do cliente (spec 069, EQ-528): com padrao, estado antigo le igual ---
+    oferecidos: tuple[dict[str, Any], ...] = ()
+    """Os aparelhos que a ULTIMA recomendacao ofereceu, na ordem da lista (principal, acima, abaixo;
+    `domain/escolha.Oferecido` serializado). So a fala que escolhe um deles prova o aparelho."""
 
     def para_dict(self) -> dict[str, Any]:
         return {
@@ -261,6 +265,7 @@ class EstadoAtendimento:
             "pedido_valor_modelo": self.pedido_valor_modelo,
             "marca_pedida": self.marca_pedida,
             "oferta_unica": self.oferta_unica,
+            "oferecidos": [dict(o) for o in self.oferecidos],
         }
 
     @classmethod
@@ -336,6 +341,7 @@ class EstadoAtendimento:
             pedido_valor_modelo=dados.get("pedido_valor_modelo") or None,
             marca_pedida=dados.get("marca_pedida") or None,
             oferta_unica=dados.get("oferta_unica") or None,
+            oferecidos=tuple(dict(o) for o in dados.get("oferecidos") or ()),
         )
 
 

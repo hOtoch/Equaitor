@@ -17,6 +17,7 @@ from app.application.agente.ferramentas import CatalogoFerramentas
 from app.application.agente.turno import ContextoTurno, marca_pedida
 from app.application.config.entradas import EntradaLinhaEstoque
 from app.application.config.modelos import PerfilLoja
+from app.domain.escolha import Oferecido
 from app.domain.estoque import Condicao
 from app.domain.valores import Dinheiro, ModeloAparelho
 from app.infra.seed_data.estoque import ESTOQUE as ESTOQUE_SEED
@@ -878,3 +879,49 @@ async def test_condicao_da_entrada_vence_a_da_ficha() -> None:
     r = await amb.rodar("recomendar_aparelho", entrada, estado)
     assert not r.erro, r.conteudo
     assert '"seminovo"' not in _json(r.conteudo)
+
+
+# --- aparelhos oferecidos (spec 069, EQ-528) ----------------------------------------------------
+
+
+async def test_recomendacao_grava_os_oferecidos_na_ordem_da_instrucao() -> None:
+    """Principal, acima e abaixo, nessa ordem, com a posicao 1..n (caso real de 2026-12-19: o
+    "primeiro" e o aparelho que a IA listou primeiro)."""
+    amb = await _amb()
+    r = await amb.rodar("recomendar_aparelho", {"orcamento_max": "R$ 2.500", "uso": "fotos"}, VAZIO)
+    oferecidos = [Oferecido.de_dict(d) for d in r.estado.oferecidos]
+    assert [(o.sku, o.posicao) for o in oferecidos] == [
+        ("IP13-128-PRETO", 1),
+        ("IP13-256", 2),
+        ("IP12-128", 3),
+    ]
+    principal = oferecidos[0]
+    assert (principal.modelo, principal.capacidade_gb, principal.condicao, principal.cor) == (
+        "iPhone 13",
+        128,
+        Condicao.SEMINOVO,
+        "Preto",
+    )
+    assert principal.preco_pix == Decimal("2499.00")
+
+
+async def test_nova_recomendacao_substitui_os_oferecidos() -> None:
+    amb = await _amb()
+    r1 = await amb.rodar("recomendar_aparelho", {"orcamento_max": "R$ 2.500"}, VAZIO)
+    r2 = await amb.rodar("recomendar_aparelho", {"orcamento_max": "R$ 5.000"}, r1.estado)
+    assert {d["sku"] for d in r2.estado.oferecidos} != {d["sku"] for d in r1.estado.oferecidos}
+    assert [d["posicao"] for d in r2.estado.oferecidos] == list(
+        range(1, len(r2.estado.oferecidos) + 1)
+    )
+
+
+async def test_recomendacao_sem_orcamento_nao_mexe_nos_oferecidos() -> None:
+    amb = await _amb()
+    r1 = await amb.rodar("recomendar_aparelho", {"orcamento_max": "R$ 2.500"}, VAZIO)
+    r2 = await amb.rodar(
+        "recomendar_aparelho",
+        {"orcamento_max": None},
+        replace(r1.estado, ficha=r1.estado.ficha.com(orcamento_max=None)),
+    )
+    assert r2.conteudo["status"] == "precisa_orcamento"
+    assert r2.estado.oferecidos == r1.estado.oferecidos
