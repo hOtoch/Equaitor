@@ -115,3 +115,4 @@ snapshots: T3 · `estado.py`: ninguém (o campo já existe).
 |---|---|
 | 2026-12-19 | Rascunho inicial |
 | 2026-12-19 | Tech-spec aprovada pelo dono |
+| 2026-12-19 | Onda 1 (EQ-521): ordem natural das alternativas e do classificador = CAPACIDADE, CONDICAO, COR, DATA, TROCA, PAGAMENTO_TIPO, USO, NOME (como o exemplo do PRD: "Capacidade → data, nome"); USO perto do fim para "para que eu te passe o valor" não virar uso; NOME só com "seu nome", "te chamar", "lhe chamar", "se chama" (sem "como posso"); alternativas respeitam `pular` e `ja_resolvido`; perguntas-modelo das alternativas sem a justificativa do preço; linha do objetivo "Ou, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só nesta resposta): ..." só quando há alternativas (turnos sem alternativas com texto idêntico) |
