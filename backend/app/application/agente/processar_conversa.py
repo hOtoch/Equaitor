@@ -50,6 +50,7 @@ from app.application.agente.turno import (
 from app.application.agente.turno.invariante import motivo_sem_resposta
 from app.application.agente.turno.objetivo import (
     EVENTO_NAO_CUMPRIDO,
+    assunto_escolhido,
     candidato_da_ferramenta,
     candidato_para_o_estado,
     falta_do_objetivo,
@@ -410,6 +411,9 @@ class _Turno:
         """O que os ganchos `antes` souberam do proximo passo (spec 052)."""
         self._candidatos_ferramentas: list[Candidato] = []
         """O que cada ferramenta da rodada sabe do proximo passo, na ordem em que rodaram."""
+        self._assunto_escolhido: Passo | None = None
+        """Spec 067: o passo (o preferido ou uma alternativa) de que a pergunta da resposta
+        entregue trata; None sem pergunta reconhecida. Vai para o rastro."""
         self._objetivo: Objetivo | None = None
         """O objetivo do turno em vigor: recalculado depois de cada ferramenta (spec 052)."""
         """O texto (ja limpo) e a mensagem da IA que falharam num verificador, enquanto a
@@ -520,6 +524,10 @@ class _Turno:
                     "modo": o.modo.value,
                     "motivo": None if o.motivo is None else o.motivo.value,
                     "pergunta_opcional": o.pergunta_opcional,
+                    "alternativas": [a.passo.value for a in o.alternativas],
+                    "assunto_escolhido": (
+                        None if self._assunto_escolhido is None else self._assunto_escolhido.value
+                    ),
                 },
             )
         )
@@ -992,20 +1000,32 @@ class _Turno:
         objetivo = self._objetivo
         if objetivo is None:
             return
+        escolhido: Passo | None = None
         if not pronta and not e_mensagem_pronta(texto, self._ferramentas):
-            falta = falta_do_objetivo(objetivo, texto)
+            falta = falta_do_objetivo(objetivo, texto, self._textos)
             if falta is not None:
                 await self._evento(EVENTO_NAO_CUMPRIDO, {"falta": falta})
+            escolhido = assunto_escolhido(objetivo, texto)
+        self._assunto_escolhido = escolhido
+        # spec 067: a IA perguntou uma alternativa; o preferido nao foi perguntado e volta no turno
+        # seguinte (nome e uso voltam sozinhos: seguem sem a marca de "perguntado")
+        alternativa = escolhido is not None and escolhido is not objetivo.passo
         estado = self._estado
-        if objetivo.passo is Passo.NOME and not estado.nome_perguntado:
+        if objetivo.passo is Passo.NOME and not estado.nome_perguntado and not alternativa:
             await self._aplicar_estado(replace(estado, nome_perguntado=True))
-        elif objetivo.passo is Passo.USO and not estado.uso_perguntado:
+        elif objetivo.passo is Passo.USO and not estado.uso_perguntado and not alternativa:
             await self._aplicar_estado(replace(estado, uso_perguntado=True))
         # o passo que perdeu para o nome (ou o concorrente) fica para o proximo turno; cumprido
         # ou substituido por outro passo, cai (EQ-389)
-        adiado = candidato_para_o_estado(objetivo.adiado)
-        if adiado != self._estado.passo_adiado:
-            await self._aplicar_estado(replace(self._estado, passo_adiado=adiado))
+        adiado = objetivo.adiado
+        if alternativa and objetivo.passo not in (Passo.NOME, Passo.USO):
+            candidatos = (*self._candidatos_antes, *self._candidatos_ferramentas)
+            adiado = Candidato(
+                objetivo.passo, origem_do_objetivo(objetivo, candidatos), dict(objetivo.detalhe)
+            )
+        adiado_no_estado = candidato_para_o_estado(adiado)
+        if adiado_no_estado != self._estado.passo_adiado:
+            await self._aplicar_estado(replace(self._estado, passo_adiado=adiado_no_estado))
 
     async def _ler_voz(self, loja_id: UUID) -> PerfilAtendimento | None:
         """O perfil de atendimento em vigor, lido a cada turno; sem ele (ou se a leitura falhar)

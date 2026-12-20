@@ -8,11 +8,24 @@ pontas no turno:
 - `montar_situacao`: junta o que o turno sabe (ficha, nome, ritmo da voz, assuntos ignorados, os
   candidatos dos ganchos e das ferramentas) na `SituacaoTurno` do decisor;
 - `falta`: o verificador (spec 017) do objetivo final da rodada. Sem a pergunta que o objetivo
-  cobra, ou com pergunta onde ele a proibe, a IA reescreve a resposta uma vez. O codigo NUNCA cola
+  cobra, com pergunta onde ele a proibe, ou (spec 067) com pergunta sobre um assunto livre que nao
+  e o preferido nem uma das alternativas, a IA reescreve a resposta uma vez. O codigo NUNCA cola
   nem corta a pergunta (a colagem da spec 016 acabou): se a reescrita nao resolver, a resposta sai
   como a IA escreveu e o turno grava o evento `objetivo_nao_cumprido`.
 
 O verificador le o objetivo em `ContextoTurno.objetivo`, posto pelo laco do turno.
+
+Spec 067 (EQ-522): o conjunto permitido e {preferido} + alternativas. `assunto_da_pergunta` (so
+palavras) reconhece o assunto da ULTIMA pergunta real da resposta; assunto nao reconhecido passa. A
+checagem so age onde o classificador nao se confunde:
+
+- o preferido e um passo livre (`PASSOS_LIVRES`). Nos passos fixos a pergunta da IA traz palavras
+  de outro assunto: `DATA_RETORNO` ("Quando posso voltar a falar com voce?" casaria DATA), o
+  `ENTREGA`/`FICHA_CORRETA` ("dia", "cor"), `USADO_CAPACIDADE` ("capacidade do seu usado"), as
+  opcoes do estoque ("o preto de 256 GB ou o azul?"). Neles a ordem ja vem das travas do decisor;
+- nao ha mensagem pronta (o laco nunca a confere) nem pergunta proibida (`PERGUNTA_PROIBIDA`);
+- o assunto nao foi trazido pelo proprio cliente nas falas do turno: se ele perguntou da troca, a
+  IA responder e perguntar da troca nao e fugir do passo.
 """
 
 from __future__ import annotations
@@ -23,6 +36,7 @@ from typing import Any, Final
 from app.application.agente.estado import EstadoAtendimento, estilo_da_resposta
 from app.application.agente.turno.tipos import ContextoTurno
 from app.domain.abertura import e_pergunta_de_cumprimento
+from app.domain.assunto_pergunta import assunto_da_pergunta
 from app.domain.estilo import EstiloTurno
 from app.domain.ficha import Pendencia
 from app.domain.nome_cliente import primeiro_nome_do_perfil
@@ -35,6 +49,7 @@ from app.domain.perguntas_resposta import (
     tem_interrogacao,
 )
 from app.domain.proximo_passo import (
+    PASSOS_LIVRES,
     Candidato,
     MotivoSemPergunta,
     Objetivo,
@@ -52,6 +67,18 @@ EVENTO_NAO_CUMPRIDO: Final = "objetivo_nao_cumprido"
 SEM_PERGUNTA: Final = "sem_pergunta"
 DUAS_PERGUNTAS: Final = "duas_perguntas"
 PERGUNTA_PROIBIDA: Final = "pergunta_proibida"
+FORA_DO_CONJUNTO: Final = "fora_do_conjunto"
+
+_ASSUNTO_EM_PALAVRAS: Final[dict[Passo, str]] = {
+    Passo.NOME: "o nome do cliente",
+    Passo.USO: "o uso do aparelho",
+    Passo.DATA: "a data da compra",
+    Passo.CAPACIDADE: "a capacidade",
+    Passo.CONDICAO: "novo ou seminovo",
+    Passo.COR: "a cor",
+    Passo.TROCA: "a troca",
+    Passo.PAGAMENTO_TIPO: "a forma de pagamento",
+}
 
 _ASSUNTO_DA_PENDENCIA: Final[dict[Pendencia, AssuntoPergunta]] = {
     Pendencia.APARELHO_CAPACIDADE: AssuntoPergunta.CAPACIDADE,
@@ -167,6 +194,14 @@ def _pergunta_livre(
     return do_passo is None or do_passo.detalhe.get("motivo") != "preco"
 
 
+def _preco_dito(estado: EstadoAtendimento) -> bool:
+    """Spec 067: o preco ja saiu ao cliente. O sinal mais fiel do estado e `preco_mostrado` (gravado
+    pelo `consultar_preco` quando o valor exato vai para a resposta; o turno do preco ja conta, a
+    troca e o pagamento sao a pergunta natural logo depois dele) ou a proposta apresentada.
+    `valores_ditos` nao serve: guarda qualquer R$ dito, tambem o orcamento do cliente repetido."""
+    return estado.preco_mostrado is not None or estado.proposta_apresentada
+
+
 def montar_situacao(
     ctx: ContextoTurno, estado: EstadoAtendimento, candidatos: Sequence[Candidato]
 ) -> SituacaoTurno:
@@ -193,6 +228,7 @@ def montar_situacao(
         pedido_confirmado=estado.pedido_confirmado,
         pedido_pendente=estado.pedido_antes_do_nome,
         pergunta_livre=_pergunta_livre(ctx, estado, candidatos),
+        preco_dito=_preco_dito(estado),
     )
 
 
@@ -214,9 +250,42 @@ def perguntas_reais(texto: str) -> list[str]:
     return [p for p in perguntas_da_resposta(texto) if not e_pergunta_de_cumprimento(p)]
 
 
-def falta_do_objetivo(objetivo: Objetivo, texto: str) -> str | None:
-    """O que a resposta nao cumpriu do objetivo (`SEM_PERGUNTA`, `PERGUNTA_PROIBIDA` ou
-    `DUAS_PERGUNTAS`); None se cumpriu. Confere so a quantidade de perguntas, nao as palavras."""
+def _assunto_fora_do_conjunto(
+    objetivo: Objetivo, reais: Sequence[str], textos_do_cliente: Sequence[str]
+) -> Passo | None:
+    """O assunto livre da ultima pergunta real, se ele nao e o preferido nem uma alternativa."""
+    if objetivo.passo not in PASSOS_LIVRES or not reais:
+        return None
+    assunto = assunto_da_pergunta(reais[-1])
+    if assunto is None:
+        return None
+    permitidos = {objetivo.passo, *(a.passo for a in objetivo.alternativas)}
+    if assunto in permitidos:
+        return None
+    if any(assunto_da_pergunta(t) is assunto for t in textos_do_cliente):
+        return None  # o cliente trouxe o assunto: responder perguntando sobre ele e natural
+    return assunto
+
+
+def assunto_escolhido(objetivo: Objetivo, texto: str) -> Passo | None:
+    """O assunto da ultima pergunta real da resposta quando e o do preferido ou o de uma
+    alternativa (spec 067); None sem pergunta, com assunto nao reconhecido ou fora do conjunto, e
+    com preferido fixo (so os passos livres tem conjunto)."""
+    if objetivo.passo not in PASSOS_LIVRES:
+        return None
+    reais = perguntas_reais(texto)
+    assunto = assunto_da_pergunta(reais[-1]) if reais else None
+    permitidos = {objetivo.passo, *(a.passo for a in objetivo.alternativas)}
+    return assunto if assunto in permitidos else None
+
+
+def falta_do_objetivo(
+    objetivo: Objetivo, texto: str, textos_do_cliente: Sequence[str] = ()
+) -> str | None:
+    """O que a resposta nao cumpriu do objetivo (`SEM_PERGUNTA`, `PERGUNTA_PROIBIDA`,
+    `DUAS_PERGUNTAS` ou, spec 067, `FORA_DO_CONJUNTO`); None se cumpriu. Confere a quantidade de
+    perguntas e o assunto reconhecido da pergunta (so com passo livre e assunto que o cliente nao
+    trouxe), nao as palavras. `textos_do_cliente`: as falas do turno."""
     if not texto.strip():
         return None
     reais = perguntas_reais(texto)
@@ -226,6 +295,8 @@ def falta_do_objetivo(objetivo: Objetivo, texto: str) -> str | None:
         return SEM_PERGUNTA
     if mais_de_uma_pergunta(texto):
         return DUAS_PERGUNTAS
+    if _assunto_fora_do_conjunto(objetivo, reais, textos_do_cliente) is not None:
+        return FORA_DO_CONJUNTO
     return None
 
 
@@ -243,6 +314,15 @@ def _nota_pergunta_proibida() -> str:
     )
 
 
+def _nota_fora_do_conjunto(objetivo: Objetivo, assunto: Passo) -> str:
+    permitidos = [objetivo.passo, *(a.passo for a in objetivo.alternativas)]
+    em_palavras = " ou ".join(_ASSUNTO_EM_PALAVRAS[p] for p in permitidos)
+    return (
+        f"a sua pergunta é sobre {_ASSUNTO_EM_PALAVRAS[assunto]}, que ainda não é a hora. "
+        f"Faça uma única pergunta, sobre {em_palavras}, e mantenha o resto do que já disse"
+    )
+
+
 async def falta(
     ctx: ContextoTurno,
     estado: EstadoAtendimento,
@@ -250,14 +330,18 @@ async def falta(
     resultados: Sequence[dict[str, Any]],
 ) -> str | None:
     """Verificador (spec 017): a nota do que a resposta nao cumpriu do objetivo do turno (pergunta
-    que faltou ou pergunta onde ela e proibida); a IA reescreve a resposta, uma vez. A contagem
-    de perguntas a mais e do verificador `uma_pergunta`."""
+    que faltou, pergunta onde ela e proibida ou, spec 067, pergunta sobre um assunto livre fora do
+    conjunto permitido); a IA reescreve a resposta, uma vez. A contagem de perguntas a mais e do
+    verificador `uma_pergunta`."""
     objetivo = ctx.objetivo
     if objetivo is None:
         return None
-    achada = falta_do_objetivo(objetivo, texto)
+    achada = falta_do_objetivo(objetivo, texto, ctx.textos)
     if achada == SEM_PERGUNTA:
         return _nota_sem_pergunta(objetivo)
     if achada == PERGUNTA_PROIBIDA:
         return _nota_pergunta_proibida()
+    if achada == FORA_DO_CONJUNTO:
+        assunto = _assunto_fora_do_conjunto(objetivo, perguntas_reais(texto), ctx.textos)
+        return None if assunto is None else _nota_fora_do_conjunto(objetivo, assunto)
     return None
