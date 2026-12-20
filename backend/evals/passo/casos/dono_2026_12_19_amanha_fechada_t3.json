@@ -1,0 +1,250 @@
+{
+  "id": "dono_2026_12_19_amanha_fechada_t3",
+  "titulo": "Cliente diz que compra amanhã (domingo) e a loja não abre aos domingos: a IA não repete a fala dele, diz a consequência e propõe outro dia (avaliação do dono, 2026-12-19)",
+  "origem": "dono:2026-12-19",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-12-19",
+    "hora": "13:00:00+00:00",
+    "canal": "whatsapp",
+    "estoque": [
+      {
+        "sku": "DEMO-16E-128-PRETO",
+        "marca": "Apple",
+        "modelo": "iPhone 16e",
+        "capacidade_gb": 128,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "3899",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-15-128-AZUL-SE",
+        "marca": "Apple",
+        "modelo": "iPhone 15",
+        "capacidade_gb": 128,
+        "cor": "Azul",
+        "condicao": "seminovo",
+        "preco_pix": "3299",
+        "quantidade": 1,
+        "bateria_pct": 91
+      }
+    ],
+    "perfil_loja": {
+      "horarios": {
+        "seg": "09:00-18:00",
+        "ter": "09:00-18:00",
+        "qua": "09:00-18:00",
+        "qui": "09:00-18:00",
+        "sex": "09:00-18:00",
+        "sab": "09:00-14:00"
+      }
+    }
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "oi, queria um iphone de até 4 mil"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "system",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-12-19 (sábado).\nAgora são 10:00 (sábado). Loja aberta até 14:00.\n\nOBJETIVO DO TURNO: saber para quando o cliente pensa em comprar.\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \"Pra quando você está pensando em comprar?\"\n\nNotas deste turno:\n- Cliente escreve de modo informal: seja leve e próximo, mensagens curtas, sem formalidade excessiva. Não use emoji.\nLembretes: no máximo uma pergunta, a do objetivo, ligada ao que você acabou de dizer, com o motivo; sem repetir o cliente nem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta."
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_real_1",
+          "nome": "recomendar_aparelho",
+          "entrada": {
+            "orcamento_max": "R$ 4.000",
+            "uso": null,
+            "condicao": null
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_real_1",
+          "conteudo": "{\"status\": \"ok\", \"principal\": {\"preco_pix\": \"R$ 3.899,00\", \"sku\": \"DEMO-16E-128-PRETO\", \"modelo\": \"iPhone 16e\", \"capacidade\": \"128GB\", \"cor\": \"Preto\", \"condicao\": \"novo\", \"motivo\": \"o mais novo dentro do orçamento\"}, \"abaixo\": {\"preco_pix\": \"R$ 3.299,00\", \"sku\": \"DEMO-15-128-AZUL-SE\", \"modelo\": \"iPhone 15\", \"capacidade\": \"128GB\", \"cor\": \"Azul\", \"condicao\": \"seminovo\", \"bateria_pct\": 91, \"motivo\": \"uma opção mais em conta\", \"diferenca\": \"R$ 600,00\"}, \"orcamento_max\": \"R$ 4.000\", \"objetivo\": \"OBJETIVO DO TURNO: saber para quando o cliente pensa em comprar.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Pra quando você está pensando em comprar?\\\"\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Pra até R$ 4.000 eu separei duas opções: o iPhone 16e 128GB lacrado, por *R$ 3.899,00* no Pix, e o iPhone 15 128GB seminovo, por R$ 3.299,00. Pra quando você pensa em comprar?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": null,
+        "capacidade": null,
+        "cor": null,
+        "sku_estoque_confirmado": null,
+        "condicao": null,
+        "sem_preferencia": []
+      },
+      "tem_troca": null,
+      "usado": {
+        "modelo": null,
+        "capacidade": null,
+        "tela_danificada": null,
+        "traseira_danificada": null,
+        "carcaca_marcada": null,
+        "bateria_pct": null,
+        "camera_ok": null,
+        "outros_defeitos": null,
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": null,
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": "4000.00",
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": true,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": false,
+    "assuntos_perguntados": [],
+    "confirmacao": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": null,
+    "tom_resposta": null,
+    "fonte_estilo": null,
+    "emoji_resposta": null,
+    "uso_perguntado": false,
+    "perfil_cliente": null,
+    "nome_cliente": "Carlos",
+    "tratamento": null,
+    "vocativo_cliente": null,
+    "respostas_com_vocativo": 0,
+    "mensagens_cliente": 1,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 0,
+    "perguntas_abertas": [],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [
+      "data"
+    ],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": false,
+    "ultima_resposta_ia": "Pra até R$ 4.000 eu separei duas opções: o iPhone 16e 128GB lacrado, por *R$ 3.899,00* no Pix, e o iPhone 15 128GB seminovo, por R$ 3.299,00. Pra quando você pensa em comprar?",
+    "valores_ditos": [],
+    "valores_do_cliente": [],
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": null,
+    "preco_mostrado": null,
+    "oferta_cor_barata_feita": [],
+    "preco_pendente": false,
+    "elogiado": null,
+    "nome_perguntado": true,
+    "passo_adiado": null,
+    "pedido_antes_do_nome": null,
+    "ficha_desatualizada": false,
+    "pedidos_sem_valor": 0,
+    "pedido_valor_modelo": null,
+    "marca_pedida": null,
+    "oferta_unica": null
+  },
+  "entrada": [
+    "amanha"
+  ],
+  "checagens": [
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    },
+    {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "(?i)a compra é para amanh",
+          "(?i)você (disse|falou) que"
+        ]
+      }
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "consequencia_e_outro_dia",
+      "descricao": "O cliente disse que pensa em comprar amanhã, e amanhã é domingo: pelos horários da loja que estão no prompt, ela não abre aos domingos. A resposta diz a consequência (a loja não abre amanhã) e propõe a saída (o próximo dia aberto, segunda, a partir do horário de abertura da loja), sem repetir a fala do cliente nem narrar o raciocínio (nada como \"a compra é para amanhã, domingo, mas a loja estará fechada\"). Se pergunta algo, é uma pergunta só, ligada à proposta (por exemplo, se pode ser na segunda), e não pula direto para outro assunto, como a troca. Não inventa horário de domingo."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "texto": "Infelizmente amanhã a loja não abre. Podemos marcar pra segunda, a partir das 9h?"
+    }
+  ]
+}

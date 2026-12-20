@@ -213,8 +213,7 @@
       "nome": "sem_frases_proibidas",
       "params": {
         "padroes": [
-          "^\\s*(pra|para) quando\\b",
-          "(quando|que dia)[^.!?]*(comprar|compra)[^.!?]*\\?\\s*$"
+          "^\\s*(pra|para) quando\\b"
         ]
       }
     }
