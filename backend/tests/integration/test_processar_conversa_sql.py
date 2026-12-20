@@ -116,7 +116,7 @@ async def test_fluxo_com_banco_real_e_fake_llm(db_url: str, session: AsyncSessio
                     ChamadaFerramenta("t2", "consultar_estoque", interesse),
                 ]
             ),
-            RespostaRoteirizada(texto="Temos sim! Você vai dar algum aparelho na troca?"),
+            RespostaRoteirizada(texto="Temos sim! Pra quando você pensa em comprar?"),
             RespostaRoteirizada(texto="Fechado, e como pretende pagar?"),
         ]
     )
@@ -129,7 +129,7 @@ async def test_fluxo_com_banco_real_e_fake_llm(db_url: str, session: AsyncSessio
 
     msg = await anext(publicadas)
     # spec 017: o codigo nao cola mais a apresentacao; o texto sai como a IA escreveu
-    assert msg["texto"] == "Temos sim! Você vai dar algum aparelho na troca?"
+    assert msg["texto"] == "Temos sim! Pra quando você pensa em comprar?"
     # as duas entradas viraram UM turno user
     primeiro = llm.chamadas[0].mensagens
     assert [m.papel for m in primeiro] == ["user", "system"]

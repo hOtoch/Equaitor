@@ -73,7 +73,7 @@ async def test_turno_nao_segura_conexao_do_banco_durante_o_llm(
                     ChamadaFerramenta("t2", "consultar_estoque", interesse),
                 ]
             ),
-            RespostaRoteirizada(texto="Temos sim! Você vai dar algum aparelho na troca?"),
+            RespostaRoteirizada(texto="Temos sim! Pra quando você pensa em comprar?"),
         ],
         session,
     )
