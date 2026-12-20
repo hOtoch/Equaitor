@@ -205,3 +205,24 @@ async def test_falta_sem_objetivo_ou_com_assunto_do_conjunto_nao_pede_nada() -> 
     assert await objetivo.falta(_ctx(), EstadoAtendimento(), PERGUNTA_DA_TROCA, ()) is None
     ctx = _ctx(alvo=CAPACIDADE_COM_DATA)
     assert await objetivo.falta(ctx, EstadoAtendimento(), PERGUNTA_DA_DATA, ()) is None
+
+
+# --- passo de fato perguntado (doc-sync do PR da spec 067) ---------------------------------------
+
+
+def test_alternativa_uso_perguntada_e_o_passo_perguntado() -> None:
+    """A IA perguntou o uso (alternativa) no lugar da capacidade: o uso foi perguntado e precisa da
+    marca `uso_perguntado`, senao volta como alternativa no turno seguinte."""
+    alvo = _objetivo(Passo.CAPACIDADE, Passo.DATA, Passo.USO)
+    assert objetivo.passo_perguntado(alvo, "E você vai usar ele pra quê?") is Passo.USO
+
+
+def test_alternativa_nome_perguntada_e_o_passo_perguntado() -> None:
+    alvo = _objetivo(Passo.CAPACIDADE, Passo.NOME)
+    assert objetivo.passo_perguntado(alvo, "Antes, como posso te chamar?") is Passo.NOME
+
+
+def test_sem_alternativa_escolhida_o_perguntado_e_o_preferido() -> None:
+    assert objetivo.passo_perguntado(_objetivo(Passo.USO), "Me conta mais?") is Passo.USO
+    alvo = _objetivo(Passo.NOME, Passo.CAPACIDADE)
+    assert objetivo.passo_perguntado(alvo, PERGUNTA_DA_CAPACIDADE) is Passo.CAPACIDADE
