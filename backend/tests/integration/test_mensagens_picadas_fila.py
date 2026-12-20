@@ -146,8 +146,10 @@ async def test_tres_mensagens_seguidas_viram_uma_resposta_unica_e_completa(
                 ]
             ),
             RespostaRoteirizada(
+                # spec 067: a troca antes do preco e assunto fora do conjunto (pediria reescrita);
+                # a data e o proximo passo depois do item separado
                 texto="Oi! Sou o Lucas, da Loja Demo. Separei o iPhone 16 128GB Preto. "
-                "Você vai dar um aparelho na troca?"
+                "Pra quando você pensa em comprar?"
             ),
         ]
     )
