@@ -73,3 +73,4 @@ O cliente final no WhatsApp e no webchat, que recebe a resposta. O dono da loja 
 | Data | Mudança |
 |---|---|
 | 2026-12-20 | Rascunho inicial. A EQ-524 fecha sem código: o nome é perguntado na abertura fixa (spec 056), lembrado pelo dono na entrevista. Pergunta com dois assuntos passa se um deles é permitido (decisão do dono). |
+| 2026-12-20 | Implementada (EQ-525, PR em revisão) |
