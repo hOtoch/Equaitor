@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.domain.assunto_pergunta import assunto_da_pergunta
+from app.domain.assunto_pergunta import assunto_da_pergunta, assuntos_da_pergunta
 from app.domain.proximo_passo import PASSOS_LIVRES, Passo
 
 
@@ -59,3 +59,52 @@ def test_mais_de_um_assunto_vence_o_primeiro_da_ordem_natural() -> None:
 def test_palavra_inteira_nao_confunde_pedacos() -> None:
     # "novo" dentro de "renovou"/"inovou" nao e a condicao; "dia" dentro de "media" nao e data
     assert assunto_da_pergunta("A bateria rende uma media boa?") is None
+
+
+# --- spec 068 (EQ-525): todos os assuntos, sem os falsos positivos ------------------------------
+
+
+def test_dia_a_dia_e_uso_nao_data() -> None:
+    """Caso real de 2026-12-20: "usar o celular no dia a dia" virava data ("dia")."""
+    texto = "Como você vai usar o celular no dia a dia?"
+    assert assuntos_da_pergunta(texto) == (Passo.USO,)
+    assert assunto_da_pergunta(texto) is Passo.USO
+
+
+def test_bom_dia_nao_e_data() -> None:
+    assert assuntos_da_pergunta("Bom dia! Qual capacidade você prefere?") == (Passo.CAPACIDADE,)
+
+
+def test_de_novo_nao_e_condicao() -> None:
+    """Caso real de 2026-12-20: "te mando de novo as opções de cor" virava condicao ("novo")."""
+    texto = "Quer que eu te mande de novo as opções de cor?"
+    assert assuntos_da_pergunta(texto) == (Passo.COR,)
+    assert assunto_da_pergunta(texto) is Passo.COR
+
+
+def test_o_novo_ou_seminovo_continua_condicao() -> None:
+    assert assuntos_da_pergunta("Você prefere o novo ou o seminovo?") == (Passo.CONDICAO,)
+
+
+def test_cor_e_capacidade_na_mesma_pergunta() -> None:
+    """Caso real de 2026-12-20: "o preto de 256GB ou o azul?" so lia a capacidade."""
+    texto = "Qual você prefere: o preto de 256GB ou o azul?"
+    assert assuntos_da_pergunta(texto) == (Passo.CAPACIDADE, Passo.COR)
+    assert assunto_da_pergunta(texto) is Passo.CAPACIDADE
+
+
+def test_pra_que_de_justificativa_nao_e_uso() -> None:
+    """Caso real de 2026-12-20: "pra que eu já te passe o valor" virava uso."""
+    texto = "Pra que eu já te passe o valor certo, qual capacidade você prefere?"
+    assert assuntos_da_pergunta(texto) == (Passo.CAPACIDADE,)
+    assert assunto_da_pergunta(texto) is Passo.CAPACIDADE
+
+
+def test_assuntos_na_ordem_natural_sem_repetir() -> None:
+    texto = "Quando vai comprar, tem aparelho na troca e qual a cor, preto ou branco?"
+    assert assuntos_da_pergunta(texto) == (Passo.COR, Passo.DATA, Passo.TROCA)
+
+
+def test_sem_assunto_devolve_tupla_vazia() -> None:
+    assert assuntos_da_pergunta("Posso te mandar a foto?") == ()
+    assert assuntos_da_pergunta("") == ()

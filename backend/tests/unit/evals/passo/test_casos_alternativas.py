@@ -100,7 +100,9 @@ async def test_alternativa_da_data_passa_e_assunto_livre_fora_do_conjunto_reprov
     assert not _passou(r, "Já te passo o valor! E qual a sua cor preferida?")
 
 
-async def test_caso_do_cartao_reprova_a_cor_ja_escolhida_e_aceita_a_troca() -> None:
+async def test_caso_do_cartao_reprova_a_data_fora_do_conjunto_e_aceita_a_troca() -> None:
+    """O cliente trouxe a cor ("preto"): a pergunta da cor passa pela excecao do cliente (spec 068),
+    entao o controle negativo e a data, que ele nao trouxe."""
     r = await _rodar(_casos()["alternativas_cartao_depois_do_preco_t4"])
     assert _passou(r, "Dá sim! Você tem algum aparelho pra dar na troca?")
-    assert not _passou(r, "Dá sim! Qual cor você prefere?")
+    assert not _passou(r, "Dá sim! Pra quando você pensa em comprar?")

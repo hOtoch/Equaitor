@@ -15,6 +15,13 @@ from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.turno import ContextoTurno, ResumoRodada
 from app.application.llm import BlocoTexto, MensagemLLM
 from app.domain.ficha import Ficha
+from app.domain.perfil_atendimento import (
+    PerfilAtendimento,
+    RespostasAtendimento,
+    Ritmo,
+    TomPartida,
+    UsoEmoji,
+)
 from app.domain.valores import ModeloAparelho
 
 from .apoio_processar import Cenario, criar_cenario, ganchos_sem_troca_presumida, texto
@@ -175,3 +182,44 @@ async def test_alternativa_no_lugar_do_nome_nao_marca_o_nome_como_perguntado() -
     depois = await _estado(c)
     assert depois.nome_perguntado is False
     assert depois.passo_adiado is None
+
+
+class _VozConsultiva:
+    """Ritmo consultivo: o uso entra como passo do turno (preferido ou alternativa)."""
+
+    async def perfil_ativo(self, loja_id: Any) -> PerfilAtendimento:
+        respostas = RespostasAtendimento(
+            tom=TomPartida.NEUTRO,
+            emoji=UsoEmoji.NENHUM,
+            ritmo=Ritmo.CONSULTIVO,
+            diferenciais=frozenset(),
+        )
+        return PerfilAtendimento(respostas=respostas)
+
+
+async def test_uso_no_dia_a_dia_marca_uso_perguntado() -> None:
+    """Caso real de 2026-12-20: "usar o celular no dia a dia" era lido como data (a pergunta do
+    uso nao ganhava a marca `uso_perguntado` e o uso voltava a ser perguntado)."""
+    obs = _Observador()
+    c = await _cenario([texto("Bom modelo. Como você vai usar o celular no dia a dia?")], obs)
+    c.caso._perfis = _VozConsultiva()
+    await c.turno("quero o iphone 16")
+
+    assert len(c.llm.chamadas) == 1  # sem reescrita
+    assert "reescrita_pedida" not in [t for t, _ in _eventos(c)]
+    assert "objetivo_nao_cumprido" not in [t for t, _ in _eventos(c)]
+    assert obs.rastro(0)["assunto_escolhido"] == "uso"
+    assert (await _estado(c)).uso_perguntado is True
+
+
+async def test_preferido_citado_nao_adia() -> None:
+    """A pergunta cita a alternativa (data) e o preferido (capacidade): vale o preferido e nada
+    fica adiado."""
+    obs = _Observador()
+    c = await _cenario(
+        [texto("Bom modelo. Qual capacidade você prefere e pra quando pensa em comprar?")], obs
+    )
+    await c.turno("quero o iphone 16")
+
+    assert obs.rastro(0)["assunto_escolhido"] == "capacidade"
+    assert (await _estado(c)).passo_adiado is None

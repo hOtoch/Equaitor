@@ -15,8 +15,9 @@ pontas no turno:
 
 O verificador le o objetivo em `ContextoTurno.objetivo`, posto pelo laco do turno.
 
-Spec 067 (EQ-522): o conjunto permitido e {preferido} + alternativas. `assunto_da_pergunta` (so
-palavras) reconhece o assunto da ULTIMA pergunta real da resposta; assunto nao reconhecido passa. A
+Spec 067 (EQ-522): o conjunto permitido e {preferido} + alternativas. `assuntos_da_pergunta` (so
+palavras) reconhece os assuntos da ULTIMA pergunta real da resposta; assunto nao reconhecido passa.
+Spec 068 (EQ-525): a pergunta com mais de um assunto passa se algum esta no conjunto. A
 checagem so age onde o classificador nao se confunde:
 
 - o preferido e um passo livre (`PASSOS_LIVRES`). Nos passos fixos a pergunta da IA traz palavras
@@ -36,7 +37,7 @@ from typing import Any, Final
 from app.application.agente.estado import EstadoAtendimento, estilo_da_resposta
 from app.application.agente.turno.tipos import ContextoTurno
 from app.domain.abertura import e_pergunta_de_cumprimento
-from app.domain.assunto_pergunta import assunto_da_pergunta
+from app.domain.assunto_pergunta import assuntos_da_pergunta
 from app.domain.estilo import EstiloTurno
 from app.domain.ficha import Pendencia
 from app.domain.nome_cliente import primeiro_nome_do_perfil
@@ -253,30 +254,35 @@ def perguntas_reais(texto: str) -> list[str]:
 def _assunto_fora_do_conjunto(
     objetivo: Objetivo, reais: Sequence[str], textos_do_cliente: Sequence[str]
 ) -> Passo | None:
-    """O assunto livre da ultima pergunta real, se ele nao e o preferido nem uma alternativa."""
+    """O assunto livre da ultima pergunta real que justifica a reescrita (spec 068): so quando
+    NENHUM assunto citado esta no conjunto (preferido ou alternativas) e algum dos citados nao foi
+    trazido pelo cliente. Devolve o primeiro desses; None se a pergunta passa."""
     if objetivo.passo not in PASSOS_LIVRES or not reais:
         return None
-    assunto = assunto_da_pergunta(reais[-1])
-    if assunto is None:
+    citados = assuntos_da_pergunta(reais[-1])
+    if not citados:
         return None
     permitidos = {objetivo.passo, *(a.passo for a in objetivo.alternativas)}
-    if assunto in permitidos:
+    if any(c in permitidos for c in citados):
         return None
-    if any(assunto_da_pergunta(t) is assunto for t in textos_do_cliente):
-        return None  # o cliente trouxe o assunto: responder perguntando sobre ele e natural
-    return assunto
+    do_cliente = {a for t in textos_do_cliente for a in assuntos_da_pergunta(t)}
+    fora = [c for c in citados if c not in do_cliente]  # o que o cliente trouxe e natural
+    return fora[0] if fora else None
 
 
 def assunto_escolhido(objetivo: Objetivo, texto: str) -> Passo | None:
-    """O assunto da ultima pergunta real da resposta quando e o do preferido ou o de uma
-    alternativa (spec 067); None sem pergunta, com assunto nao reconhecido ou fora do conjunto, e
-    com preferido fixo (so os passos livres tem conjunto)."""
+    """O assunto da ultima pergunta real da resposta que vale como perguntado (spec 067/068): o
+    preferido, se a pergunta o cita; senao a primeira alternativa citada; None sem pergunta, sem
+    assunto reconhecido ou fora do conjunto, e com preferido fixo (so os passos livres tem
+    conjunto)."""
     if objetivo.passo not in PASSOS_LIVRES:
         return None
     reais = perguntas_reais(texto)
-    assunto = assunto_da_pergunta(reais[-1]) if reais else None
-    permitidos = {objetivo.passo, *(a.passo for a in objetivo.alternativas)}
-    return assunto if assunto in permitidos else None
+    citados = assuntos_da_pergunta(reais[-1]) if reais else ()
+    if objetivo.passo in citados:
+        return objetivo.passo
+    alternativas = {a.passo for a in objetivo.alternativas}
+    return next((c for c in citados if c in alternativas), None)
 
 
 def passo_perguntado(objetivo: Objetivo, texto: str) -> Passo:

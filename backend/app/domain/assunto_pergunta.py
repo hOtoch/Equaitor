@@ -3,7 +3,11 @@
 O decisor manda o passo preferido e ate 2 alternativas (`proximo_passo.alternativas_do_turno`); o
 verificador do turno precisa saber sobre qual passo a IA de fato perguntou. O reconhecimento e por
 palavras inteiras, sem acento e em minusculas, so para os passos livres (`PASSOS_LIVRES`): nada de
-tentar entender frases complexas. Sem palavra conhecida, `None` (o verificador deixa passar).
+tentar entender frases complexas. Sem palavra conhecida, `()`/`None` (o verificador deixa passar).
+
+Spec 068 (EQ-525): `assuntos_da_pergunta` devolve TODOS os passos citados (a pergunta "o preto de
+256GB ou o azul?" trata de capacidade e de cor), depois de tirar as expressoes neutras ("dia a
+dia", "de novo", "bom dia"), que casavam data e condicao sem tratar delas.
 
 Dominio puro: sem IO.
 """
@@ -26,11 +30,17 @@ _ORDEM: Final[tuple[tuple[Passo, str], ...]] = (
         Passo.PAGAMENTO_TIPO,
         r"pagamento|pagar|pix|cartao|cartoes|credito|debito|a vista|parcel\w*",
     ),
-    (Passo.USO, r"usar|uso|pra que|para que"),
+    (Passo.USO, r"usar|uso"),
     (Passo.NOME, r"seu nome|te chamar|lhe chamar|se chama"),
 )
-"""Na ordem natural: quando a pergunta cita mais de um assunto, vence o primeiro daqui. O uso fica
-perto do fim porque "para que" aparece em justificativas ("para que eu te passe o valor...")."""
+"""Na ordem natural: `assuntos_da_pergunta` os devolve nesta ordem; `assunto_da_pergunta` fica com o
+primeiro. O uso so casa "usar|uso": "pra que"/"para que" aparecem em justificativas ("pra que eu ja
+te passe o valor...") e nao perguntam o uso."""
+
+_NEUTRAS: Final[re.Pattern[str]] = re.compile(
+    r"(?<![a-z0-9])(?:dia a dia|de novo|bom dia)(?![a-z0-9])"
+)
+"""Expressoes que contem palavra de passo sem tratar dele ("dia" = data, "novo" = condicao)."""
 
 _PADROES: Final[tuple[tuple[Passo, re.Pattern[str]], ...]] = tuple(
     (passo, re.compile(rf"(?<![a-z0-9])(?:{palavras})(?![a-z0-9])")) for passo, palavras in _ORDEM
@@ -42,11 +52,14 @@ def _normalizar(texto: str) -> str:
     return sem_acento.lower()
 
 
+def assuntos_da_pergunta(texto: str) -> tuple[Passo, ...]:
+    """Os passos livres citados pelo texto (sem acento, minusculas, sem as expressoes neutras), na
+    ordem natural e sem repetir; `()` se nao reconhece nenhum."""
+    normalizado = _NEUTRAS.sub(" ", _normalizar(texto))
+    return tuple(passo for passo, padrao in _PADROES if padrao.search(normalizado))
+
+
 def assunto_da_pergunta(texto: str) -> Passo | None:
-    """O passo livre de que a pergunta trata, pelas palavras (sem acento, minusculas); `None` se nao
-    reconhece. Mais de um assunto reconhecido: o primeiro na ordem natural."""
-    normalizado = _normalizar(texto)
-    for passo, padrao in _PADROES:
-        if padrao.search(normalizado):
-            return passo
-    return None
+    """O primeiro de `assuntos_da_pergunta` (a ordem natural), ou `None` se nao reconhece."""
+    assuntos = assuntos_da_pergunta(texto)
+    return assuntos[0] if assuntos else None
