@@ -658,7 +658,7 @@ async def test_devolver_a_ia_nao_repete_pergunta_ja_respondida_ao_vendedor() -> 
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.handoff_solicitado is False
 
-    await c.turno("e aí?")
+    await c.turno("e aí? pode ser o iphone 16 de 128gb")
 
     contexto = vistos["contexto_1"]
     sistemas = [
@@ -675,7 +675,9 @@ async def test_devolver_a_ia_nao_repete_pergunta_ja_respondida_ao_vendedor() -> 
     assert papeis.index("system") < len(papeis) - 2
     ultimo_user = contexto[-2]
     assert ultimo_user.papel == "user"
-    assert [b.texto for b in ultimo_user.blocos if isinstance(b, BlocoTexto)] == ["e aí?"]
+    assert [b.texto for b in ultimo_user.blocos if isinstance(b, BlocoTexto)] == [
+        "e aí? pode ser o iphone 16 de 128gb"
+    ]
     # o estado do turno nao manda mais perguntar o que ja foi respondido nem diz "vendedor chamado"
     estado_msg = sistemas[-1]
     assert "Um vendedor já foi chamado" not in estado_msg
