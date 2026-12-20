@@ -423,7 +423,7 @@ Dono (gerente) e admin geral fazem do mesmo jeito. A tela é a mesma em dois lug
   - **Estado (JSON)**: o estado interno do atendimento; **Copiar** leva o JSON para a área de transferência (útil para anexar a um relato de erro).
   - Antes da primeira resposta aparece "Aguardando a primeira resposta"; se não carregar, "Não foi possível carregar" com **Tentar de novo** (o chat segue funcionando).
 
-**Respostas longas chegam em até 4 mensagens de até 200 caracteres** (eram 3, de 300, até a spec 066) (a IA corta entre parágrafos ou frases, com a pergunta na última; o resumo "Confere seu pedido" vem sempre numa mensagem só), como no WhatsApp: no Simulador elas aparecem em sequência, com uma pausa curta entre elas. O limite é a variável `MENSAGEM_PARTE_LIMITE` (300 caracteres).
+**Respostas longas chegam em até 4 mensagens de até 200 caracteres** (eram 3, de 300, até a spec 066) (a IA corta entre parágrafos ou frases, com a pergunta na última; o resumo "Confere seu pedido" vem sempre numa mensagem só), como no WhatsApp: no Simulador elas aparecem em sequência, com uma pausa curta entre elas. O limite é a variável `MENSAGEM_PARTE_LIMITE` (200 caracteres).
 
 A conversa **sobrevive a recarregar a página** (fica guardada na aba do navegador); **Nova conversa** a apaga. O rastro de cada rodada fica guardado por 30 dias.
 

@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from app.application.agente.prompt import carregar_prefixo
+from app.domain.perguntas_resposta import mais_de_uma_pergunta
 
 EXEMPLOS = Path(__file__).resolve().parents[4] / "docs/specs/063-conversas-modelo/exemplos.md"
 
@@ -80,3 +81,13 @@ def test_duas_opcoes_numa_frase_tres_ou_mais_em_lista() -> None:
     assert "duas opções" in regra and "frase" in regra
     assert "três ou mais" in regra and "lista" in regra
     assert "no máximo 3" in regra
+
+
+def test_nenhuma_fala_da_ia_com_duas_perguntas() -> None:
+    """Revisao do PR #504 (rodada 2): a conversa modelo 5 (loja fechada no dia pedido) ensinava
+    "Podemos combinar na segunda...? ... que horario fica bom pra voce?", duas perguntas na mesma
+    mensagem, contra a regra de uma pergunta por mensagem que o codigo cobra."""
+    bloco = carregar_prefixo().split("# Conversas modelo", 1)[1]
+    falas = [linha for linha in bloco.split("\n") if linha.startswith("Você:")]
+    assert falas
+    assert [f for f in falas if mais_de_uma_pergunta(f)] == []
