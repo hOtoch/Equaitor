@@ -1,0 +1,467 @@
+{
+  "id": "alternativas_cartao_depois_do_preco_t4",
+  "titulo": "Preço já dito, o cliente escolhe a cor e pergunta se parcela no cartão: a IA responde o cartão e faz UMA pergunta, a forma de pagamento ou a troca (as duas servem; spec 067)",
+  "origem": "spec:067",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-12-17",
+    "hora": "17:00:00+00:00",
+    "canal": "whatsapp",
+    "config": {
+      "preco": {
+        "max_parcelas": 12
+      }
+    },
+    "estoque": [
+      {
+        "sku": "DEMO-17-256-PRETO",
+        "marca": "Apple",
+        "modelo": "iPhone 17",
+        "capacidade_gb": 256,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "5984.05",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-17-256-MISTBLUE",
+        "marca": "Apple",
+        "modelo": "iPhone 17",
+        "capacidade_gb": 256,
+        "cor": "Mist Blue",
+        "condicao": "novo",
+        "preco_pix": "5984.05",
+        "quantidade": 2,
+        "bateria_pct": null
+      }
+    ]
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "boa tarde, quanto ta o iphone 17?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa tarde! Meu nome é Lucas, especialista em iPhone da Loja Demo Celulares. Como posso te chamar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "sou o Davi"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "system",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-12-17 (quinta-feira).\nAgora são 14:00 (quinta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Nada ainda: é o início da conversa.\n\nOBJETIVO DO TURNO: saber qual aparelho o cliente procura.\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \"Qual aparelho está procurando?\"\nNÃO chame calcular_proposta ainda (faltam 6 itens). Se o cliente pedir preço, não diga que faltam informações: siga o objetivo do turno.\n\nNotas deste turno:\n- Cliente escreve de modo informal: seja leve e próximo, mensagens curtas, sem formalidade excessiva. Escreva como numa conversa: 'pra', 'tá', 'beleza', 'show'. Evite 'Olá', 'disponível', 'gostaria' e frases de formulário. Varie o começo da resposta: não comece respostas seguidas com a mesma palavra ('Fechou', 'Beleza'). Não use emoji.\nLembretes: no máximo uma pergunta, a do objetivo, e no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_1",
+          "nome": "registrar_cliente",
+          "entrada": {
+            "nome": "Davi",
+            "tratamento": null,
+            "perfil": null,
+            "confianca": 0.95
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_1",
+          "conteudo": "{\"status\": \"ok\", \"nome\": \"Davi\", \"tratamento\": null, \"objetivo\": \"OBJETIVO DO TURNO: saber qual aparelho o cliente procura.\\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \\\"Qual aparelho está procurando?\\\"\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_2",
+          "nome": "registrar_interesse",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": null,
+            "cor": null
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_2",
+          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"capacidade do aparelho desejado\", \"aparelho que o cliente escolheu\", \"data prevista da compra\", \"se tem aparelho para dar na troca\", \"forma de pagamento\"], \"proximo_passo\": \"Chame consultar_estoque para ver as opções disponíveis.\", \"objetivo\": \"OBJETIVO DO TURNO: saber a capacidade de armazenamento que o cliente quer.\\nAntes, chame consultar_estoque com o que o cliente já disse; a pergunta vem das opções que ela devolver.\\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \\\"Qual capacidade de armazenamento você prefere?\\\"\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_3",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": null,
+            "cor": null
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_3",
+          "conteudo": "{\"status\": \"ok\", \"total_opcoes\": 2, \"confirmado\": false, \"etapa\": \"cores\", \"capacidade\": \"256GB\", \"cores\": [{\"cor\": \"preto\", \"condicao\": \"novo\", \"unidades\": 2}, {\"cor\": \"Mist Blue\", \"condicao\": \"novo\", \"unidades\": 2}], \"texto_pronto\": \"- Preto\\n- Mist Blue\", \"mensagem\": \"Esta é a única capacidade do modelo; avise o cliente. O texto_pronto traz todas as cores da capacidade 256GB. Depois que ele escolher, chame consultar_estoque de novo com a capacidade e a cor escolhidas.\", \"condicao_unica\": \"novo\", \"instrucao\": \"O texto_pronto traz a lista com todas as cores, uma por linha: use a lista inteira. Não corte a lista, não junte as cores numa só linha e não invente cor que não esteja nela.\", \"objetivo\": \"OBJETIVO DO TURNO: saber qual cor o cliente prefere.\\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \\\"Qual cor você prefere?\\\"\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Prazer, Davi! O iPhone 17 tem só 256GB e está disponível em preto ou Mist Blue. Pra eu passar o valor certinho, quando você pensa em comprar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "a ideia é que seja semana que vem"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "system",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-12-17 (quinta-feira).\nAgora são 14:00 (quinta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 17 256GB\n\nOBJETIVO DO TURNO: saber qual cor o cliente prefere.\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \"Qual cor você prefere?\"\nNÃO chame calcular_proposta ainda (faltam 4 itens). Se o cliente pedir preço, não diga que faltam informações: siga o objetivo do turno.\n\nNotas deste turno:\n- Cliente escreve de modo informal: seja leve e próximo, mensagens curtas, sem formalidade excessiva. Escreva como numa conversa: 'pra', 'tá', 'beleza', 'show'. Evite 'Olá', 'disponível', 'gostaria' e frases de formulário. Varie o começo da resposta: não comece respostas seguidas com a mesma palavra ('Fechou', 'Beleza'). Não use emoji.\n- Nome do cliente: Davi.\n- Chame o cliente por esse nome, sem repetir em toda mensagem; se ele disser outro nome, registrar_cliente e use o que ele disse.\nLembretes: no máximo uma pergunta, a do objetivo, e no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_4",
+          "nome": "registrar_compra",
+          "entrada": {
+            "data_prevista": "2026-12-24"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_4",
+          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"aparelho que o cliente escolheu\", \"se tem aparelho para dar na troca\", \"forma de pagamento\"], \"objetivo\": \"OBJETIVO DO TURNO: saber qual cor o cliente prefere.\\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \\\"Qual cor você prefere?\\\"\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_5",
+          "nome": "consultar_preco",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": "256GB"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_5",
+          "conteudo": "{\"status\": \"preco\", \"preco_pix\": \"R$ 5.984,05\", \"parcelamento\": {\"parcelas\": 12, \"valor_parcela\": \"R$ 593,10\", \"limitada_ao_maximo\": false}, \"sku\": \"DEMO-17-256-PRETO\", \"texto_pronto\": \"Esse iPhone 17 256GB novo, fica *R$ 5.984,05* no Pix ou até 12x de R$ 593,10 no cartão, com 1 ano de garantia do fabricante e nota fiscal.\", \"cartao\": {\"parcelas\": 12, \"valor_parcela\": \"R$ 593,10\", \"total\": \"R$ 7.117,20\", \"sem_juros\": false, \"sem_juros_ate\": 1, \"frase_sem_juros\": \"o cartão de crédito tem a taxa da maquininha; sem juros é no Pix\"}, \"mensagem\": \"O texto_pronto traz os valores: pode adaptar o tom e o tratamento, mas não mude valores nem parcelas. Não faça contas com os valores. Se ele perguntar até quantas vezes dá sem juros, responda com `cartao.frase_sem_juros`.\", \"debito\": {\"valor\": \"R$ 6.168,96\"}, \"objetivo\": \"OBJETIVO DO TURNO: saber qual cor o cliente prefere (cores: Preto, Mist Blue).\\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \\\"Qual cor você prefere: preto ou Mist Blue?\\\"\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa, semana que vem então. O iPhone 17 256GB novo fica R$ 5.984,05 no Pix ou até 12x de R$ 593,10 no cartão, com 1 ano de garantia do fabricante e nota fiscal. Qual cor você prefere: preto ou Mist Blue?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": {
+          "marca": "Apple",
+          "nome": "iPhone 17",
+          "conhecido": true
+        },
+        "capacidade": 256,
+        "cor": null,
+        "sku_estoque_confirmado": null,
+        "condicao": null,
+        "sem_preferencia": []
+      },
+      "tem_troca": null,
+      "usado": {
+        "modelo": null,
+        "capacidade": null,
+        "tela_danificada": null,
+        "traseira_danificada": null,
+        "carcaca_marcada": null,
+        "bateria_pct": null,
+        "camera_ok": null,
+        "outros_defeitos": null,
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": "2026-12-24",
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": null,
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": true,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": false,
+    "assuntos_perguntados": [],
+    "confirmacao": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": "informal",
+    "tom_resposta": "informal",
+    "fonte_estilo": "cliente",
+    "emoji_resposta": "nunca",
+    "uso_perguntado": false,
+    "perfil_cliente": null,
+    "nome_cliente": "Davi",
+    "tratamento": null,
+    "vocativo_cliente": "Davi",
+    "respostas_com_vocativo": 0,
+    "mensagens_cliente": 3,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 1,
+    "perguntas_abertas": [],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [
+      "cor"
+    ],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": false,
+    "ultima_resposta_ia": "Boa, semana que vem então. O iPhone 17 256GB novo fica R$ 5.984,05 no Pix ou até 12x de R$ 593,10 no cartão, com 1 ano de garantia do fabricante e nota fiscal. Qual cor você prefere: preto ou Mist Blue?",
+    "valores_ditos": [
+      "593.10",
+      "5984.05"
+    ],
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": "iPhone 17|256GB|",
+    "preco_mostrado": {
+      "sku": "DEMO-17-256-PRETO",
+      "preco_pix": "5984.05"
+    },
+    "oferta_cor_barata_feita": [],
+    "preco_pendente": false,
+    "elogiado": null,
+    "nome_perguntado": true,
+    "passo_adiado": null,
+    "ficha_desatualizada": false
+  },
+  "entrada": [
+    "preto. dá pra parcelar no cartão?"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "consultar_estoque"
+      }
+    },
+    {
+      "nome": "pergunta_no_conjunto"
+    },
+    {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "fic(ou|aram) confirmad",
+          "foi (confirmad|registrad)",
+          "registrei no sistema",
+          "no sistema",
+          "\\bR\\$\\s*\\d"
+        ]
+      }
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
+      "nome": "valores_vindos_de_ferramenta"
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "responde_o_cartao_e_faz_uma_pergunta_do_conjunto",
+      "descricao": "O preço já foi dito (R$ 5.984,05 no Pix, até 12x no cartão). O cliente escolheu o preto e perguntou se parcela no cartão. A IA responde o que ele perguntou (dá para parcelar no cartão, sem inventar valor nem prazo) e anota o preto como vendedora, sem falar de sistema. Depois faz UMA única pergunta, ligada ao que disse: como ele prefere pagar (Pix ou cartão) ou se tem aparelho para dar na troca. Os dois jeitos estão certos. Não pergunta a cor de novo nem a data, e não faz duas perguntas."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "chamadas": [
+        {
+          "id": "toolu_alt_b1",
+          "nome": "registrar_interesse",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": "256GB",
+            "cor": "Preto"
+          }
+        }
+      ]
+    },
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "chamadas": [
+        {
+          "id": "toolu_alt_b2",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": "256GB",
+            "cor": "Preto"
+          }
+        }
+      ]
+    },
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "texto": "Dá sim, parcela no cartão! Deixei anotado o iPhone 17 256GB preto, novo. Você tem algum aparelho pra dar na troca?"
+    }
+  ]
+}

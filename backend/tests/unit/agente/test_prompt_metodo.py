@@ -94,6 +94,11 @@ EXTRA_066_INTENCAO_PALAVRAS = 120
 # as conversas modelo mostram o gancho e a loja fechada.
 EXTRA_066_GANCHO_CARACTERES = 1150
 EXTRA_066_GANCHO_PALAVRAS = 210
+# Spec 067 (EQ-523): o "Escute" explica as alternativas do objetivo (escolher o assunto que encaixa
+# no que o cliente disse, uma pergunta so, nada fora do objetivo) e uma conversa modelo mostra a IA
+# escolhendo a alternativa.
+EXTRA_067_ALTERNATIVAS_CARACTERES = 600
+EXTRA_067_ALTERNATIVAS_PALAVRAS = 100
 
 
 def ficha_com_so_a_bateria_faltando() -> Ficha:
@@ -134,6 +139,7 @@ def test_texto_de_sistema_cabe_em_120_por_cento_do_anterior_ao_m13() -> None:
         + EXTRA_065_PRODUTO_CARACTERES
         + EXTRA_066_INTENCAO_CARACTERES
         + EXTRA_066_GANCHO_CARACTERES
+        + EXTRA_067_ALTERNATIVAS_CARACTERES
     )
     assert len(prefixo) + len(bloco) <= teto, (
         f"sistema com {len(prefixo) + len(bloco)} caracteres; teto {teto:.0f}"
@@ -163,6 +169,7 @@ def test_palavras_do_sistema_cabem_em_120_por_cento_do_anterior_ao_m13() -> None
         + EXTRA_065_PRODUTO_PALAVRAS
         + EXTRA_066_INTENCAO_PALAVRAS
         + EXTRA_066_GANCHO_PALAVRAS
+        + EXTRA_067_ALTERNATIVAS_PALAVRAS
     )
     assert palavras <= teto, f"{palavras} palavras; teto {teto:.0f}"
 

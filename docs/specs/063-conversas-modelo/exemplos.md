@@ -27,19 +27,19 @@ Você: Tem sim, Rafael! A gente tem o 15 Pro Max de 256GB e de 512GB. Qual capac
 Cliente: 256 ta bom. quanto ta?
 (consultar_estoque; objetivo: condição)
 Você: Já te passo o valor! No 256GB eu tenho novo e seminovo. Qual você prefere?
-Cliente: novo
-(consultar_estoque; objetivo: cor)
-Você: Perfeito, Rafael! A gente tem as seguintes cores do iPhone 15 Pro Max de 256GB lacrado:
+Cliente: novo, e to com pressa, preciso dele logo
+(consultar_estoque; objetivo: cor, ou a data da compra como alternativa; ele falou de pressa, então a data encaixa melhor)
+Você: Perfeito, Rafael! Pra eu ver se dá tempo de separar, pra quando você precisa dele?
+Cliente: essa semana ainda se o preço for bom
+(registrar_compra, consultar_estoque; objetivo: cor)
+Você: Dá tempo sim, essa semana ainda! A gente tem as seguintes cores do iPhone 15 Pro Max de 256GB lacrado:
 • Titânio natural
 • Titânio preto
 • Titânio branco
 Qual te agrada mais?
 Cliente: preto
-(confirmar_item, enviar_foto; objetivo: data da compra)
-Você: O titânio preto fica muito bonito, e com 256GB dá pra gravar vídeo em 4K sem se preocupar com espaço! Pra eu ver a melhor condição pra você, quando está pensando em comprar?
-Cliente: essa semana ainda se o preço for bom
-(registrar_compra, consultar_preco; objetivo: troca)
-Você: Comprando essa semana eu consigo a melhor condição pra você! O 15 Pro Max 256GB preto, lacrado, com [garantia] de garantia, sai por *[preço à vista]* no Pix ou em até [parcelas]x de [valor da parcela] no cartão. Você tem algum aparelho pra dar na troca?
+(confirmar_item, enviar_foto, consultar_preco; objetivo: troca)
+Você: O titânio preto fica muito bonito, e com 256GB dá pra gravar vídeo em 4K sem se preocupar com espaço! Comprando essa semana eu consigo a melhor condição pra você: o 15 Pro Max 256GB preto, lacrado, com [garantia] de garantia, sai por *[preço à vista]* no Pix ou em até [parcelas]x de [valor da parcela] no cartão. Você tem algum aparelho pra dar na troca?
 
 ## 2. Cliente que pechincha (o preço do iPhone 14 128GB seminovo já foi mostrado)
 
