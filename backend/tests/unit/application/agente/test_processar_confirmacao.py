@@ -48,7 +48,7 @@ def _ate_perguntar_parcelas() -> list[Roteiro]:
     ]
 
 
-_PRIMEIRA = "quero o iphone 16 128, não tenho troca, crédito mastercard, compro hoje"
+_PRIMEIRA = "quero o iphone 16 128 preto, não tenho troca, crédito mastercard, compro hoje"
 
 
 async def _relato_10x() -> Cenario:
@@ -243,7 +243,7 @@ async def test_desconto_pedido_antes_da_proposta_nao_e_negociado_e_entra_na_prim
             texto("segue"),
         ]
     )
-    await c.turno("quero o iphone 16 128, tem desconto?")
+    await c.turno("quero o iphone 16 128 preto, tem desconto?")
     assert "Confere" not in c.canal.textos[0]
     await c.turno("não tenho troca, crédito mastercard 10x, compro hoje")
     assert c.canal.textos[1].startswith("Confere seu pedido:")

@@ -66,9 +66,11 @@ from .interesse import (
 )
 from .preco import _config_preco
 from .prova_escolha import (
+    MENSAGEM_ITEM_NAO_ESCOLHIDO,
     ROTULO_CAPACIDADE,
     ROTULO_CONDICAO,
     ROTULO_COR,
+    instrucao_nao_registrado,
     provar_interesse,
     provar_item,
 )
@@ -895,7 +897,7 @@ async def _consultar_estoque(
     if sem_prova and not confirmou_aceite:
         conteudo["nao_registrado"] = sem_prova
         conteudo["instrucao"] = " ".join(
-            t for t in (conteudo.get("instrucao"), _instrucao_sem_prova(sem_prova)) if t
+            t for t in (conteudo.get("instrucao"), instrucao_nao_registrado(sem_prova)) if t
         )
     if confirmou_aceite or modelo_provado:
         oferta_guardada = (
@@ -914,15 +916,6 @@ async def _consultar_estoque(
             oferta_unica=oferta_guardada,
         ),
         passo,
-    )
-
-
-def _instrucao_sem_prova(rotulos: list[str]) -> str:
-    """Como `prova_escolha.instrucao_nao_registrado`, sem mandar perguntar: a pergunta da etapa e do
-    objetivo do turno (spec 052: nenhuma ferramenta dita a pergunta)."""
-    return (
-        f"O cliente ainda não escolheu: {', '.join(rotulos)}. Não presuma: responda o que ele "
-        "perguntou; o objetivo do turno diz o que perguntar sobre a preferência dele."
     )
 
 
@@ -1322,11 +1315,7 @@ async def _confirmar_item(
         item, estado, ctx, await _itens_do_modelo_provado(item, estado, ctx)
     ):
         # o cliente ainda nao escolheu este aparelho (spec 069, caso real de 2026-12-19)
-        raise RecusaDeNegocio(
-            "O cliente ainda não escolheu este aparelho: responda o que ele perguntou; o "
-            "objetivo do turno diz o que perguntar sobre a preferência dele. Não confirme "
-            "nenhum item por ele."
-        )
+        raise RecusaDeNegocio(MENSAGEM_ITEM_NAO_ESCOLHIDO)
     ficha = estado.ficha.com_interesse(
         modelo=item.modelo,
         capacidade=item.capacidade,

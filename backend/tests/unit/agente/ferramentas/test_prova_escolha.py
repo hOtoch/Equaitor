@@ -271,4 +271,8 @@ def test_instrucao_do_nao_registrado() -> None:
     texto = instrucao_nao_registrado(("cor", "capacidade"))
     assert texto.startswith("O cliente ainda não escolheu: cor, capacidade.")
     assert "Não presuma" in texto
-    assert "pergunte o que ele prefere" in texto
+    assert "pergunte" not in texto.lower()  # spec 052: ferramenta nao dita pergunta
+    assert texto == (
+        "O cliente ainda não escolheu: cor, capacidade. Não presuma: responda o que ele "
+        "perguntou e só registre depois que ele escolher."
+    )

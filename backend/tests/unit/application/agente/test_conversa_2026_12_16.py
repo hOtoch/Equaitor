@@ -44,10 +44,13 @@ PERGUNTA = "o seminovo tem quanto de % de bateria?"
 async def _no_turno_da_pergunta(
     fala: str, entrada: dict[str, Any]
 ) -> tuple[ResultadoFerramenta, Ambiente]:
-    amb = na_rodada(await criar_ambiente(ITENS), "rodada-1", fala)
-    estado, _ = await amb.seq(
+    base = await criar_ambiente(ITENS)
+    # o interesse entra num turno anterior, em que o cliente disse o modelo e a capacidade
+    antes = na_rodada(base, "rodada-0", "quero o iphone 16 pro max de 256gb")
+    estado, _ = await antes.seq(
         EstadoAtendimento(), ("registrar_interesse", {**BASE, "cor": None, "condicao": None})
     )
+    amb = na_rodada(base, "rodada-1", fala)
     return await amb.rodar("consultar_estoque", entrada, estado), amb
 
 
