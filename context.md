@@ -300,6 +300,7 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-480 | Números em vez de frases prontas: produto | `task/065-numeros-em-vez-de-frases` | 2026-12-26 | ✅ na `main` em 2026-12-19, sem deploy (spec `docs/specs/065-numeros-em-vez-de-frases/`, subtarefas EQ-501 a EQ-506; PR #503) |
 | EQ-481 | Objetivo do turno como intenção | `task/066-objetivo-como-intencao` | 2026-12-26 | ✅ na `main` em 2026-12-19, sem deploy (spec `docs/specs/066-objetivo-como-intencao/`, subtarefas EQ-514 a EQ-516; PR #504) |
 | EQ-482 | Passos permitidos: o código diz o que pode, a IA escolhe o melhor | `task/067-passos-permitidos` | 2026-12-26 | ✅ na main (spec `docs/specs/067-passos-permitidos/`, subtarefas EQ-521 a EQ-523; PR #505, merge em 2026-12-20; publica com o botão do CD) |
+| EQ-520 | Só grava a escolha que o cliente fez | `task/069-escolha-do-cliente` | 2026-12-26 | 🟡 planejado (spec `docs/specs/069-escolha-do-cliente/`, subtarefas EQ-528 a EQ-531) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -378,6 +379,7 @@ Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda
 | EQ-480 | EQ-501 conferidor de valores com frase de reserva, EQ-502 "lacrado" na ficha e no fechamento | EQ-503 preço só com dados, EQ-504 estoque só com dados, EQ-505 recomendação e estimativa da troca só com dados | EQ-506 prompt e descrições sem `texto_pronto` de produto | |
 | EQ-481 | EQ-514 pergunta opcional quando o cliente pergunta ou comenta, EQ-515 opção padrão mais em conta e capacidade pelo uso | EQ-516 prompt, descrições e eval de passo | | |
 | EQ-482 | EQ-521 alternativas no decisor e assunto da pergunta | EQ-522 verificador do conjunto e preferido de volta, EQ-523 prompt e eval das alternativas | | |
+| EQ-520 | EQ-528 leitura da escolha, oferecidos e filtro de prova | EQ-529 registrar_interesse e "tanto faz", EQ-530 consultar_estoque e confirmar_item | EQ-531 regressão da conversa de 2026-12-19 | |
 
 Para a call de sábado: M0–M3 completos + kanban (M4) já mostrando a conversa ponta a ponta no chat web.
 
