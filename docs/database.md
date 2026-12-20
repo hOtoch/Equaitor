@@ -980,7 +980,7 @@ As colunas `tentativas_teste` (padrão 0) e `conta_no_limite` (padrão `true`) d
 
 ### 3.22 `troca_loja`
 
-**Para que serve:** guarda as **opções da troca de cada loja**. Hoje é uma só: "Mostrar ao cliente quanto vale o aparelho da troca" (caixa no passo Troca do painel). Desmarcada (o padrão, inclusive nas lojas que já existiam), a IA diz só o valor final com a troca já descontada e a ficha e a mensagem final falam "troca do seu iPhone 12 já descontada"; o valor do usado só sai se o cliente perguntar direto. Marcada, tudo sai como antes. Fica numa tabela própria porque `tabela_troca` tem **uma linha por modelo**, e a opção é da loja inteira.
+**Para que serve:** guarda as **opções da troca de cada loja**. Hoje é uma só: "Mostrar ao cliente quanto vale o aparelho da troca" (caixa no passo Troca do painel). Desmarcada (o padrão, inclusive nas lojas que já existiam), a IA diz só o valor final com a troca já descontada e a ficha e a mensagem final falam "Com o seu iPhone 12 na troca, fica R$ ..." (texto da spec 066); o valor do usado só sai se o cliente perguntar direto. Marcada, tudo sai como antes. Fica numa tabela própria porque `tabela_troca` tem **uma linha por modelo**, e a opção é da loja inteira.
 
 | Campo | Tipo | Nulo? | Padrão | Descrição |
 |---|---|---|---|---|

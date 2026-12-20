@@ -891,7 +891,7 @@ stateDiagram-v2
 | `registrar_usado` sem a data da compra | `diferenca` é `None` e o `texto_pronto` não traz o preço com a troca (vale para as duas opções; a data vale `data_prevista_compra` ou o "ainda não sei" de `_data_dita`). A próxima pergunta é a data | Idem |
 | `consultar_preco` com troca avaliada (`_ComTroca`) | `com_troca` sem o campo `troca`; o texto diz "a troca do seu iPhone 12 já está descontada" (`_ComTroca.descricao`); a mensagem ao modelo ganha `_SEM_VALOR_DO_USADO` | `com_troca.troca` e "a troca de R$ X" |
 | `montar_proposta` (`proposta.py`) | `troca.mostrar_valor = False` e `troca.observacao_valor` (não diga o valor, só se o cliente perguntar); o cálculo (`troca.valor`) é o mesmo | `mostrar_valor = True` |
-| Ficha e mensagem final (`acordo.py::_valores`) | Linha "Troca do seu iPhone 12: já descontada" no lugar de "Seu iPhone 12 na troca: R$ X"; o valor final sai igual | "Seu iPhone 12 na troca: R$ X" |
+| Ficha e mensagem final (`acordo.py::_valores`) | Uma linha só, "Com o seu iPhone 12 na troca, fica R$ ..." (spec 066; antes "Troca do seu iPhone 12: já descontada" e "Valor final, já descontada a troca") | "Seu iPhone 12 entra na troca por R$ X" e "Fica R$ ..." (spec 066) |
 
 `proposta.py` grava `mostrar_valor` **só com a opção** (nunca com a pergunta do cliente): a ficha e o fechamento não mostram o valor mesmo que ele tenha perguntado. O acordo guarda o `troca` da proposta, então a mensagem final segue o que a ficha mostrou; acordo gravado antes da spec 028 não tem `mostrar_valor` e mostra o valor (`troca.get("mostrar_valor", True)`).
 
