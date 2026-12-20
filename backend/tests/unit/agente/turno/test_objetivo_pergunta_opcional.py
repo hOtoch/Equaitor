@@ -11,6 +11,8 @@ from datetime import UTC, date, datetime
 from typing import Any
 from uuid import uuid4
 
+import pytest
+
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.turno import ContextoTurno, objetivo
 from app.application.config.modelos import PerfilLoja
@@ -89,6 +91,39 @@ def test_pergunta_sem_interrogacao_e_sem_palavra_de_pergunta_vale_pela_ficha_par
 def test_informacao_nova_na_ficha_cobra() -> None:
     ctx = _ctx("quero o de 256", ficha_no_inicio=_ficha())
     assert not _livre(ctx, _estado(ficha=_ficha(capacidade=Capacidade(256))))
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "é pra trabalho",
+        "é o de 128 mesmo",
+        "como presente",
+        "quanto antes melhor",
+        "quando der eu passo ai",
+        "tem que ser preto",
+    ],
+)
+def test_informacao_nova_com_palavra_de_pergunta_e_sem_interrogacao_cobra(fala: str) -> None:
+    """EQ-517 (revisao do PR #504): "e pra trabalho" abre com palavra de pergunta, mas e resposta
+    que mexe na ficha; so o "?" conta como pergunta do cliente quando a ficha muda no turno."""
+    ctx = _ctx(fala, ficha_no_inicio=_ficha())
+    assert not _livre(ctx, _estado(ficha=_ficha(capacidade=Capacidade(128))))
+
+
+def test_informacao_nova_com_interrogacao_libera() -> None:
+    ctx = _ctx("quero o de 256, mas o 16 é melhor que o 15?", ficha_no_inicio=_ficha())
+    assert _livre(ctx, _estado(ficha=_ficha(capacidade=Capacidade(256))))
+
+
+def test_interrogacao_de_url_nao_conta_com_a_ficha_mudando() -> None:
+    ctx = _ctx("o de 256, vi em loja.com/a?id=3", ficha_no_inicio=_ficha())
+    assert not _livre(ctx, _estado(ficha=_ficha(capacidade=Capacidade(256))))
+
+
+def test_palavra_de_pergunta_com_a_ficha_parada_libera() -> None:
+    ctx = _ctx("quanto antes melhor", ficha_no_inicio=_ficha())
+    assert _livre(ctx, _estado())
 
 
 def test_sem_ficha_do_inicio_nao_vale_como_ficha_parada() -> None:

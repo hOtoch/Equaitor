@@ -32,6 +32,7 @@ from app.domain.perguntas_resposta import (
     e_pergunta_do_cliente,
     mais_de_uma_pergunta,
     perguntas_da_resposta,
+    tem_interrogacao,
 )
 from app.domain.proximo_passo import (
     Candidato,
@@ -148,11 +149,18 @@ def _pergunta_livre(
     ctx: ContextoTurno, estado: EstadoAtendimento, candidatos: Sequence[Candidato]
 ) -> bool:
     """Spec 066: o cliente perguntou ou so comentou, a resposta anterior da IA teve pergunta (a
-    pergunta opcional vale uma resposta seguida) e o passo nao e o do preco travado pela data."""
+    pergunta opcional vale uma resposta seguida) e o passo nao e o do preco travado pela data.
+
+    Com a ficha mudando no turno (informacao nova), so o "?" conta como pergunta do cliente: "e
+    pra trabalho" e "quanto antes melhor" abrem com palavra de pergunta mas sao resposta
+    (EQ-517)."""
     if not perguntas_reais(estado.ultima_resposta_ia or ""):
         return False
-    perguntou = any(e_pergunta_do_cliente(t) for t in ctx.textos)
-    nada_novo = ctx.ficha_no_inicio is not None and ctx.ficha_no_inicio == estado.ficha
+    inicio = ctx.ficha_no_inicio
+    nada_novo = inicio is not None and inicio == estado.ficha
+    ficha_mudou = inicio is not None and not nada_novo
+    pergunta = tem_interrogacao if ficha_mudou else e_pergunta_do_cliente
+    perguntou = any(pergunta(t) for t in ctx.textos)
     if not (perguntou or nada_novo):
         return False
     do_passo = candidatos[-1] if candidatos else candidato_do_estado(estado.passo_adiado)

@@ -1,4 +1,4 @@
-"""Quebra da resposta da IA em ate 3 mensagens curtas (spec 015, T1; sem IO).
+"""Quebra da resposta da IA em ate 4 mensagens curtas (spec 015, T1; limites da spec 066; sem IO).
 
 Caso real de 2026-12-07 (simulador, loja demo): a resposta 14 (~330 caracteres) e a lista da
 resposta 6 (3 opcoes de aparelho) foram o que motivou as regras.
@@ -32,8 +32,8 @@ RESPOSTA_6 = (
 
 
 def test_constantes_do_contrato() -> None:
-    assert LIMITE_PARTE == 300
-    assert MAX_PARTES == 3
+    assert LIMITE_PARTE == 200
+    assert MAX_PARTES == 4
 
 
 def test_resposta_14_do_caso_real_vira_2_partes_com_a_pergunta_na_ultima() -> None:
@@ -56,14 +56,25 @@ def test_lista_da_resposta_6_fica_inteira_numa_parte() -> None:
 
 def test_curta_vira_uma_parte_so() -> None:
     texto = "Beleza, a tela tá sem danos. O vidro traseiro tá trincado ou danificado?"
-    assert len(texto) < 300
+    assert len(texto) < LIMITE_PARTE
     assert quebrar_mensagem(texto) == (texto,)
 
 
 def test_200_caracteres_uma_parte() -> None:
     texto = ("Frase de teste curta. " * 9).strip()
-    assert 190 <= len(texto) <= 210
+    assert 190 <= len(texto) <= LIMITE_PARTE
     assert quebrar_mensagem(texto) == (texto,)
+
+
+def test_resposta_de_500_caracteres_vira_3_partes_de_ate_200() -> None:
+    """EQ-514 (decisao do dono, 2026-12-19): mensagens menores, a resposta quebra mais vezes."""
+    frases = [f"Esta e a frase numero {i} da resposta, curta e direta." for i in range(9)]
+    texto = " ".join(frases)
+    assert 450 <= len(texto) <= 520
+    partes = quebrar_mensagem(texto)
+    assert len(partes) == 3
+    assert all(len(p) <= LIMITE_PARTE for p in partes)
+    assert " ".join(partes) == texto
 
 
 def test_exatamente_no_limite_nao_quebra() -> None:
@@ -143,3 +154,12 @@ def test_frase_unica_gigante_fica_inteira() -> None:
     texto = "palavra " * 80
     partes = quebrar_mensagem(texto.strip())
     assert partes == (texto.strip(),)
+
+
+def test_resposta_enorme_tem_no_maximo_4_partes_e_o_resto_vai_na_ultima() -> None:
+    texto = " ".join(f"Frase numero {i} do texto muito longo que segue." for i in range(40))
+    partes = quebrar_mensagem(texto)
+    assert len(partes) == 4
+    assert all(len(p) <= LIMITE_PARTE for p in partes[:-1])
+    assert len(partes[-1]) > LIMITE_PARTE
+    assert re.sub(r"\s+", " ", " ".join(partes)) == texto
