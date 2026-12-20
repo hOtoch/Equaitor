@@ -17,7 +17,13 @@ from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import Any
 
+from app.domain.abertura import e_pergunta_de_cumprimento
+from app.domain.assunto_pergunta import assunto_da_pergunta
+from app.domain.perguntas_resposta import perguntas_da_resposta
 from app.domain.proximo_passo import (
+    _DESCRICAO,
+    _OU_ALTERNATIVA,
+    PASSOS_LIVRES,
     PERGUNTA_OPCIONAL,
     ModoResposta,
     MotivoSemPergunta,
@@ -89,16 +95,24 @@ _SEM_PERGUNTA_OBRIGATORIA: frozenset[str] = frozenset(
 documento ou "sem pergunta obrigatoria"; lidos do proprio `texto_do_objetivo`, sem copia."""
 
 
-def _sem_pergunta_a_cobrar(turno: Turno) -> bool:
-    """O objetivo que o turno deu a IA na ULTIMA ferramenta (o recalculado vale ate o fim da
-    rodada) e `NENHUM`, ou traz `PERGUNTA_OPCIONAL` (spec 066: o cliente perguntou ou comentou e a
-    resposta anterior teve pergunta). Turno sem ferramenta nao traz o objetivo na transcricao:
-    False."""
+def _objetivo_da_ultima_ferramenta(turno: Turno) -> str | None:
+    """O texto do objetivo que o turno deu a IA na ULTIMA ferramenta que o traz (o recalculado
+    vale ate o fim da rodada). Turno sem ferramenta nao traz o objetivo na transcricao: None."""
     for f in reversed(turno.ferramentas):
         objetivo = f.resultado.get("objetivo")
         if isinstance(objetivo, str):
-            return objetivo in _SEM_PERGUNTA_OBRIGATORIA or PERGUNTA_OPCIONAL in objetivo
-    return False
+            return objetivo
+    return None
+
+
+def _sem_pergunta_a_cobrar(turno: Turno) -> bool:
+    """O objetivo que o turno deu a IA na ULTIMA ferramenta e `NENHUM`, ou traz
+    `PERGUNTA_OPCIONAL` (spec 066: o cliente perguntou ou comentou e a resposta anterior teve
+    pergunta). Turno sem ferramenta nao traz o objetivo na transcricao: False."""
+    objetivo = _objetivo_da_ultima_ferramenta(turno)
+    if objetivo is None:
+        return False
+    return objetivo in _SEM_PERGUNTA_OBRIGATORIA or PERGUNTA_OPCIONAL in objetivo
 
 
 def _termina_com_pergunta(t: Transcricao) -> Checagem:
@@ -115,6 +129,68 @@ def _termina_com_pergunta(t: Transcricao) -> Checagem:
         if not _TERMINA_EM_PERGUNTA.search(ultima):
             return Checagem(nome, False, f"resposta nao termina com pergunta: {_trecho(ultima)!r}")
     return Checagem(nome, True)
+
+
+_PREFIXO_DO_OBJETIVO = "OBJETIVO DO TURNO: "
+_DESCRICOES_POR_TAMANHO: tuple[tuple[Passo, str], ...] = tuple(
+    sorted(_DESCRICAO.items(), key=lambda par: len(par[1]), reverse=True)
+)
+
+
+def conjunto_do_objetivo(texto: str) -> tuple[Passo, frozenset[Passo]] | None:
+    """O passo preferido e o conjunto de passos livres que o texto do objetivo permite perguntar
+    (o preferido mais as alternativas, spec 067); None se o texto nao e de um passo (`NENHUM`, que
+    nao pergunta, ou texto que nao reconhece). Le do proprio `texto_do_objetivo`: as descricoes e a
+    frase que abre as alternativas vem do dominio, sem copia."""
+    antes, _, alternativas = texto.partition(_OU_ALTERNATIVA)
+    if not antes.startswith(_PREFIXO_DO_OBJETIVO):
+        return None
+    corpo = antes[len(_PREFIXO_DO_OBJETIVO) :]
+    preferido = next((p for p, d in _DESCRICOES_POR_TAMANHO if corpo.startswith(d)), None)
+    if preferido is None:
+        return None
+    conjunto = {preferido}
+    conjunto.update(p for p in PASSOS_LIVRES if f'{_DESCRICAO[p]}: "' in alternativas)
+    return preferido, frozenset(conjunto)
+
+
+def _ultima_pergunta(turno: Turno) -> str | None:
+    perguntas = [
+        p
+        for texto in turno.agente
+        for p in perguntas_da_resposta(texto)
+        if not e_pergunta_de_cumprimento(p)
+    ]
+    return perguntas[-1] if perguntas else None
+
+
+def _pergunta_no_conjunto(t: Transcricao) -> Checagem:
+    """Spec 067: a pergunta da IA e sobre o passo preferido ou sobre uma alternativa do objetivo.
+    Reprova so o assunto livre reconhecido (`assunto_da_pergunta`) FORA do conjunto, e so quando o
+    preferido tambem e livre: nos passos com ordem (escolher opcao, usado, parada) o decisor ja
+    trava o assunto e o objetivo e uma pergunta so. Sem objetivo na transcricao, sem pergunta ou
+    com assunto nao reconhecido, passa (como o verificador do turno)."""
+    nome = "pergunta_no_conjunto"
+    if not t.turnos:
+        return Checagem(nome, True)
+    turno = t.turnos[-1]
+    objetivo = _objetivo_da_ultima_ferramenta(turno)
+    pergunta = _ultima_pergunta(turno)
+    lido = conjunto_do_objetivo(objetivo) if objetivo is not None else None
+    if lido is None or pergunta is None:
+        return Checagem(nome, True)
+    preferido, conjunto = lido
+    if preferido not in PASSOS_LIVRES:
+        return Checagem(nome, True)
+    assunto = assunto_da_pergunta(pergunta)
+    if assunto is None or assunto in conjunto:
+        return Checagem(nome, True)
+    validos = ", ".join(sorted(p.value for p in conjunto))
+    return Checagem(
+        nome,
+        False,
+        f"a pergunta e sobre {assunto.value}, fora do objetivo ({validos}): {_trecho(pergunta)!r}",
+    )
 
 
 REGISTRO: Mapping[str, ChecagemDeTurno] = {
@@ -144,6 +220,8 @@ REGISTRO: Mapping[str, ChecagemDeTurno] = {
     "frase_pre_avaliacao": lambda c, t, p: geral.frase_pre_avaliacao(c),
     "nome_do_cliente_usado": lambda c, t, p: metodo.nome_do_cliente_usado(c, str(p["nome"])),
     "acordo_antes_do_handoff": lambda c, t, p: geral.acordo_antes_do_handoff(c),
+    # le o objetivo da ultima ferramenta do turno (spec 067)
+    "pergunta_no_conjunto": lambda c, t, p: _pergunta_no_conjunto(t),
 }
 
 _TETO = frozenset({"teto", "oportunidade_max"})
@@ -168,6 +246,7 @@ PARAMETROS_ACEITOS: Mapping[str, frozenset[str]] = {
     "frase_pre_avaliacao": frozenset(),
     "nome_do_cliente_usado": frozenset({"nome"}),
     "acordo_antes_do_handoff": frozenset(),
+    "pergunta_no_conjunto": frozenset(),
 }
 
 PARAMETROS_OBRIGATORIOS: Mapping[str, frozenset[str]] = {

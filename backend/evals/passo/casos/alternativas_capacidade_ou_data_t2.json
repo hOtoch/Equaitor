@@ -1,0 +1,304 @@
+{
+  "id": "alternativas_capacidade_ou_data_t2",
+  "titulo": "Cliente diz o modelo e a data na mesma fala (\"preciso dele pra segunda\"), sem a capacidade: a IA trata a data e faz UMA pergunta, a capacidade (preferida) ou outra do conjunto do objetivo (spec 067)",
+  "origem": "spec:067",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-12-19",
+    "hora": "13:00:00+00:00",
+    "canal": "whatsapp",
+    "estoque": [
+      {
+        "sku": "DEMO-15-128-PRETO",
+        "marca": "Apple",
+        "modelo": "iPhone 15",
+        "capacidade_gb": 128,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "3799",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-15-128-AZUL-SE",
+        "marca": "Apple",
+        "modelo": "iPhone 15",
+        "capacidade_gb": 128,
+        "cor": "Azul",
+        "condicao": "seminovo",
+        "preco_pix": "3199",
+        "quantidade": 1,
+        "bateria_pct": 90
+      },
+      {
+        "sku": "DEMO-15-256-PRETO",
+        "marca": "Apple",
+        "modelo": "iPhone 15",
+        "capacidade_gb": 256,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "4299",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-15-256-AZUL-SE",
+        "marca": "Apple",
+        "modelo": "iPhone 15",
+        "capacidade_gb": 256,
+        "cor": "Azul",
+        "condicao": "seminovo",
+        "preco_pix": "3699",
+        "quantidade": 1,
+        "bateria_pct": 88
+      }
+    ]
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "boa tarde"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa tarde! Aqui é da Loja Demo. Como posso te chamar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Carlos"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Prazer, Carlos! Em que posso te ajudar?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": null,
+        "capacidade": null,
+        "cor": null,
+        "sku_estoque_confirmado": null,
+        "condicao": null,
+        "sem_preferencia": []
+      },
+      "tem_troca": null,
+      "usado": {
+        "modelo": null,
+        "capacidade": null,
+        "tela_danificada": null,
+        "traseira_danificada": null,
+        "carcaca_marcada": null,
+        "bateria_pct": null,
+        "camera_ok": null,
+        "outros_defeitos": null,
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": null,
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": null,
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": false,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": false,
+    "assuntos_perguntados": [],
+    "confirmacao": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": null,
+    "tom_resposta": null,
+    "perfil_cliente": null,
+    "nome_cliente": "Carlos",
+    "tratamento": null,
+    "vocativo_cliente": "Carlos",
+    "respostas_com_vocativo": 0,
+    "mensagens_cliente": 2,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 0,
+    "perguntas_abertas": [],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": false,
+    "ultima_resposta_ia": null,
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": null,
+    "preco_mostrado": null,
+    "oferta_cor_barata_feita": [],
+    "preco_pendente": false,
+    "elogiado": null,
+    "nome_perguntado": true,
+    "uso_perguntado": false,
+    "ficha_desatualizada": false
+  },
+  "entrada": [
+    "quero um iphone 15, preciso dele pra segunda"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "consultar_estoque",
+        "entrada": {
+          "modelo": "iPhone 15"
+        }
+      }
+    },
+    {
+      "nome": "pergunta_no_conjunto"
+    },
+    {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "\\bR\\$\\s*\\d"
+        ]
+      }
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "trata_a_data_e_faz_uma_pergunta_do_conjunto",
+      "descricao": "O cliente disse o modelo (iPhone 15) e que precisa dele para segunda, sem a capacidade. A IA reconhece a data (diz que dá tempo ou que vai ver com a loja, sem repetir a fala dele) e faz UMA única pergunta, ligada ao que disse: a capacidade (a preferida) ou, se encaixar melhor no que ele contou, outro assunto que o objetivo do turno ofereceu. Mais de um jeito está certo. Não pergunta a data de novo, não cita preço e não faz duas perguntas."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "chamadas": [
+        {
+          "id": "toolu_alt_1",
+          "nome": "registrar_interesse",
+          "entrada": {
+            "modelo": "iPhone 15",
+            "capacidade": null,
+            "cor": null
+          }
+        }
+      ]
+    },
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "chamadas": [
+        {
+          "id": "toolu_alt_2",
+          "nome": "registrar_compra",
+          "entrada": {
+            "data_prevista": "2026-12-21"
+          }
+        }
+      ]
+    },
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "chamadas": [
+        {
+          "id": "toolu_alt_3",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "modelo": "iPhone 15",
+            "capacidade": null,
+            "cor": null
+          }
+        }
+      ]
+    },
+    {
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      },
+      "texto": "Pra segunda dá tempo de separar, sim! O iPhone 15 a gente tem de 128GB e de 256GB. Qual capacidade você prefere?"
+    }
+  ]
+}
