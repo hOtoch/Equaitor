@@ -12,7 +12,7 @@ from app.application.agente.estado import EstadoAtendimento
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
 from app.domain.catalogo import inferir_marca
-from app.domain.escolha import Parecido
+from app.domain.escolha import Parecido, cita_modelo
 from app.domain.estoque import (
     Condicao,
     ModeloForaDoEstoque,
@@ -356,12 +356,22 @@ async def _recusar_parecido(parecido: Parecido, ctx: ContextoFerramentas) -> Rec
     )
 
 
+def _ja_perguntou_qual_dos_dois(parecido: Parecido, estado: EstadoAtendimento) -> bool:
+    """A recusa do modelo parecido vale uma vez: o citado ja e o da ficha, ou a ultima resposta da
+    IA ja citou os dois modelos (a pergunta "qual dos dois" foi feita e o cliente respondeu)."""
+    atual = estado.ficha.interesse.modelo
+    if atual is not None and atual.nome == parecido.citado:
+        return True
+    ultima = estado.ultima_resposta_ia or ""
+    return cita_modelo(ultima, parecido.citado) and cita_modelo(ultima, parecido.oferecido.modelo)
+
+
 async def _registrar_interesse(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
     texto_modelo = _texto_obrigatorio(entrada, "modelo")
     escolha = escolha_do_turno(estado, ctx)
-    if isinstance(escolha, Parecido):
+    if isinstance(escolha, Parecido) and not _ja_perguntou_qual_dos_dois(escolha, estado):
         raise await _recusar_parecido(escolha, ctx)
     resolucao = resolver_modelo(texto_modelo, await _modelos_em_estoque(ctx))
     if isinstance(resolucao, ModeloForaDoEstoque):

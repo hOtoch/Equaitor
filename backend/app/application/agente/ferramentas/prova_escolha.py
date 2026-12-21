@@ -183,18 +183,20 @@ def provar_item(
     itens_do_modelo: Sequence[ItemEstoque],
 ) -> bool:
     """Pode confirmar este sku? Fala `None`; ja confirmado; aceite da oferta unica; o oferecido
-    escolhido com o mesmo sku; ou cada atributo do item provado (a pergunta nao conta), valendo
-    tambem a cor e a capacidade unicas entre os itens do modelo (`itens_do_modelo`: os disponiveis
-    do modelo, ja filtrados pelo que o cliente provou). A condicao nao dita vale quando o item e
-    novo (o esperado, como no `consultar_estoque`) ou quando e a unica do modelo."""
+    escolhido com o mesmo sku (de outro sku segue para os atributos); ou cada atributo do item
+    provado (a pergunta nao conta), valendo tambem a cor e a capacidade unicas entre os itens do
+    modelo (`itens_do_modelo`: os disponiveis do modelo, ja filtrados pelo que o cliente provou).
+    A condicao nao dita vale quando o item e novo (o esperado, como no `consultar_estoque`) ou
+    quando e a unica do modelo."""
     fala = ctx.fala_do_cliente
     if fala is None or estado.ficha.interesse.sku_estoque_confirmado == item.sku:
         return True
     if _aceitou_a_oferta(item, estado, ctx):
         return True
     escolha = escolha_do_turno(estado, ctx)
-    if isinstance(escolha, Escolheu):
-        return escolha.oferecido.sku == item.sku
+    if isinstance(escolha, Escolheu) and escolha.oferecido.sku == item.sku:
+        return True
+    # outro sku (o oferecido escolhido em outra cor, ou outro item): so pelos atributos provados
     if e_pergunta(fala):
         return False
     provado = provar_interesse(item.modelo, item.capacidade, item.condicao, item.cor, estado, ctx)

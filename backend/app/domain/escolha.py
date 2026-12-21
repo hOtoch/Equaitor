@@ -137,6 +137,23 @@ _NAO_E_MODELO_DEPOIS: Final = (
 _NAO_E_MODELO_ANTES: Final = r"(?<!dia )(?<!r\$ )(?<!r\$)"
 
 
+# Variante do mesmo aparelho que, colada depois do nome curto, e OUTRO modelo ("s24" x "S24 Ultra").
+_VARIANTES_DE_OUTRA_MARCA: Final = r"(?!\s*(?:ultra|plus|pro|max|mini|fe|lite|edge|neo)\b)(?!\s*\+)"
+
+
+def _nomes_de_outra_marca(tokens: list[str]) -> list[list[str]]:
+    """Como o cliente diz o modelo: o nome inteiro ou o nome sem as primeiras palavras (linha e
+    marca: "Galaxy S24" -> "s24", "Redmi Note 13" -> "note 13"), desde que o resto traga um digito
+    e uma letra ("8" sozinho nao cita o "Pixel 8")."""
+    achados = [tokens]
+    for i in range(1, len(tokens)):
+        resto = tokens[i:]
+        texto = "".join(resto)
+        if any(c.isdigit() for c in texto) and any(c.isalpha() for c in texto):
+            achados.append(resto)
+    return achados
+
+
 @lru_cache(maxsize=256)
 def _padrao_do_modelo(modelo: str) -> re.Pattern[str]:
     nome = _normalizar(modelo)
@@ -144,9 +161,15 @@ def _padrao_do_modelo(modelo: str) -> re.Pattern[str]:
         return re.compile(r"(?<![a-z0-9])iphone\s*se(?![a-z0-9])")
     e_iphone = nome.startswith("iphone")
     tokens = re.findall(r"[a-z0-9]+", nome.removeprefix("iphone") if e_iphone else nome)
+    if not e_iphone:
+        corpos = "|".join(
+            r"\s*".join(re.escape(t) for t in variante)
+            for variante in _nomes_de_outra_marca(tokens)
+        )
+        return re.compile(rf"(?<![a-z0-9])(?:{corpos})(?![a-z0-9]){_VARIANTES_DE_OUTRA_MARCA}")
     corpo = r"\s*".join(re.escape(t) for t in tokens)
     prefixo = ""
-    if e_iphone and tokens and tokens[0] == "x":
+    if tokens and tokens[0] == "x":
         prefixo = r"iphone\s*"  # "x" solta nao e o iPhone X
     extra = _NAO_E_MODELO_ANTES + _NAO_E_MODELO_DEPOIS if tokens and tokens[0][0].isdigit() else ""
     return re.compile(
