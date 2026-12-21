@@ -7,7 +7,7 @@
 
 ## Resumo da solução
 São quatro correções no agente, independentes entre si e com arquivos separados, mais um caso novo no eval:
-1. **Seminovo.** `consultar_estoque` com uma condição que não existe deixa de apagar a escolha. A ficha volta a ser a de antes da consulta (`estoque.py`).
+1. **Seminovo.** `consultar_estoque` com uma condição que não existe deixa de apagar a escolha. A ficha volta a ser a de antes da consulta; só o modelo pedido entra quando a ficha ainda não tem modelo (`estoque.py`).
 2. **Estado do usado.** `registrar_usado` só grava a parte do usado que o cliente citou ou respondeu. A prova vem de funções puras no domínio (`evidencia.py`), e o que não tem prova sai do registro com um aviso à IA (`usado.py`).
 3. **Nota de pergunta sem resposta.** O gancho `repeticao.antes` tira das notas o assunto que a ficha já tem: troca, data e forma de pagamento.
 4. **Chamada repetida.** `_Turno._executar` não roda de novo uma chamada igual a outra do turno (mesmo nome e mesma entrada) quando a ficha não mudou desde ela e a 1ª não deu erro. A IA recebe um resultado fixo, e o rastro marca `repetida: true`.
@@ -91,7 +91,7 @@ Nenhuma. O rastro ganha a chave opcional `repetida` em `ferramentas[]`. O JSONB 
 - **Palavras de menos em `partes_citadas`** → uma fala legítima não grava, e a IA pergunta de novo uma parte já respondida. Mitigação: a resposta à pergunta da IA sempre vale, e o caso comum é esse. Termos novos entram quando aparecerem nas conversas reais (qualidade da IA).
 - **"Sem prova" só como aviso, não como erro** — motivo: um erro conta como ferramenta falhada no rastro e na qualidade. Aqui é a mesma recusa de negócio de "não presuma a troca", mas parcial: grava o resto.
 - **A repetição compara o estado inteiro** — motivo: o `EstadoAtendimento` é imutável e comparável (`res.estado != self._estado` já é usado em `_executar`). Se qualquer coisa mudou entre as chamadas, a 2ª roda; isso cobre o "consultar o preço de novo depois de registrar o 3x".
-- **Seminovo: devolver a ficha de antes da consulta** em vez de apagar campos — motivo: a resposta "Não há seminovo" já sai na etapa `capacidades` com `aviso_condicao`. Nada do que o cliente escolheu muda numa consulta que não achou nada.
+- **Seminovo: devolver a ficha de antes da consulta** em vez de apagar campos — motivo: a resposta "Não há seminovo" já sai na etapa `capacidades` com `aviso_condicao`. Nada do que o cliente escolheu muda numa consulta que não achou nada; com a ficha sem modelo, o modelo pedido entra (revisão 1 do PR #509).
 - **Hash dos casos do eval:** T5 só cria um caso novo e não muda os outros. Nenhum caso existente muda de hash.
 - **A nota da troca com a troca já registrada também afeta a `sem_preferencia`?** Não: `_marcar_sem_preferencia` só olha capacidade, condição e cor, e T3 só filtra as notas de troca, data e pagamento.
 
@@ -105,3 +105,4 @@ Nenhuma. O rastro ganha a chave opcional `repetida` em `ferramentas[]`. O JSONB 
 |---|---|
 | 2026-12-21 | Rascunho inicial |
 | 2026-12-21 | Implementação: a mensagem de `nao_registrado` sem "pergunte" (invariante da spec 052); `afirma_sem_avarias` aceita também "tudo certo", "sem trincado/risco/arranhão/defeito/marca/amassado/dano" e "defeito nenhum"; a traseira aceita "traseiro" ("vidro traseiro"); a descrição de `registrar_usado` no esquema não mudou (o resultado já avisa a IA); o caso do eval ficou com gravidade `desejavel` (não existe `importante`; mede sem bloquear); dois testes antigos que repetiam a mesma chamada passaram a variar a entrada |
+| 2026-12-21 | Revisão 1 do PR #509: com `aviso_condicao` e a ficha sem modelo, o modelo provado entra (como na `main`); teste `test_seminovo_que_nao_existe_na_abertura_grava_o_modelo_pedido` |
