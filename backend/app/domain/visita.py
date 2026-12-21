@@ -10,9 +10,11 @@ Tudo em hora local da loja (datetimes sem fuso). Dominio puro: sem IO.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
+from typing import Any
 
 from app.domain.horario_ia import HorarioIa, ia_no_horario
 from app.domain.horario_loja import GradeLoja, texto_do_horario
@@ -28,6 +30,8 @@ from app.domain.retirada import (
 )
 
 ANTECEDENCIA_LEMBRETE = timedelta(hours=2)
+ANTECEDENCIA_MIN_LEMBRETE = timedelta(minutes=30)
+"""Faltando menos que isso para a hora da visita, o lembrete nao e agendado (EQ-559)."""
 HORA_DO_LEMBRETE_CEDO = time(9, 0)
 """Visita antes das 11h (ou so o dia): o lembrete sai as 9h do dia, nao de madrugada."""
 _VISITA_CEDO = time(11, 0)
@@ -139,6 +143,14 @@ def validar_visita(
     return RecusaVisita(motivo, _sugestao(grade))
 
 
+def visita_em_aberto(dados: Mapping[str, Any] | None, hoje: date) -> bool:
+    """A visita gravada (`estado.visita`) ainda conta como marcada: nao desmarcada e com a data de
+    hoje em diante. A que ja passou nao segura o atendimento (EQ-559)."""
+    if dados is None or dados.get("cancelada", False):
+        return False
+    return date.fromisoformat(str(dados["data"])) >= hoje
+
+
 # --- lembrete ---------------------------------------------------------------------------------
 
 
@@ -176,12 +188,17 @@ def _proxima_abertura(horario_ia: HorarioIa, a_partir_de: datetime) -> datetime 
     return None
 
 
-def momento_do_lembrete(visita: Visita, horario_ia: HorarioIa | None) -> datetime | None:
+def momento_do_lembrete(
+    visita: Visita, horario_ia: HorarioIa | None, agora: datetime | None = None
+) -> datetime | None:
     """Quando mandar o lembrete: 2h antes da hora (visita antes das 11h: as 9h do dia); com so o
     periodo, no inicio dele (manha 9h, tarde 13h, noite 18h); so o dia, as 9h.
 
     Cai fora do horario da IA? Vai para a abertura da IA, se ainda for antes da visita (da hora, do
-    fim do periodo ou do fim do dia); senao `None` (nao sai lembrete)."""
+    fim do periodo ou do fim do dia); senao `None` (nao sai lembrete).
+
+    Com `agora` (a hora da marcacao), tambem `None` quando o momento ja passou ou faltam menos de
+    30 minutos para a hora marcada: o lembrete sairia colado na confirmacao."""
     momento = _momento_ideal(visita)
     limite = limite_da_visita(visita)
     if horario_ia is not None and not ia_no_horario(horario_ia, momento):
@@ -189,6 +206,11 @@ def momento_do_lembrete(visita: Visita, horario_ia: HorarioIa | None) -> datetim
         if abertura is None:
             return None
         momento = abertura
+    if agora is not None:
+        if momento <= agora:
+            return None
+        if visita.hora is not None and limite - agora < ANTECEDENCIA_MIN_LEMBRETE:
+            return None
     return momento if momento < limite else None
 
 

@@ -20,6 +20,7 @@ from app.domain.visita import (
     momento_do_lembrete,
     texto_do_lembrete,
     validar_visita,
+    visita_em_aberto,
 )
 
 SEGUNDA = datetime(2026, 12, 21, 10, 0)  # "agora" dos testes: segunda-feira, 10h
@@ -251,3 +252,44 @@ def test_texto_endereco_que_nao_comeca_com_logradouro_usa_em() -> None:
     assert "Estamos em Shopping Centro, loja 12." in texto_do_lembrete(
         "Ana", v, "Shopping Centro, loja 12"
     )
+
+
+# --- lacunas da integracao (EQ-559) ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("visita", "agora"),
+    [
+        # o caso: visita de hoje a menos de 2h, o momento (10h) ja passou
+        (Visita(AMANHA, hora=time(12, 0)), datetime(2026, 12, 22, 11, 0)),
+        # o momento e exatamente agora: sairia colado na confirmacao
+        (Visita(AMANHA, hora=time(17, 0)), datetime(2026, 12, 22, 15, 0)),
+        # so o dia, hoje, depois das 9h
+        (Visita(AMANHA), datetime(2026, 12, 22, 10, 0)),
+        (Visita(AMANHA, periodo=PeriodoVisita.TARDE), datetime(2026, 12, 22, 14, 0)),
+        # o momento (9h) ainda vem, mas falta menos de 30 min para a visita
+        (Visita(AMANHA, hora=time(9, 15)), datetime(2026, 12, 22, 8, 50)),
+    ],
+)
+def test_lembrete_nao_e_agendado_se_ja_passou_ou_a_visita_esta_em_cima(
+    visita: Visita, agora: datetime
+) -> None:
+    assert momento_do_lembrete(visita, None, agora) is None
+
+
+def test_lembrete_que_ainda_vem_continua_agendado() -> None:
+    visita = Visita(AMANHA, hora=time(15, 0))
+    assert momento_do_lembrete(visita, None, SEGUNDA) == datetime(2026, 12, 22, 13, 0)
+    cedo = Visita(AMANHA, hora=time(9, 30))  # faltam 30 min as 9h: ainda vale
+    assert momento_do_lembrete(cedo, None, datetime(2026, 12, 22, 8, 59)) == datetime(
+        2026, 12, 22, 9, 0
+    )
+
+
+def test_visita_em_aberto_so_de_hoje_em_diante_e_nao_desmarcada() -> None:
+    hoje = AMANHA
+    dados = {"data": AMANHA.isoformat(), "cancelada": False}
+    assert visita_em_aberto(dados, hoje)
+    assert not visita_em_aberto(dados, hoje + timedelta(days=1))
+    assert not visita_em_aberto({**dados, "cancelada": True}, hoje)
+    assert not visita_em_aberto(None, hoje)

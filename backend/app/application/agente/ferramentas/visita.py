@@ -21,7 +21,7 @@ from datetime import date, datetime
 from typing import Any
 
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta, RecusaDeNegocio
-from app.application.agente.estado import EstadoAtendimento, visita_marcada
+from app.application.agente.estado import EstadoAtendimento
 from app.application.config.modelos import PerfilLoja
 from app.application.llm import DefinicaoFerramenta
 from app.domain.estoque import Condicao
@@ -35,6 +35,7 @@ from app.domain.visita import (
     Visita,
     momento_do_lembrete,
     validar_visita,
+    visita_em_aberto,
 )
 
 from ._comum import (
@@ -67,6 +68,11 @@ _PERIODO_NA_FALA = re.compile(r"\b(manha|tarde|noite)\b")
 _DESISTE_NA_FALA = re.compile(
     r"desmarc|cancel|nao vou mais|nao vou (poder|conseguir|ir|passar)|nao (consigo|posso) "
     r"(mais )?(ir|passar|aparecer)|deixa pra outro dia|deixa para outro dia|nao vai dar"
+    r"|nao da (pra|para) (eu )?(ir|passar)"
+)
+_NUMERO_NA_FALA = re.compile(
+    r"\d|\b(duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|"
+    r"quinze|dezesseis|dezessete|dezoito|dezenove|vinte)\b"
 )
 
 
@@ -87,6 +93,20 @@ def _cita_a_visita(fala: str) -> bool:
 
 def _desistiu(fala: str) -> bool:
     return _DESISTE_NA_FALA.search(_sem_acento(fala)) is not None
+
+
+def _responde_a_hora(entrada: dict[str, Any], estado: EstadoAtendimento, fala: str) -> bool:
+    """A fala responde ao pedido de hora (EQ-559): "nao sei" ou "qualquer hora" nao citam a visita,
+    mas provam que ela fica no dia (ou periodo) ja dito. So com o mesmo dia que o `falta_hora`
+    guardou, sem desistencia, e com hora so se o cliente disse um numero."""
+    if not estado.hora_visita_perguntada or _desistiu(fala):
+        return False
+    dia = estado.ficha.data_prevista_compra
+    if dia is None or _data(entrada) != dia:
+        return False
+    if _texto_opcional(entrada, "hora") is None:
+        return True
+    return _NUMERO_NA_FALA.search(_sem_acento(fala)) is not None
 
 
 # --- o aparelho de interesse -----------------------------------------------------------------
@@ -192,19 +212,20 @@ def _mesma_visita(atual: dict[str, Any] | None, nova: Visita) -> bool:
 # --- a ferramenta ----------------------------------------------------------------------------
 
 
-def _cancelar(estado: EstadoAtendimento, fala: str | None) -> _Saida:
+def _cancelar(estado: EstadoAtendimento, fala: str | None, hoje: date) -> _Saida:
     if fala is not None and not _desistiu(fala):
         raise RecusaDeNegocio(
             "O cliente não disse, nesta mensagem, que desistiu da visita. Só desmarque se ele "
             "pedir. Não desmarque: responda o que ele perguntou e siga a conversa."
         )
-    if not visita_marcada(estado):
+    if not visita_em_aberto(estado.visita, hoje):
+        # desistiu antes de marcar: o pedido de visita sai, o objetivo volta ao atendimento
         return _Saida(
             {
                 "status": "sem_visita",
                 "mensagem": "Não há visita marcada para desmarcar. Siga a conversa.",
             },
-            estado,
+            replace(estado, visita_pedida=False, hora_visita_perguntada=False),
         )
     assert estado.visita is not None  # noqa: S101 (estreita o tipo)
     desmarcada = {
@@ -237,8 +258,12 @@ async def _marcar_visita(
 ) -> _Saida:
     fala = ctx.fala_do_cliente
     if _bool_opcional(entrada, "cancelar"):
-        return _cancelar(estado, fala)
-    if fala is not None and not _cita_a_visita(fala):
+        return _cancelar(estado, fala, ctx.hoje)
+    if (
+        fala is not None
+        and not _cita_a_visita(fala)
+        and not _responde_a_hora(entrada, estado, fala)
+    ):
         raise RecusaDeNegocio(
             "O cliente não disse o dia, a hora nem o período da visita nesta mensagem. Só chame "
             "marcar_visita com o que ele disse: não invente o dia nem a hora.",
@@ -257,20 +282,6 @@ async def _marcar_visita(
         )
     hora = _hora(entrada)
     periodo = None if hora is not None else _periodo(entrada)
-
-    if hora is None and periodo is None and not estado.hora_visita_perguntada:
-        # orientacao, nao falha: nada e gravado e o modelo pergunta a hora (uma vez so)
-        return _Saida(
-            {
-                "status": "falta_hora",
-                "orientacao": (
-                    "Falta a hora da visita. Se o cliente não souber a hora, chame de novo só "
-                    "com o dia."
-                ),
-            },
-            replace(estado, hora_visita_perguntada=True),
-            _PASSO_DO_DIA_DITO,
-        )
 
     perfil = await ctx.config.obter_perfil(ctx.loja_id)
     aparelho, sku = _aparelho_de_interesse(estado)
@@ -291,6 +302,26 @@ async def _marcar_visita(
             _PASSO_DA_VISITA,
         )
 
+    if hora is None and not estado.hora_visita_perguntada:
+        # orientacao, nao falha: a visita nao e gravada e o modelo pergunta a hora (uma vez so). O
+        # dia ja fica como data da compra, e a resposta do cliente vale para ele
+        return _Saida(
+            {
+                "status": "falta_hora",
+                "orientacao": (
+                    "Falta a hora da visita. Se o cliente responder sem dizer a hora, chame de "
+                    "novo com o mesmo dia (e o período, se ele disse) e hora null."
+                ),
+            },
+            replace(
+                estado,
+                ficha=estado.ficha.com(data_prevista_compra=data),
+                visita_pedida=True,
+                hora_visita_perguntada=True,
+            ),
+            _PASSO_DO_DIA_DITO,
+        )
+
     return await _gravar(visita, estado, ctx, perfil)
 
 
@@ -306,16 +337,18 @@ async def _gravar(
         "horario_da_loja": _horario_da_loja(perfil) or None,
     }
     if _mesma_visita(estado.visita, visita):
-        return _Saida({**resposta, "ja_estava_marcada": True}, estado)
+        ja_marcada = replace(estado, hora_visita_perguntada=False)
+        return _Saida({**resposta, "ja_estava_marcada": True}, ja_marcada)
 
     horario_ia = await ctx.horario_ia() if ctx.horario_ia is not None else None
-    lembrete = momento_do_lembrete(visita, horario_ia)
-    remarcou = visita_marcada(estado)
+    lembrete = momento_do_lembrete(visita, horario_ia, _agora_local(ctx))
+    remarcou = visita_em_aberto(estado.visita, ctx.hoje)
     novo = replace(
         estado,
         ficha=estado.ficha.com(data_prevista_compra=visita.data),
         visita=_dict_da_visita(visita, lembrete),
         visita_pedida=True,
+        hora_visita_perguntada=False,
     )
     evento = {
         "tipo": "visita_remarcada" if remarcou else "visita_marcada",

@@ -59,5 +59,38 @@ def test_nao_pega_horario_retirada_nem_conversa_comum(fala: str) -> None:
     assert quer_ver_na_loja(fala) is False
 
 
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "nao vou poder ir ai",
+        "nao vou mais passar ai",
+        "não vou conseguir ir aí ver",
+        "não posso ir aí hoje",
+        "nao consigo passar ai",
+        "não dá pra ir aí",
+        "não vai dar pra eu passar na loja",
+        "infelizmente não vou mais ver ele pessoalmente",
+        "não tenho como ir aí",
+        "não vou conseguir dar uma olhada",
+    ],
+)
+def test_negacao_de_ir_passar_ou_ver_nao_e_pedido_de_visita(fala: str) -> None:
+    """EQ-559: "nao vou poder ir ai" virava pedido de visita."""
+    assert quer_ver_na_loja(fala) is False
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "nao consigo ir hoje, mas amanha vou ai ver",
+        "não quero ver foto. posso ir aí ver?",
+        "não vou comprar sem ver pessoalmente",
+        "se não for incômodo posso ir aí ver?",
+    ],
+)
+def test_negacao_de_outra_coisa_continua_sendo_visita(fala: str) -> None:
+    assert quer_ver_na_loja(fala) is True
+
+
 def test_ver_ai_no_sentido_de_conferir_nao_e_visita() -> None:
     assert quer_ver_na_loja("vou ver aí o preço e te falo") is False

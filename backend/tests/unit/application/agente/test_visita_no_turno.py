@@ -11,7 +11,7 @@ Aqui a loja e a demo (hoje 2026-11-20, sexta) e a opcao unica e o iPhone 16 128G
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -323,6 +323,100 @@ def test_visita_desmarcada_nao_conta_como_marcada() -> None:
     estado = EstadoAtendimento(visita_pedida=True, visita=_visita_marcada(cancelada=True))
 
     assert _objetivo(estado, "posso ir ai?") == DIA_E_HORA
+
+
+# --- a resposta ao "que horas?" (EQ-559) -------------------------------------------------------
+
+
+def _perguntada() -> EstadoAtendimento:
+    """O estado depois do `falta_hora`: a hora perguntada e o dia como data da compra."""
+    ficha = EstadoAtendimento().ficha.com(data_prevista_compra=date(2026, 11, 21))
+    return _estado_do_turno_3(visita_pedida=True, hora_visita_perguntada=True, ficha=ficha)
+
+
+async def test_nao_sei_a_hora_marca_com_o_dia() -> None:
+    turno = _Turno()
+    c = await turno(
+        [_marca(None), texto("Combinado, te espero amanhã!")], _perguntada(), "nao sei a hora"
+    )
+
+    visita = (await _estado(c)).visita
+    assert visita is not None and visita["data"] == AMANHA and visita["hora"] is None
+    assert turno.objetivo["passo"] == Passo.NENHUM.value
+
+
+async def test_hora_ja_perguntada_a_nota_manda_marcar_sem_perguntar_de_novo() -> None:
+    turno = _Turno()
+    c = await turno([texto("Combinado, te espero amanhã!")], _perguntada(), "qualquer hora")
+
+    assert gancho_visita.NOTA_HORA_JA_PERGUNTADA in _lido_pela_ia(c)
+    assert turno.objetivo["passo"] == Passo.NENHUM.value
+
+
+# --- desistir antes de marcar (EQ-559) ---------------------------------------------------------
+
+
+async def test_desistir_antes_de_marcar_nao_pede_mais_o_horario() -> None:
+    cancela = {"data": None, "hora": None, "periodo": None, "cancelar": True}
+    turno = _Turno()
+    c = await turno(
+        [
+            RespostaRoteirizada(chamadas=[chamada("x1", "marcar_visita", cancela)]),
+            texto("Tudo bem, fico à disposição."),
+        ],
+        _perguntada(),
+        "nao vou poder ir ai",
+    )
+
+    assert not (await _estado(c)).visita_pedida
+    assert turno.objetivo["passo"] != Passo.HORARIO_VISITA.value
+
+
+# --- visita que ja passou (EQ-559) -------------------------------------------------------------
+
+ONTEM = "2026-11-19"
+
+
+def _visita_passada() -> EstadoAtendimento:
+    return _estado_do_turno_3(
+        visita_pedida=True, hora_visita_perguntada=True, visita=_visita_marcada(data=ONTEM)
+    )
+
+
+async def test_visita_passada_nao_segura_o_objetivo() -> None:
+    """Dias depois da visita o objetivo do lead seguia `nenhum` para sempre."""
+    turno = _Turno()
+    c = await turno(
+        [texto("Tem sim! Você tem algum aparelho para dar na troca?")],
+        _visita_passada(),
+        "e o iphone 16, ainda tem?",
+    )
+
+    assert turno.objetivo["passo"] not in (Passo.NENHUM.value, Passo.HORARIO_VISITA.value)
+    estado = await _estado(c)
+    assert not estado.visita_pedida and not estado.hora_visita_perguntada
+    assert gancho_visita.NOTA_VISITA_PENDENTE not in _lido_pela_ia(c)
+
+
+async def test_nova_visita_depois_da_passada_fica_pedida_nos_turnos_seguintes() -> None:
+    primeiro = await gancho_visita.processar(_ctx("posso ir ai?"), _visita_passada())
+    assert primeiro.estado.visita_pedida and not primeiro.estado.hora_visita_perguntada
+    assert _objetivo(primeiro.estado, "posso ir ai?") == DIA_E_HORA
+
+    segundo = await gancho_visita.processar(_ctx("deixa eu ver"), primeiro.estado)
+    assert segundo.estado.visita_pedida
+    assert segundo.notas == (gancho_visita.NOTA_VISITA_PENDENTE,)
+
+
+def test_so_a_visita_de_hoje_em_diante_conta_como_marcada() -> None:
+    passada = EstadoAtendimento(visita_pedida=True, visita=_visita_marcada(data=ONTEM))
+    de_hoje = replace(passada, visita=_visita_marcada(data=HOJE.isoformat()))
+
+    assert _objetivo(passada, "posso ir ai?") == DIA_E_HORA
+    assert _objetivo(de_hoje, "posso ir ai?") is None
+    # a data da compra que a visita passada deixou nao e o dia da nova visita
+    ficha = passada.ficha.com(data_prevista_compra=HOJE - timedelta(days=1))
+    assert _objetivo(replace(passada, ficha=ficha), "posso ir ai?") == DIA_E_HORA
 
 
 # --- o caso do eval de passo -------------------------------------------------------------------
