@@ -202,6 +202,27 @@ def _rotulo(item: ItemEstoque, bateria: bool = False) -> str:
     return f"{_nome_exibicao(item.modelo)} {item.capacidade}{cor} ({condicao})"
 
 
+def rotulo_do_aparelho(
+    modelo: str, capacidade_gb: int | None, cor: str | None, condicao: Condicao | None = None
+) -> str:
+    """`iPhone 16 128GB Preto`, com " (seminovo)" quando for: o aparelho no aviso da visita."""
+    partes = [modelo]
+    if capacidade_gb is not None:
+        partes.append(f"{capacidade_gb}GB")
+    if cor:
+        partes.append(cor)
+    if condicao is Condicao.SEMINOVO:
+        partes.append("(seminovo)")
+    return " ".join(partes)
+
+
+def aparelho_mostrado(item: ItemEstoque) -> dict[str, Any]:
+    """O `estado.ultimo_mostrado` do item: o registro do que o cliente viu, nunca uma escolha."""
+    cor = item.cor if _informada(item) else None
+    rotulo = rotulo_do_aparelho(item.modelo.nome, int(item.capacidade), cor, item.condicao)
+    return {"rotulo": rotulo, "sku": item.sku}
+
+
 def _opcao(item: ItemEstoque, bateria: bool = True) -> dict[str, Any]:
     """Item para o LLM: sem preco, de proposito. `bateria`: mostra a bateria do seminovo (so
     depois de o cliente escolher o seminovo ou pedir a bateria, spec 037)."""
@@ -842,6 +863,11 @@ async def _consultar_estoque(
     if oferta_unica is not None:
         exibidos = [oferta_unica]
         conteudo["opcao"] = _opcao(oferta_unica, bateria)
+    # o que o cliente passa a ver (confirmado ou oferecido), com ou sem prova do modelo: e o
+    # aparelho de interesse da visita (spec 073)
+    ultimo_mostrado = estado.ultimo_mostrado
+    if "sku_confirmado" in conteudo or oferta_unica is not None:
+        ultimo_mostrado = aparelho_mostrado(exibidos[0])
     if (
         "sku_confirmado" in conteudo
         or oferta_unica is not None
@@ -919,6 +945,7 @@ async def _consultar_estoque(
             bateria_avisada=novos_avisados,
             uso_perguntado=uso_perguntado,
             oferta_unica=oferta_guardada,
+            ultimo_mostrado=ultimo_mostrado,
         ),
         passo,
     )
@@ -1337,7 +1364,13 @@ async def _confirmar_item(
     if _sem_bateria(item) and item.sku not in avisados:
         conteudo["instrucao_bateria"] = _INSTRUCAO_SEM_BATERIA
         avisados = _sem_repetir(avisados, [item.sku])
-    novo = replace(estado, ficha=ficha, estoque_consultado=True, bateria_avisada=avisados)
+    novo = replace(
+        estado,
+        ficha=ficha,
+        estoque_consultado=True,
+        bateria_avisada=avisados,
+        ultimo_mostrado=aparelho_mostrado(item),
+    )
     # o elogio da escolha sai na resposta deste turno; o turno seguinte avisa que ja foi feito
     return _Saida(conteudo, replace(novo, elogiado=chave_aparelho(novo)))
 

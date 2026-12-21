@@ -195,6 +195,11 @@ class EstadoAtendimento:
     """A unica opcao que o `consultar_estoque` ofereceu: `{"sku", "rodada"}`. Um aceite curto
     ("pode ser", "sim") numa rodada seguinte confirma esse sku, mesmo que a LLM chame a consulta
     de novo em vez de `confirmar_item` (caso real de 2026-12-19)."""
+    # --- ultimo aparelho mostrado (spec 073, EQ-559): com padrao, estado antigo le igual ---
+    ultimo_mostrado: dict[str, Any] | None = None
+    """O ultimo aparelho concreto que uma ferramenta mostrou ao cliente (opcao unica ou confirmada
+    da consulta, `confirmar_item`, principal da recomendacao, upgrade): `{"rotulo", "sku"}`. E o
+    aparelho de interesse da visita. NAO e aceite nem prova de escolha (spec 069)."""
     # --- escolha do cliente (spec 069, EQ-528): com padrao, estado antigo le igual ---
     oferecidos: tuple[dict[str, Any], ...] = ()
     """Os aparelhos que a ULTIMA recomendacao ofereceu, na ordem da lista (principal, acima, abaixo;
@@ -285,6 +290,7 @@ class EstadoAtendimento:
             "pedido_valor_modelo": self.pedido_valor_modelo,
             "marca_pedida": self.marca_pedida,
             "oferta_unica": self.oferta_unica,
+            "ultimo_mostrado": self.ultimo_mostrado,
             "oferecidos": [dict(o) for o in self.oferecidos],
             "visita_pedida": self.visita_pedida,
             "hora_visita_perguntada": self.hora_visita_perguntada,
@@ -366,6 +372,7 @@ class EstadoAtendimento:
             pedido_valor_modelo=dados.get("pedido_valor_modelo") or None,
             marca_pedida=dados.get("marca_pedida") or None,
             oferta_unica=dados.get("oferta_unica") or None,
+            ultimo_mostrado=dados.get("ultimo_mostrado") or None,
             oferecidos=tuple(dict(o) for o in dados.get("oferecidos") or ()),
             visita_pedida=bool(dados.get("visita_pedida", False)),
             hora_visita_perguntada=bool(dados.get("hora_visita_perguntada", False)),
