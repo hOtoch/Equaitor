@@ -10,11 +10,12 @@
 | | 6 | `valores.antes` (spec 065; grava os valores que o cliente disse) |
 | | 7 | `pedidos_preco` (#105) |
 | | 8 | `perguntas.antes` (#107) |
-| | 9 | `desconto_pedido` (spec 028) |
-| | 10 | `retorno.antes` (#222, spec 054) |
-| | 11 | `repeticao.antes` (spec 010) |
-| | 12 | `ameaca` (spec 024) |
-| | 13 | `abertura` (spec 056; so na 1a resposta da conversa) |
+| | 9 | `visita` (spec 073; pedido de ver o aparelho ou fechar na loja) |
+| | 10 | `desconto_pedido` (spec 028) |
+| | 11 | `retorno.antes` (#222, spec 054) |
+| | 12 | `repeticao.antes` (spec 010) |
+| | 13 | `ameaca` (spec 024) |
+| | 14 | `abertura` (spec 056; so na 1a resposta da conversa) |
 | depois do texto | 1 | `falha_consulta` (spec 029) |
 | | 2 | `preco_pedido` (PRD 008; rede minima, spec 054) |
 | | 3 | `ameaca` (spec 024; aviso de handoff, spec 054) |
@@ -101,6 +102,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
         uma_pergunta,
         validacao_saida,
         valores,
+        visita,
     )
 
     return GanchosTurno(
@@ -113,6 +115,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
             valores.antes,
             pedidos_preco.processar,
             perguntas.antes,
+            visita.processar,
             desconto_pedido.antes,
             retorno.antes,
             repeticao.antes,

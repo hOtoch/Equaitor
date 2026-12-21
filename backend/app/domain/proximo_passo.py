@@ -618,8 +618,17 @@ def decidir(s: SituacaoTurno) -> Objetivo:
 def _objetivo_da_visita(s: SituacaoTurno) -> Objetivo:
     """Spec 073 (caso de 2026-12-21): o cliente quer ver o aparelho ou fechar na loja. O objetivo
     e o dia e a hora da visita, e isso vence o "serve pra voce?" e as pendencias da ficha (a venda
-    se fecha na loja). Visita marcada, ou hora ja perguntada com o dia dito: nada a perguntar."""
-    if s.visita_marcada or (s.hora_visita_perguntada and s.dia_da_visita_dito):
+    se fecha na loja). Visita marcada, ou hora ja perguntada com o dia dito: nada a perguntar.
+
+    EQ-562: o candidato `HORARIO_VISITA` e a `marcar_visita` pedindo nesta rodada a hora (que ela
+    acabou de marcar como perguntada) ou outro horario (recusado): essa pergunta ainda sai, com o
+    detalhe da ferramenta."""
+    if s.visita_marcada:
+        return _objetivo(s, Passo.NENHUM)
+    da_ferramenta = [c for c in s.candidatos if c.passo is Passo.HORARIO_VISITA]
+    if da_ferramenta:
+        return _objetivo(s, Passo.HORARIO_VISITA, detalhe=da_ferramenta[-1].detalhe)
+    if s.hora_visita_perguntada and s.dia_da_visita_dito:
         return _objetivo(s, Passo.NENHUM)
     detalhe = {"dia_dito": "sim"} if s.dia_da_visita_dito else None
     return _objetivo(s, Passo.HORARIO_VISITA, detalhe=detalhe)
