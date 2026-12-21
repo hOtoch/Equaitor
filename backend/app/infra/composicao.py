@@ -46,6 +46,7 @@ from app.adapters.outbound.db.followup import (
 from app.adapters.outbound.db.horario_ia import RepositorioHorarioIaSql
 from app.adapters.outbound.db.horario_ia_eventos import LeituraAvisoForaDoHorarioSql
 from app.adapters.outbound.db.leitor_regras_equipe import LeitorRegrasEquipePorFabrica
+from app.adapters.outbound.db.lembretes_visita import RepositorioLembretesVisitaSql
 from app.adapters.outbound.db.onboarding import RepositorioOnboardingSql, SituacaoLojasSql
 from app.adapters.outbound.db.painel import RepositorioPainelSql
 from app.adapters.outbound.db.perfil_atendimento import LeitorPerfilAtivoPorFabrica
@@ -103,6 +104,7 @@ from app.application.exportar_handoff_erp import ExportarHandoffParaErp, Servico
 from app.application.followup import EnviarFollowups, RedatorFollowupLLM
 from app.application.fotos import RepositorioFotos
 from app.application.handoff import AoSolicitarHandoff, CasosHandoff, GanchosHandoff
+from app.application.lembrete_visita import EnviarLembretesVisita
 from app.application.llm import LLMPort, MensagemLLM
 from app.application.midia import ArmazenamentoMidia
 from app.application.notificar_vendedor import NotificarVendedorNoHandoff, ServicosDaDistribuicao
@@ -960,6 +962,44 @@ def criar_followups(
                 raise
 
     return followups
+
+
+def criar_lembretes_visita(
+    factory: async_sessionmaker[AsyncSession],
+    *,
+    redis: ArqRedis,
+    settings: Settings | None = None,
+    barramento: BarramentoMensagens | None = None,
+    canais: Mapping[Canal, CanalPort] | None = None,
+    agora: Callable[[], datetime] = agora_utc,
+    prefixo_simulador: str = PREFIXO_SIMULADOR,
+) -> Callable[[], Awaitable[int]]:
+    """`lembretes()` do `lembrete_visita_cron` (spec 073): uma sessao nova por rodada; devolve
+    quantos lembretes enviou. Texto fixo, sem LLM. `canais` existe para os testes."""
+    settings = settings or get_settings()
+    barramento = barramento or BarramentoRedis(redis)
+    canais = canais or _criar_canais(redis, barramento, settings)
+    painel = PublicadorPainelBarramento(barramento)
+
+    async def lembretes() -> int:
+        async with factory() as session:
+            try:
+                return await EnviarLembretesVisita(
+                    visitas=RepositorioLembretesVisitaSql(session),
+                    guarda=montar_guarda(session, redis, prefixo_simulador),
+                    saidas=RepositorioProcessamentoSql(session),
+                    transcricao=RepositorioTranscricaoSql(session),
+                    eventos=RegistroEventosSql(session),
+                    canais=canais,
+                    agora=agora,
+                    painel=painel,
+                    trava=TravaRedis(redis, prefixo=PREFIXO_FILA),
+                )()
+            except BaseException:
+                await session.rollback()
+                raise
+
+    return lembretes
 
 
 def _criar_canais(

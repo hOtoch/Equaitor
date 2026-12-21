@@ -35,6 +35,10 @@ cliente sem resposta ha mais de 5 min e aplica a regra unica de recuperacao (nov
 na 2a, o vendedor), via `ctx["varredura_sem_resposta"]` (por padrao
 `composicao.criar_varredura_sem_resposta`, com `ctx["recuperacao"]` se o processar real existir).
 
+`lembrete_visita_cron` (spec 073, a cada minuto) manda o lembrete das visitas a loja que chegaram
+na hora (texto fixo, sem LLM, uma vez so), via `ctx["lembrete_visita"]` (por padrao
+`composicao.criar_lembretes_visita`).
+
 `executar_rodada_eval(rodada_id)` (spec 036) roda a rodada do botao "Rodar eval" do admin (o
 `ExecutarRodada` com a LLM real, ~20 min), via `ctx["executar_rodada_eval"]` (por padrao
 `composicao.criar_executar_rodada_eval`; o repositorio abre uma sessao curta e comita a cada
@@ -66,6 +70,7 @@ from app.infra.composicao import (
     criar_executar_rodada_eval,
     criar_followups,
     criar_gancho_handoff,
+    criar_lembretes_visita,
     criar_marcador_de_interrompidas,
     criar_processador,
     criar_recuperacao_turno,
@@ -259,6 +264,19 @@ async def retomada_horario_cron(ctx: dict[str, Any]) -> int:
     return retomadas
 
 
+async def lembrete_visita_cron(ctx: dict[str, Any]) -> int:
+    """Lembrete das visitas a loja (a cada minuto, spec 073). Devolve quantos enviou."""
+    if "lembrete_visita" not in ctx:
+        _garantir_factory(ctx)
+        ctx["lembrete_visita"] = criar_lembretes_visita(
+            ctx["factory"], redis=ctx["redis"], settings=get_settings()
+        )
+    enviados: int = await ctx["lembrete_visita"]()
+    if enviados:
+        log.info("lembrete da visita: %s mensagem(ns) enviada(s)", enviados)
+    return enviados
+
+
 async def analisar_qualidade_cron(ctx: dict[str, Any]) -> int:
     """Analise diaria da qualidade da IA (04h de Brasilia): ontem + limpeza. Devolve quantas
     conversas analisou."""
@@ -366,6 +384,14 @@ class WorkerSettings:
         cron(
             retomada_horario_cron,
             name="retomada_horario",
+            run_at_startup=False,
+            unique=True,
+            keep_result=0,
+            timeout=240,
+        ),
+        cron(
+            lembrete_visita_cron,
+            name="lembrete_visita",
             run_at_startup=False,
             unique=True,
             keep_result=0,

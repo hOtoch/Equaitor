@@ -142,7 +142,7 @@ def validar_visita(
 # --- lembrete ---------------------------------------------------------------------------------
 
 
-def _limite_da_visita(visita: Visita) -> datetime:
+def limite_da_visita(visita: Visita) -> datetime:
     """Ate quando o lembrete ainda serve: a hora da visita, o fim do periodo ou o fim do dia."""
     if visita.hora is not None:
         return datetime.combine(visita.data, visita.hora)
@@ -183,7 +183,7 @@ def momento_do_lembrete(visita: Visita, horario_ia: HorarioIa | None) -> datetim
     Cai fora do horario da IA? Vai para a abertura da IA, se ainda for antes da visita (da hora, do
     fim do periodo ou do fim do dia); senao `None` (nao sai lembrete)."""
     momento = _momento_ideal(visita)
-    limite = _limite_da_visita(visita)
+    limite = limite_da_visita(visita)
     if horario_ia is not None and not ia_no_horario(horario_ia, momento):
         abertura = _proxima_abertura(horario_ia, momento)
         if abertura is None:
