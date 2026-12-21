@@ -702,8 +702,11 @@ async def _consultar_estoque(
         ficha = estado.ficha
     if aviso_condicao:
         # a condicao pedida nao existe: a consulta so mostra o que ha, nada do que o cliente
-        # escolheu muda (caso de 2026-12-21: o "seminovo" apagou o 256GB preto confirmado)
+        # escolheu muda (caso de 2026-12-21: o "seminovo" apagou o 256GB preto confirmado). Com a
+        # ficha ainda sem modelo, o que o cliente acabou de pedir entra (revisao 1 do PR 509)
         ficha = estado.ficha
+        if modelo_provado and ficha.interesse.modelo is None:
+            ficha = ficha.com_interesse(modelo=modelo)
     elif varias or (cor is None and ficha.interesse.cor != cor_da_ficha):
         # varias cores pedidas (ainda nao ha uma escolhida) ou cor da ficha que o cliente recusou
         ficha = ficha.com_interesse(cor=None)
