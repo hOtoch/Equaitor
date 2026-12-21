@@ -168,7 +168,7 @@ async def test_vale_o_ultimo_candidato_do_turno() -> None:
     c = await criar_cenario(
         [
             RespostaRoteirizada(chamadas=[chamada("t1", "consultar_estoque", {})]),
-            RespostaRoteirizada(chamadas=[chamada("t2", "consultar_estoque", {})]),
+            RespostaRoteirizada(chamadas=[chamada("t2", "consultar_estoque", {"cor": "Azul"})]),
             texto("Aceita a cor Azul?"),
         ],
         catalogo=_Dois(),
