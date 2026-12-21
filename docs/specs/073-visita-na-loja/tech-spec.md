@@ -82,7 +82,7 @@ Passo.HORARIO_VISITA  # pergunta: "Que dia e horário fica bom para você vir à
   - Visita gravada:
     - `status: marcada`, com o endereço e o horário;
     - `ficha.data_prevista_compra = data`;
-    - aparelho de interesse = o SKU confirmado, senão o último de `estado.oferecidos` (ou o modelo nomeado na ficha);
+    - aparelho de interesse = o SKU confirmado, senão `estado.ultimo_mostrado` (o último aparelho que uma ferramenta mostrou, sem valer como escolha), senão o modelo da ficha;
     - evento `visita_marcada`;
     - aviso ao vendedor sem transferir, com o motivo novo `visita_marcada` em `handoff.py` e o texto "Cliente vai à loja ver o <aparelho> em dd/mm às hh:mm" em `notificar_vendedor.py`.
   - Remarcar ou cancelar: o mesmo caminho, com o evento `visita_remarcada` ou `visita_cancelada` e um novo aviso. O lembrete é recalculado ou cancelado.
@@ -134,3 +134,4 @@ Nenhuma migration. `estado.visita` vive em `fichas.dados` (jsonb versionado); es
 |---|---|
 | 2026-12-21 | Rascunho inicial |
 | 2026-12-21 | Implementação: o texto do aviso ao vendedor ficou em `handoff.py` (`texto_do_aviso_da_visita`; `notificar_vendedor.py` importa o `handoff.py`); a ferramenta marca `aviso_pendente` e o fim da rodada avisa (`_avisar_da_visita`), com nova tentativa na rodada seguinte só se o resumo ou o banco falharem; falha do envio ao vendedor segue a regra dos outros avisos; `marcar_enviado(loja_id, lead_id, visita) -> bool` só grava se a visita lida ainda é a mesma, e a visita é marcada como lembrada antes do envio; o adaptador ficou em `adapters/outbound/db/`; o candidato `HORARIO_VISITA` da ferramenta (`falta_hora`/`recusada`) vence na rodada e a pergunta da visita é obrigatória no turno do pedido. Correção de integração (`fix(agente): lacunas da visita à loja`): lembrete que já passou ou visita com hora a menos de 30 min não é agendado; `falta_hora` vale também para o período e grava o dia em `data_prevista_compra`; a resposta ao pedido da hora vale como prova e marca com o dia ou o período; desistir antes de marcar limpa o pedido; negação ("não vou poder ir aí") não é pedido de visita; visita passada vira `encerrada` e deixa de segurar o objetivo. Fora: barrar o lembrete de quem desistiu da compra (sem campo de desistência; EQ-564) |
+| 2026-12-21 | 3ª correção de integração: `estado.ultimo_mostrado` guarda o último aparelho mostrado (opção única, item confirmado, recomendação, upgrade), mesmo sem prova do modelo e sem valer como escolha; a visita leva esse aparelho (caso real: "nem o 17?" não provava o "iPhone 17 Pro" e a oferta não era gravada). Se o cliente passa a falar de outro modelo e nenhuma ferramenta mostra um aparelho concreto, a visita segue com o último mostrado |
