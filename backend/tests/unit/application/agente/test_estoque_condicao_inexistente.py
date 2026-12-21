@@ -96,3 +96,22 @@ async def test_condicao_que_existe_e_o_cliente_escolhe_grava_a_nova_escolha() ->
     )
     assert "Não há" not in str(r.conteudo.get("mensagem", ""))
     assert r.estado.ficha.interesse.condicao is Condicao.SEMINOVO
+
+
+async def test_seminovo_que_nao_existe_na_abertura_grava_o_modelo_pedido() -> None:
+    """Revisao 1 do PR 509: "voces tem o iPhone 17 seminovo?" com a ficha vazia e so o lacrado
+    no estoque. A ficha de antes nao tinha nada escolhido, entao o modelo que o cliente acabou de
+    pedir entra (como na main); so a condicao que nao existe fica de fora."""
+    amb = await criar_ambiente(ITENS_17)
+    r = await _consultar(
+        amb,
+        EstadoAtendimento(),
+        "voces tem o iphone 17 seminovo?",
+        modelo="iPhone 17",
+        condicao="seminovo",
+    )
+    assert "Não há seminovo" in r.conteudo["mensagem"]
+    interesse = r.estado.ficha.interesse
+    assert interesse.modelo == ModeloAparelho.de("iPhone 17")
+    assert interesse.condicao is None
+    assert interesse.sku_estoque_confirmado is None
