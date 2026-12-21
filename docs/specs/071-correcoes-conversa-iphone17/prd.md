@@ -60,7 +60,7 @@ Cliente final no WhatsApp ou no webchat. A loja colhe o efeito: a ficha fica cer
 | No mesmo turno, a IA consulta o preço, registra o pagamento em 3x e consulta o preço de novo com os mesmos dados | A 2ª consulta executa normalmente, porque a ficha mudou entre as duas |
 
 ## Casos de borda
-- O cliente pede uma condição que não existe antes de escolher qualquer coisa: a IA diz que não tem e mostra o que existe. A ficha fica como estava.
+- O cliente pede uma condição que não existe antes de escolher qualquer coisa: a IA diz que não tem e mostra o que existe. Nada escolhido muda; só o modelo que ele acabou de pedir entra, se a ficha ainda não tinha modelo ("tem o 17 seminovo?" na abertura grava o iPhone 17, como antes).
 - O cliente diz, de fato, que quer trocar de escolha ("então quero o seminovo de 128"): a consulta grava a nova escolha, como hoje. A regra nova só cobre a condição que não existe.
 - Na mesma chamada, a IA manda partes que o cliente disse e partes que ele não disse: grava as ditas, descarta as outras e avisa quais ficaram de fora.
 - Turno sem fala do cliente (retomada do horário, volta do vendedor): as checagens do usado não se aplicam, como já acontece com "tem troca".
@@ -92,3 +92,4 @@ Cliente final no WhatsApp ou no webchat. A loja colhe o efeito: a ficha fica cer
 |---|---|
 | 2026-12-21 | Rascunho inicial, com as respostas do dono: a escolha fica como estava; "perfeito" vale para tela, traseira e carcaça; pagamento esquecido vira caso do eval |
 | 2026-12-21 | Implementada (EQ-545 a EQ-549); o caso do eval ficou "desejável" (mede sem bloquear o eval) |
+| 2026-12-21 | Revisão 1 do PR #509: com a condição inexistente e a ficha ainda sem modelo, o modelo pedido entra na ficha |
