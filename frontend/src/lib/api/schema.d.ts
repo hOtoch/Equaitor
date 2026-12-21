@@ -2081,6 +2081,11 @@ export interface components {
              * @description Tokens de entrada.
              */
             entrada?: number | null;
+            /**
+             * Estado Lido
+             * @description Estado do atendimento que a IA leu nesta chamada; nulo em rastro antigo.
+             */
+            estado_lido?: string | null;
             /** Latencia Ms */
             latencia_ms?: number | null;
             /** Modelo */

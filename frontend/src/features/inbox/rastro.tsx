@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Expansivel } from "@/components/ui/expansivel"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, type TurnoRastro } from "@/lib/api"
 
@@ -33,7 +34,7 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
 
 function Codigo({ children, testId }: { children: string; testId?: string }) {
   return (
-    <code data-testid={testId} className="block break-all rounded-md bg-muted px-2 py-1 font-mono text-xs text-foreground">
+    <code data-testid={testId} className="block whitespace-pre-wrap break-all rounded-md bg-muted px-2 py-1 font-mono text-xs text-foreground">
       {children}
     </code>
   )
@@ -157,6 +158,11 @@ export function CartaoTurno({ turno, recolhido }: PropsCartaoTurno) {
                           {c.latencia_ms !== null && c.latencia_ms !== undefined ? ` · ${c.latencia_ms} ms` : ""}
                           {custoChamada ? ` · ${custoChamada}` : ""}
                         </span>
+                        {c.estado_lido ? (
+                          <Expansivel titulo="Estado que a IA leu" className="mt-1">
+                            <Codigo testId="estado-lido">{c.estado_lido}</Codigo>
+                          </Expansivel>
+                        ) : null}
                       </li>
                     )
                   })}

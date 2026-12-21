@@ -34,6 +34,10 @@ class ChamadaLLMRastroSchema(BaseModel):
     cache_escrita: int | None = None
     latencia_ms: int | None = None
     custo_usd: str | None = Field(None, description="US$; nulo se o modelo nao tem preco.")
+    estado_lido: str | None = Field(
+        None,
+        description="Estado do atendimento que a IA leu nesta chamada; nulo em rastro antigo.",
+    )
 
 
 class EventoRastroSchema(BaseModel):

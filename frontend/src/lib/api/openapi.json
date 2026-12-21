@@ -836,6 +836,18 @@
             "description": "Tokens de entrada.",
             "title": "Entrada"
           },
+          "estado_lido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estado do atendimento que a IA leu nesta chamada; nulo em rastro antigo.",
+            "title": "Estado Lido"
+          },
           "latencia_ms": {
             "anyOf": [
               {

@@ -99,6 +99,27 @@ async def test_devolve_os_turnos_do_lead_sem_cartao(amb) -> None:  # type: ignor
     assert [t["rodada"] for t in r2.json()["turnos"]] == [3]
 
 
+async def test_chamada_devolve_o_estado_lido_e_rastro_antigo_vem_nulo(amb) -> None:  # type: ignore[no-untyped-def]
+    """O estado que a IA leu (EQ-538) sai em `chamadas_llm[].estado_lido`; sem a chave, `null`."""
+    client, factory = amb
+    loja, lead, conversa = await _lead(factory)
+    repo = RastroSql(factory)
+    chamada = {"modelo": "claude-sonnet-5-5", "entrada": 10, "saida": 5, "latencia_ms": 100}
+    com = montar_dados(_resumo(chamadas_llm=(chamada,), texto_final="com"))
+    com["chamadas_llm"][0]["estado_lido"] = "Etapa: qualificando\nInteresse: iPhone 13"
+    sem = montar_dados(_resumo(chamadas_llm=(chamada,), texto_final="sem"))
+    sem["chamadas_llm"][0].pop("estado_lido", None)
+    for dados in (com, sem):
+        await repo.gravar(loja_id=loja, lead_id=lead, conversa_id=conversa, dados=dados)
+
+    r = await client.get(f"/lojas/{loja}/leads/{lead}/rastro")
+    assert r.status_code == 200
+    turnos = r.json()["turnos"]
+    lido = turnos[0]["chamadas_llm"][0]["estado_lido"]
+    assert lido == "Etapa: qualificando\nInteresse: iPhone 13"
+    assert turnos[1]["chamadas_llm"][0]["estado_lido"] is None
+
+
 async def test_lead_inexistente_ou_de_outra_loja_da_404(amb) -> None:  # type: ignore[no-untyped-def]
     client, factory = amb
     loja, lead, _ = await _lead(factory)

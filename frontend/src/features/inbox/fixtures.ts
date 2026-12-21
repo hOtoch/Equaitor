@@ -217,6 +217,7 @@ export const RASTRO: RastroLead = {
           cache_escrita: 0,
           latencia_ms: 1800,
           custo_usd: "0.0123",
+          estado_lido: "Etapa: qualificando\nInteresse: iPhone 13",
         },
       ],
       texto_final: "Olá! Qual capacidade você procura?",
