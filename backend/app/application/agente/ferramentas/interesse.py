@@ -321,10 +321,14 @@ def _preco(valor: Decimal) -> str:
 async def _precos_do_modelo(modelo: str, ctx: ContextoFerramentas) -> list[Decimal] | None:
     """Os precos a vista (sem repetir, do menor ao maior) do modelo, so o que tem unidade; None
     se o estoque nao respondeu."""
+    # import local: o `estoque` importa deste modulo (o preco a vista e o mesmo que o cliente ve)
+    from .estoque import com_preco_a_vista
+
     try:
         itens = await ctx.estoque.buscar(ctx.loja_id, ModeloAparelho.de(modelo))
     except EstoqueIndisponivel:
         return None
+    itens = await com_preco_a_vista(ctx, itens)
     alvo = modelo.lower()
     return sorted(
         {i.preco_pix.valor for i in itens if i.disponivel and i.modelo.nome.lower() == alvo}
