@@ -40,7 +40,7 @@ def afirma_sem_avarias(fala: str) -> bool:
     """Fala genérica de aparelho sem nada: "perfeito", "sem nada", "tudo ok", "intacto",
     "zerado", "impecavel", "nenhum (risco|arranhao|defeito)". Negação ("nao ta perfeito") -> False."""
 ```
-- **Resultado de `registrar_usado` com partes sem prova (T2):** grava as partes provadas e devolve, além do de hoje, `"nao_registrado": ["tela", ...]` com `"mensagem": "O cliente não falou de <partes>: isso não foi gravado. Não diga nada sobre essas partes; pergunte se for o objetivo."`. Sem nenhuma parte provada e nada mais de novo, o resultado continua `status: ok`, com `nao_registrado`. Não é erro, para não contar como ferramenta falhada.
+- **Resultado de `registrar_usado` com partes sem prova (T2):** grava as partes provadas e devolve, além do de hoje, `"nao_registrado": ["tela", ...]` com `"mensagem": "O cliente não falou de <partes>: isso não foi gravado. Não diga nada sobre essas partes: perguntar delas é do objetivo do turno."` (sem "pergunte": a invariante da spec 052, `test_sem_ordem_de_forma.py`, proíbe ordem de forma no texto das ferramentas)``. Sem nenhuma parte provada e nada mais de novo, o resultado continua `status: ok`, com `nao_registrado`. Não é erro, para não contar como ferramenta falhada.
 - **Prova de uma parte (T2):** a parte vale se uma destas condições for verdadeira:
   - `partes_citadas(ctx.fala_do_cliente)` contém a parte;
   - `partes_citadas` da frase com "?" de `estado.ultima_resposta_ia` contém a parte, ou seja, a IA perguntou daquela parte;
@@ -104,3 +104,4 @@ Nenhuma. O rastro ganha a chave opcional `repetida` em `ferramentas[]`. O JSONB 
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial |
+| 2026-12-21 | Implementação: a mensagem de `nao_registrado` sem "pergunte" (invariante da spec 052); `afirma_sem_avarias` aceita também "tudo certo", "sem trincado/risco/arranhão/defeito/marca/amassado/dano" e "defeito nenhum"; a traseira aceita "traseiro" ("vidro traseiro"); a descrição de `registrar_usado` no esquema não mudou (o resultado já avisa a IA); o caso do eval ficou com gravidade `desejavel` (não existe `importante`; mede sem bloquear); dois testes antigos que repetiam a mesma chamada passaram a variar a entrada |
