@@ -9,7 +9,7 @@
 **Hoje.** `_Turno._conversar` (`processar_conversa.py`) monta a mensagem de estado uma vez por turno e a grava na transcrição. A gravação vai em `acrescentar([usuario, *antes_do_llm, estado_msg])`.
 
 **O que muda:**
-- **Estado fora da transcrição.** A mensagem de estado deixa de ir para a transcrição. Ela é montada **uma vez, no início do turno** (como hoje) e vai, em todas as chamadas do turno, **logo depois das mensagens que o turno gravou antes do LLM** (linha do dia, fala, abertura): `historico[:k] + [estado] + historico[k:]`. Dentro do turno, a IA lê a mesma ordem da `main`; a única diferença é que o estado não fica salvo. (A 1ª versão punha o estado no fim, montado a cada chamada; ver Riscos.)
+- **Estado fora da transcrição.** A mensagem de estado deixa de ir para a transcrição. Ela é montada **uma vez, no início do turno** (como hoje) e vai **só na 1ª chamada do turno** (e na reescrita), **logo depois das mensagens que o turno gravou antes do LLM** (linha do dia, fala, abertura): `historico[:k] + [estado] + historico[k:]`. Nas chamadas seguintes do turno, o envio é só o histórico. Assim a última chamada de um turno com ferramenta é exatamente o começo do turno seguinte, e o cache da OpenAI vale entre turnos. (Duas versões anteriores foram medidas e descartadas; ver Riscos.)
 - **Linha do dia.** Uma mensagem `system` curta com a data ("Mensagens de 19/12 (sexta-feira)") é gravada na transcrição quando o dia do turno é diferente de `estado.dia_marcado`.
 - **Estado no rastro.** O texto do estado de cada chamada vai para o rastro do turno (`chamadas_llm[].estado_lido`). O painel o mostra no cartão do turno.
 - **Casos do eval.** Os casos do eval de passo perdem os estados antigos do histórico, para medir o comportamento novo.
@@ -18,7 +18,7 @@
 | Camada | O que entra | Arquivos |
 |---|---|---|
 | domain | nada | — |
-| application | estado montado uma vez por turno, logo depois da fala, sem gravar; linha do dia; `estado.dia_marcado`; `estado_lido` no detalhe de cada chamada e no rastro | `agente/processar_conversa.py`, `agente/estado.py`, `agente/prompt.py` (`linha_do_dia`), `agente/turno/rastro.py` |
+| application | estado montado uma vez por turno, logo depois da fala, só na 1ª chamada e na reescrita, sem gravar; linha do dia; `estado.dia_marcado`; `estado_lido` no detalhe de cada chamada e no rastro | `agente/processar_conversa.py`, `agente/estado.py`, `agente/prompt.py` (`linha_do_dia`), `agente/turno/rastro.py` |
 | adapters | `estado_lido` no schema do rastro; docstring do `_fala_do_cliente_por_ultimo` (a regra não muda) | `adapters/inbound/http/schemas_rastro.py`, `adapters/outbound/llm/openai_adapter.py` |
 | frontend | o estado lido em cada chamada, no cartão do turno do rastro (componente `Codigo` que já existe, recolhido) | `frontend/src/features/inbox/rastro.tsx` (+ `openapi.json`, `schema.d.ts`) |
 | eval | casos de passo sem as mensagens `ESTADO DO ATENDIMENTO` no histórico | `backend/evals/passo/casos/*.json` |
@@ -44,10 +44,10 @@ dia_marcado: date | None = None   # o dia da última linha do dia gravada; para_
 ```
 [...transcrição gravada (sem estados novos; os antigos de conversas que já existiam ficam onde estão)...,
  <linha do dia, quando gravada neste turno>, usuario, <abertura, se houver>,
- ESTADO (montado no início do turno, o mesmo em todas as chamadas),
+ ESTADO (só na 1ª chamada do turno e na reescrita),
  <chamadas e resultados de ferramenta deste turno>, <rascunho + nota da reescrita, só em memória>]
 ```
-Depois do resultado de uma ferramenta, a última mensagem é o resultado, nunca o estado.
+Depois do resultado de uma ferramenta, a última mensagem é o resultado, e a chamada vai sem estado (exceto a reescrita).
 
 **Linha do dia.**
 - Ela entra na transcrição imediatamente **antes** da fala do cliente quando `estado.dia_marcado != c._hoje()`. Depois disso, `dia_marcado = c._hoje()`.
@@ -69,7 +69,8 @@ Depois do resultado de uma ferramenta, a última mensagem é o resultado, nunca 
 | Critério (PRD) | Teste | Tipo |
 |---|---|---|
 | Conversa nova de 3 turnos: um estado só, logo depois da fala; nenhum na transcrição | `tests/unit/application/agente/test_estado_so_do_turno.py` (estado após a fala) | unit |
-| Ferramenta no meio do turno: a última mensagem é o resultado (nunca o estado), e o estado é o mesmo em todas as chamadas do turno | `test_estado_so_do_turno.py` (regressão do ciclo de 2026-12-21) | unit |
+| Ferramenta no meio do turno: a última mensagem é o resultado e a chamada vai sem estado; reescrita com estado | `test_estado_so_do_turno.py` (regressão do ciclo e estado só na 1ª chamada) | unit |
+| A última chamada de um turno com ferramenta é o começo exato do envio do turno seguinte (cache entre turnos) | `test_estado_so_do_turno.py` (cache entre turnos, medição de 2026-12-21) | unit |
 | Reescrita: o estado continua no mesmo lugar | `test_estado_so_do_turno.py` (reescrita) | unit |
 | Linha do dia antes da 1ª fala de cada dia, uma por dia; 1ª mensagem da conversa com a linha depois da fala; resposta direta também marca | `test_estado_so_do_turno.py::test_linha_do_dia_*` e `tests/unit/agente/test_prompt.py::test_linha_do_dia` | unit |
 | Conversa antiga: estados antigos ficam, nenhum novo, o atual logo depois da fala | `test_estado_so_do_turno.py::test_conversa_antiga_mantem_os_estados` | unit |
@@ -101,6 +102,8 @@ Depois do resultado de uma ferramenta, a última mensagem é o resultado, nunca 
     - a branch: o mesmo comando.
   - O caso da abertura sem nome não chama o LLM do agente, então a rodada é praticamente só a fumaça.
   - O `scripts/custos.py --relatorios` compara tokens de entrada, cache lido e escrito e custo por conversa. As conversas reais variam de tamanho, por isso a comparação é por turno.
+- **Estado em todas as chamadas quebrou o cache (2ª versão, corrigida).** O cache da OpenAI só reaproveita a partir do fim de um envio anterior, não de um ponto no meio. Com o estado do turno N no meio de todos os envios do turno N, nenhum envio anterior era o começo do turno N+1: na 1ª chamada de cada turno a OpenAI só descontou o prompt fixo (14.280 tokens), mesmo com 81% do começo igual. Fumaça: US$ 0,051 no agente contra US$ 0,035 da `main`. Decisão do dono: o estado vai só na 1ª chamada do turno (e na reescrita, cujo envio não vira começo de nada). Medido: o cache volta a valer em todo turno (200 a 700 tokens sem desconto por chamada) e a fumaça custou US$ 0,032 no agente (9% abaixo da `main`), 5/5 aprovadas.
+- **Resposta final depois de ferramentas sem o estado.** A IA escreve com o objetivo que vem no resultado das ferramentas, mas sem os lembretes, as notas do turno, a saudação e o aviso de desconto liberado daquele envio. A fumaça aprovou as 5 conversas; o dono confere no simulador.
 - **Estado montado uma vez por turno.** O objetivo novo depois de cada ferramenta chega pelo resultado dela (chave `objetivo`, spec 052), e o verificador do fim usa o objetivo em vigor, como hoje. A saudação continua `None` quando a abertura foi enviada.
 - **Conversas que já existiam.** Os estados antigos ficam no meio do histórico e o atual vai logo depois da fala. Não é preciso detectar o formato. O prefixo cacheado delas não muda, porque nada é removido.
 - **Linha do dia depois da 1ª fala.** Evita mandar `system` como 1ª mensagem à API. Hoje isso só pode acontecer na retomada de uma conversa vazia, e não está garantido pela API.
@@ -120,5 +123,6 @@ Depois do resultado de uma ferramenta, a última mensagem é o resultado, nunca 
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial |
+| 2026-12-21 | Medição paga: com o estado em todas as chamadas, o cache da OpenAI não valia entre turnos. Decisão do dono: estado só na 1ª chamada do turno e na reescrita (2ª correção na EQ-537) |
 | 2026-12-21 | Fumaça real: o estado no fim causou ciclo de ferramentas (81 chamadas contra 18). Decisão do dono: estado logo depois da fala, montado uma vez por turno, sem gravar (correção na EQ-537) |
 | 2026-12-21 | Ajustes da onda 1: o elogio fica o do início do turno (EQ-537); o `estado_lido` cortado continua texto (correção na integração) |

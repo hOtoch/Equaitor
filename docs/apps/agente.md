@@ -960,7 +960,7 @@ flowchart TD
 | Frases | `ferramentas/__init__.py`, `texto_resposta.py` | `MSG_CLIENTE_GENERICA` (erro comum de ferramenta) virou "Me conta mais um detalhe pra eu te ajudar certinho?"; `FRASE_FALHA` virou "O vendedor confirma isso pra você." |
 | Motivo | `domain/transferencia.py`, `handoff.py`, `resumo-handoff.ts` | `consulta_falhou` só do código; texto ao vendedor e ao painel em [atendimento-handoff.md](atendimento-handoff.md) |
 
-**2. Hora, loja aberta e saudação (T4, SCRUM-140).** `_Turno._hora_do_turno` (`processar_conversa.py`) é chamado logo antes de gravar a fala do turno, depois do atalho `resposta_direta`; a hora, a situação e a saudação ficam guardadas em `_Turno._hora` e valem para todas as chamadas do turno (spec 070).
+**2. Hora, loja aberta e saudação (T4, SCRUM-140).** `_Turno._hora_do_turno` (`processar_conversa.py`) é chamado logo antes de gravar a fala do turno, depois do atalho `resposta_direta`; a hora, a situação e a saudação entram no estado do turno, montado uma vez no início dele (spec 070).
 
 | Passo | O que faz |
 |---|---|
