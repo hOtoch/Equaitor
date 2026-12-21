@@ -69,16 +69,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-12-17 (quinta-feira).\nAgora são 14:00 (quinta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Nada ainda: é o início da conversa.\n\nOBJETIVO DO TURNO: saber qual aparelho o cliente procura.\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \"Qual aparelho está procurando?\"\nNÃO chame calcular_proposta ainda (faltam 6 itens). Se o cliente pedir preço, não diga que faltam informações: siga o objetivo do turno.\n\nNotas deste turno:\n- Cliente escreve de modo informal: seja leve e próximo, mensagens curtas, sem formalidade excessiva. Escreva como numa conversa: 'pra', 'tá', 'beleza', 'show'. Evite 'Olá', 'disponível', 'gostaria' e frases de formulário. Varie o começo da resposta: não comece respostas seguidas com a mesma palavra ('Fechou', 'Beleza'). Não use emoji.\nLembretes: no máximo uma pergunta, a do objetivo, e no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
@@ -179,16 +169,6 @@
         {
           "tipo": "texto",
           "texto": "a ideia é que seja semana que vem"
-        }
-      ],
-      "bruto": null
-    },
-    {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-12-17 (quinta-feira).\nAgora são 14:00 (quinta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 17 256GB\n\nOBJETIVO DO TURNO: saber qual cor o cliente prefere.\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \"Qual cor você prefere?\"\nNÃO chame calcular_proposta ainda (faltam 4 itens). Se o cliente pedir preço, não diga que faltam informações: siga o objetivo do turno.\n\nNotas deste turno:\n- Cliente escreve de modo informal: seja leve e próximo, mensagens curtas, sem formalidade excessiva. Escreva como numa conversa: 'pra', 'tá', 'beleza', 'show'. Evite 'Olá', 'disponível', 'gostaria' e frases de formulário. Varie o começo da resposta: não comece respostas seguidas com a mesma palavra ('Fechou', 'Beleza'). Não use emoji.\n- Nome do cliente: Davi.\n- Chame o cliente por esse nome, sem repetir em toda mensagem; se ele disser outro nome, registrar_cliente e use o que ele disse.\nLembretes: no máximo uma pergunta, a do objetivo, e no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
         }
       ],
       "bruto": null

@@ -66,16 +66,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-12-19 (sábado).\nAgora são 10:00 (sábado). Loja aberta até 14:00.\n\nOBJETIVO DO TURNO: saber se o cliente quer novo ou seminovo.\nPergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): \"Você prefere novo (lacrado) ou seminovo?\"\n\nNotas deste turno:\n- Cliente escreve de modo informal: seja leve e próximo, mensagens curtas, sem formalidade excessiva. Não use emoji.\nLembretes: no máximo uma pergunta, a do objetivo, e no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {

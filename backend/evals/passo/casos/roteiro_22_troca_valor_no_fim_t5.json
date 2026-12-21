@@ -20,16 +20,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\nSe cumprimentar, use: bom dia.\n\nO que já sabemos:\n- Nada ainda: é o início da conversa.\n\nPendências, em ordem:\n1. modelo do aparelho desejado\n2. capacidade do aparelho desejado\n3. item do estoque escolhido pelo cliente\n4. se há aparelho para dar na troca\n5. data prevista da compra\n6. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte qual aparelho (marca e modelo) o cliente quer.\nNÃO chame calcular_proposta ainda (faltam 6 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\n- Pergunte como pode chamar o cliente (uma vez só, curto, ex.: 'Como posso te chamar?'); não tem o nome dele.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
@@ -133,16 +123,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 16 Pro Max 256GB, cor Titânio Preto (item de estoque confirmado)\n- Troca: sim, com aparelho usado\n- Usado: iPhone 11\n\nPendências, em ordem:\n1. capacidade do aparelho usado\n2. estado da tela do usado\n3. estado da traseira do usado\n4. marcas na carcaça do usado\n5. saúde da bateria do usado\n6. data prevista da compra\n7. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte a capacidade de armazenamento do aparelho usado.\nNÃO chame calcular_proposta ainda (faltam 7 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
@@ -186,16 +166,6 @@
         {
           "tipo": "texto",
           "texto": "não"
-        }
-      ],
-      "bruto": null
-    },
-    {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 16 Pro Max 256GB, cor Titânio Preto (item de estoque confirmado)\n- Troca: sim, com aparelho usado\n- Usado: iPhone 11 256GB\n\nPendências, em ordem:\n1. estado da tela do usado\n2. estado da traseira do usado\n3. marcas na carcaça do usado\n4. saúde da bateria do usado\n5. data prevista da compra\n6. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte se a tela do aparelho usado tem trincos, riscos fundos ou manchas.\nNÃO chame calcular_proposta ainda (faltam 6 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
         }
       ],
       "bruto": null
@@ -245,16 +215,6 @@
         {
           "tipo": "texto",
           "texto": "não"
-        }
-      ],
-      "bruto": null
-    },
-    {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 16 Pro Max 256GB, cor Titânio Preto (item de estoque confirmado)\n- Troca: sim, com aparelho usado\n- Usado: iPhone 11 256GB\n- Usado, tela: sem danos\n\nPendências, em ordem:\n1. estado da traseira do usado\n2. marcas na carcaça do usado\n3. saúde da bateria do usado\n4. data prevista da compra\n5. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte se o vidro traseiro do aparelho usado está trincado ou quebrado.\nNÃO chame calcular_proposta ainda (faltam 5 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
         }
       ],
       "bruto": null

@@ -44,16 +44,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-12-19 (sábado).\nAgora são 10:00 (sábado). Loja aberta até 14:00.\n\nOBJETIVO DO TURNO: saber para quando o cliente pensa em comprar.\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \"Pra quando você está pensando em comprar?\"\n\nNotas deste turno:\n- Cliente escreve de modo informal: seja leve e próximo, mensagens curtas, sem formalidade excessiva. Não use emoji.\nLembretes: no máximo uma pergunta, a do objetivo, ligada ao que você acabou de dizer, com o motivo; sem repetir o cliente nem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
