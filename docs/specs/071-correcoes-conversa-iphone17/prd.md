@@ -91,3 +91,4 @@ Cliente final no WhatsApp ou no webchat. A loja colhe o efeito: a ficha fica cer
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial, com as respostas do dono: a escolha fica como estava; "perfeito" vale para tela, traseira e carcaça; pagamento esquecido vira caso do eval |
+| 2026-12-21 | Implementada (EQ-545 a EQ-549); o caso do eval ficou "desejável" (mede sem bloquear o eval) |

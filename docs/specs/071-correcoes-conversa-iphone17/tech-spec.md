@@ -1,6 +1,6 @@
 # Tech-spec 071 — Escolha mantida, usado só com o que o cliente disse e sem chamada repetida
 
-- **Status:** aprovado em 2026-12-21
+- **Status:** aprovado em 2026-12-21 · implementada em 2026-12-21
 - **PRD:** [prd.md](prd.md)
 - **Formato:** tarefa com subtarefas ([EQ-544](https://otochpower.atlassian.net/browse/EQ-544)), uma onda
 - **Branch:** `task/071-correcoes-conversa-iphone17`
@@ -40,7 +40,7 @@ def afirma_sem_avarias(fala: str) -> bool:
     """Fala genérica de aparelho sem nada: "perfeito", "sem nada", "tudo ok", "intacto",
     "zerado", "impecavel", "nenhum (risco|arranhao|defeito)". Negação ("nao ta perfeito") -> False."""
 ```
-- **Resultado de `registrar_usado` com partes sem prova (T2):** grava as partes provadas e devolve, além do de hoje, `"nao_registrado": ["tela", ...]` com `"mensagem": "O cliente não falou de <partes>: isso não foi gravado. Não diga nada sobre essas partes: perguntar delas é do objetivo do turno."` (sem "pergunte": a invariante da spec 052, `test_sem_ordem_de_forma.py`, proíbe ordem de forma no texto das ferramentas)``. Sem nenhuma parte provada e nada mais de novo, o resultado continua `status: ok`, com `nao_registrado`. Não é erro, para não contar como ferramenta falhada.
+- **Resultado de `registrar_usado` com partes sem prova (T2):** grava as partes provadas e devolve, além do de hoje, `"nao_registrado": ["tela", ...]` com `"mensagem": "O cliente não falou de <partes>: isso não foi gravado. Não diga nada sobre essas partes: perguntar delas é do objetivo do turno."` (sem "pergunte": a invariante da spec 052, `test_sem_ordem_de_forma.py`, proíbe ordem de forma no texto das ferramentas). Sem nenhuma parte provada e nada mais de novo, o resultado continua `status: ok`, com `nao_registrado`. Não é erro, para não contar como ferramenta falhada.
 - **Prova de uma parte (T2):** a parte vale se uma destas condições for verdadeira:
   - `partes_citadas(ctx.fala_do_cliente)` contém a parte;
   - `partes_citadas` da frase com "?" de `estado.ultima_resposta_ia` contém a parte, ou seja, a IA perguntou daquela parte;
@@ -59,18 +59,18 @@ Nenhuma. O rastro ganha a chave opcional `repetida` em `ferramentas[]`. O JSONB 
 ## Critério de aceite → teste
 | Critério (PRD) | Teste | Tipo |
 |---|---|---|
-| Seminovo inexistente mantém 256GB, preto e o aparelho confirmado (caso de 2026-12-21) | `tests/unit/application/agente/test_estoque_condicao_inexistente.py::test_seminovo_inexistente_mantem_escolha_confirmada` | unit |
-| Com só a capacidade escolhida, ela fica | `...test_estoque_condicao_inexistente.py::test_seminovo_inexistente_mantem_capacidade` | unit |
-| Trocar de fato de escolha continua gravando a nova | `...test_estoque_condicao_inexistente.py::test_condicao_existente_troca_a_escolha` | unit |
+| Seminovo inexistente mantém 256GB, preto e o aparelho confirmado (caso de 2026-12-21) | `tests/unit/application/agente/test_estoque_condicao_inexistente.py::test_seminovo_que_nao_existe_mantem_a_escolha_caso_2026_12_21` | unit |
+| Com só a capacidade escolhida, ela fica | `...test_estoque_condicao_inexistente.py::test_seminovo_que_nao_existe_mantem_so_a_capacidade_escolhida` | unit |
+| Trocar de fato de escolha continua gravando a nova | `...test_estoque_condicao_inexistente.py::test_condicao_que_existe_e_o_cliente_escolhe_grava_a_nova_escolha` | unit |
 | "já disse preto" + tela sem danos → não grava (caso de 2026-12-21) | `tests/unit/application/agente/test_usado_com_prova.py::test_tela_inventada_nao_grava` | unit |
 | Fala cita a parte / respondeu à pergunta dela → grava | `...test_usado_com_prova.py::test_bateria_citada_grava`, `::test_resposta_a_pergunta_da_tela_grava` | unit |
 | "perfeito, sem nada" → tela, traseira e carcaça sim; bateria não | `...test_usado_com_prova.py::test_perfeito_vale_para_tres_partes_e_nao_bateria` | unit |
 | Partes de `partes_citadas` / `afirma_sem_avarias` | `tests/unit/domain/test_evidencia_usado.py` | unit |
 | Troca na ficha + "256 tbm" → sem a nota da troca (caso de 2026-12-21) | `tests/unit/agente/turno/test_repeticao_ficha.py::test_troca_na_ficha_sem_nota` | unit |
 | Troca fora da ficha → nota sai como hoje | `...test_repeticao_ficha.py::test_troca_fora_da_ficha_com_nota` | unit |
-| `registrar_usado` 4x iguais → só a 1ª roda; rastro marca (caso de 2026-12-21) | `tests/unit/application/agente/test_chamada_repetida.py::test_registrar_usado_repetido_nao_roda` | unit |
-| Igual mas com a ficha mudada → roda | `...test_chamada_repetida.py::test_ficha_mudou_roda_de_novo` | unit |
-| 1ª com erro → a 2ª roda | `...test_chamada_repetida.py::test_primeira_com_erro_roda_de_novo` | unit |
+| `registrar_usado` 4x iguais → só a 1ª roda; rastro marca (caso de 2026-12-21) | `tests/unit/application/agente/test_chamada_repetida.py::test_caso_2026_12_21_registrar_usado_quatro_vezes_executa_uma` | unit |
+| Igual mas com a ficha mudada → roda | `...test_chamada_repetida.py::test_estado_mudou_entre_as_duas_executa_de_novo` | unit |
+| 1ª com erro → a 2ª roda | `...test_chamada_repetida.py::test_primeira_com_erro_a_segunda_igual_executa` | unit |
 | Caso "pode ser em 3x" no eval; eval fake verde | `backend/evals/passo/casos/pagamento_3x_com_troca_t8.json` + `python -m evals.passo --modo fake` | eval fake |
 | Teste do dono no simulador | manual (local) | — |
 
