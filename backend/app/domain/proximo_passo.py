@@ -64,6 +64,7 @@ class Passo(StrEnum):
     FICHA_CORRETA = "ficha_correta"
     ENTREGA = "entrega"
     HORARIO_RETIRADA = "horario_retirada"
+    HORARIO_VISITA = "horario_visita"  # spec 073: dia e hora da visita a loja
     DATA_RETORNO = "data_retorno"
     INDICAR = "indicar"
     NENHUM = "nenhum"
@@ -156,6 +157,15 @@ class SituacaoTurno:
     preco_dito: bool = False
     """Spec 067: o preco ja saiu ao cliente neste atendimento; so entao a troca e o tipo de
     pagamento entram como alternativas."""
+    visita_pedida: bool = False
+    """Spec 073: o cliente quer ver o aparelho ou fechar na loja (`quer_ver_na_loja`); enquanto a
+    visita nao esta marcada, o objetivo e combinar o dia e a hora dela."""
+    visita_marcada: bool = False
+    """A visita esta marcada (e nao cancelada): o objetivo e so responder o cliente."""
+    dia_da_visita_dito: bool = False
+    """O cliente ja disse o dia da visita: a pergunta passa a ser so a hora."""
+    hora_visita_perguntada: bool = False
+    """A hora da visita ja foi perguntada uma vez: com o dia dito, nao se pergunta de novo."""
     pedido_pendente: str | None = None
     """O que o cliente escreveu antes de dizer o nome, quando a 1a mensagem foi respondida so pela
     abertura (EQ-435): o objetivo do modelo diz o que ele ja escreveu, para a IA registrar antes de
@@ -242,10 +252,12 @@ _FRASES_FIXAS: Final[dict[Passo, str]] = {
     Passo.FICHA_CORRETA: "Está tudo certo para eu confirmar seu pedido?",
     Passo.ENTREGA: "Prefere retirar na loja ou receber em casa?",
     Passo.HORARIO_RETIRADA: "Qual horário fica bom para você retirar?",
+    Passo.HORARIO_VISITA: "Que dia e horário fica bom para você vir à loja?",
     Passo.DATA_RETORNO: "Quando posso voltar a falar com você?",
     Passo.INDICAR: "Você conhece alguém que também esteja procurando um aparelho?",
 }
 _NOME_FORMAL: Final = "Como posso lhe chamar?"
+_HORA_DA_VISITA: Final = "Que horas fica bom para você?"  # o dia ja foi dito
 
 
 def _cores_do_detalhe(detalhe: Mapping[str, str]) -> tuple[str, ...]:
@@ -285,6 +297,8 @@ def _pergunta_modelo(passo: Passo, detalhe: Mapping[str, str], s: SituacaoTurno)
         return _ESCOLHA_DA_OPCAO
     if passo is Passo.ACEITA_OPCAO_UNICA:
         return _SERVE_A_OPCAO_UNICA
+    if passo is Passo.HORARIO_VISITA and detalhe.get("dia_dito"):
+        return _HORA_DA_VISITA
     if passo is Passo.OFERECER_EQUIVALENTE:
         modelo = detalhe.get("modelo")
         return f"Quer conferir o {modelo}?" if modelo else "Quer conferir esse modelo?"
@@ -545,6 +559,8 @@ def decidir(s: SituacaoTurno) -> Objetivo:
 
     1. um candidato `NENHUM` (ameaca, handoff, acordo, despedida, contraproposta, documento);
     2. o valor do concorrente (o nome espera);
+    2b. a visita a loja pedida (spec 073) e o pedido ainda nao confirmado: o dia e a hora da visita,
+       ou nada a perguntar com a visita marcada (vence o uso, o ultimo candidato e a ficha);
     3. o uso antes do orcamento ou da marca, quando o cliente ainda nao sabe o aparelho (spec 063:
        o candidato `ORCAMENTO` ou `MARCA`, sem modelo na ficha, uso nem dito nem perguntado; o
        candidato fica adiado e volta no turno seguinte);
@@ -578,6 +594,8 @@ def decidir(s: SituacaoTurno) -> Objetivo:
     for c in s.candidatos:
         if c.passo is Passo.VALOR_CONCORRENTE:
             return _objetivo(s, c.passo, detalhe=c.detalhe, adiado=vencido)
+    if s.visita_pedida and not s.pedido_confirmado:
+        return _objetivo_da_visita(s)
     pede_nome = not s.nome_conhecido and not s.nome_perguntado
     if s.candidatos:
         ultimo = s.candidatos[-1]
@@ -595,6 +613,16 @@ def decidir(s: SituacaoTurno) -> Objetivo:
     if pendencia is not None:
         return _objetivo(s, passo_da_pendencia(pendencia, s.ficha), da_ficha=True)
     return _ficha_completa(s)
+
+
+def _objetivo_da_visita(s: SituacaoTurno) -> Objetivo:
+    """Spec 073 (caso de 2026-12-21): o cliente quer ver o aparelho ou fechar na loja. O objetivo
+    e o dia e a hora da visita, e isso vence o "serve pra voce?" e as pendencias da ficha (a venda
+    se fecha na loja). Visita marcada, ou hora ja perguntada com o dia dito: nada a perguntar."""
+    if s.visita_marcada or (s.hora_visita_perguntada and s.dia_da_visita_dito):
+        return _objetivo(s, Passo.NENHUM)
+    detalhe = {"dia_dito": "sim"} if s.dia_da_visita_dito else None
+    return _objetivo(s, Passo.HORARIO_VISITA, detalhe=detalhe)
 
 
 def _ficha_completa(s: SituacaoTurno) -> Objetivo:
@@ -645,6 +673,7 @@ _DESCRICAO: Final[dict[Passo, str]] = {
     Passo.FICHA_CORRETA: "o cliente confirmar que a ficha está correta",
     Passo.ENTREGA: "saber se o cliente retira na loja ou recebe em casa",
     Passo.HORARIO_RETIRADA: "combinar o horário da retirada",
+    Passo.HORARIO_VISITA: "combinar o dia e o horário da visita à loja",
     Passo.DATA_RETORNO: "combinar quando voltar a falar com o cliente",
     Passo.INDICAR: "pedir a indicação de alguém",
 }
@@ -680,7 +709,8 @@ def _detalhe_legivel(detalhe: Mapping[str, str]) -> str:
     itens = [
         f"{k}: {v}"
         for k, v in detalhe.items()
-        if k not in {"motivo", "pagamento", "opcoes", "pedido", "na_ficha", "ja_escreveu"}
+        if k
+        not in {"motivo", "pagamento", "opcoes", "pedido", "na_ficha", "ja_escreveu", "dia_dito"}
     ]
     return f" ({'; '.join(itens)})" if itens else ""
 
