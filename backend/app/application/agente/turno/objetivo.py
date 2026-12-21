@@ -34,11 +34,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Final
 
-from app.application.agente.estado import (
-    EstadoAtendimento,
-    estilo_da_resposta,
-    visita_marcada,
-)
+from app.application.agente.estado import EstadoAtendimento, estilo_da_resposta
 from app.application.agente.turno.tipos import ContextoTurno
 from app.application.agente.turno.visita import cita_o_dia, pede_a_visita
 from app.domain.abertura import e_pergunta_de_cumprimento
@@ -67,6 +63,7 @@ from app.domain.repeticao import (
     ignoradas,
     podem_ser_perguntados_de_novo,
 )
+from app.domain.visita import visita_em_aberto
 
 EVENTO_NAO_CUMPRIDO: Final = "objetivo_nao_cumprido"
 
@@ -208,6 +205,17 @@ def _preco_dito(estado: EstadoAtendimento) -> bool:
     return estado.preco_mostrado is not None or estado.proposta_apresentada
 
 
+def _dia_da_visita_dito(ctx: ContextoTurno, estado: EstadoAtendimento) -> bool:
+    """O dia esta na fala, ou na data da compra de hoje em diante (a de uma visita passada nao
+    conta), ou a hora ja foi perguntada (so se pergunta com o dia dito)."""
+    data = estado.ficha.data_prevista_compra
+    return (
+        cita_o_dia(ctx.textos)
+        or (data is not None and data >= ctx.hoje)
+        or estado.hora_visita_perguntada
+    )
+
+
 def montar_situacao(
     ctx: ContextoTurno, estado: EstadoAtendimento, candidatos: Sequence[Candidato]
 ) -> SituacaoTurno:
@@ -241,10 +249,8 @@ def montar_situacao(
         pergunta_livre=not combina_a_visita and _pergunta_livre(ctx, estado, candidatos),
         preco_dito=_preco_dito(estado),
         visita_pedida=estado.visita_pedida,
-        visita_marcada=visita_marcada(estado),
-        dia_da_visita_dito=(
-            cita_o_dia(ctx.textos) or estado.ficha.data_prevista_compra is not None
-        ),
+        visita_marcada=visita_em_aberto(estado.visita, ctx.hoje),
+        dia_da_visita_dito=_dia_da_visita_dito(ctx, estado),
         hora_visita_perguntada=estado.hora_visita_perguntada,
     )
 

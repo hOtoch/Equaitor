@@ -204,12 +204,14 @@ class EstadoAtendimento:
     """O cliente quer ver o aparelho ou fechar na loja (o gancho de entrada liga; `marcar_visita`
     liga ao marcar e desliga ao desmarcar)."""
     hora_visita_perguntada: bool = False
-    """A hora da visita ja foi perguntada uma vez: sem hora e sem periodo, marca so o dia."""
+    """A hora da visita ja foi perguntada uma vez (`falta_hora`, sem hora com ou sem periodo): a
+    resposta seguinte marca com o dia ou o periodo. Marcar ou desmarcar a visita desliga."""
     visita: dict[str, Any] | None = None
     """A visita marcada: `{"data": ISO, "hora": "HH:MM"|None, "periodo": str|None, "aparelho": str|
     None, "sku": str|None, "lembrete_em": ISO datetime|None, "lembrete_enviado": bool, "cancelada":
     bool, "aviso_pendente": bool}`. `aviso_pendente`: o vendedor ainda nao foi avisado desta
-    marcacao, remarcacao ou desmarcacao (o fim da rodada avisa e desliga)."""
+    marcacao, remarcacao ou desmarcacao (o fim da rodada avisa e desliga). `encerrada`: a data
+    da visita passou (o gancho marca uma vez e desliga os sinais)."""
 
     def para_dict(self) -> dict[str, Any]:
         return {

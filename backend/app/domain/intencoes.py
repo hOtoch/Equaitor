@@ -578,6 +578,13 @@ _RE_POSSO_IR = re.compile(
     r"\b(ir|passar)\b.{0,12}\b(ai|la|na loja|ate a loja)\b"
 )
 _RE_RETIRADA = re.compile(r"\b(retirar|retirada|retiro|buscar|busco|pegar|pego|entrega|receber)\b")
+# "nao vou poder ir", "nao consigo passar", "nao da pra ver": a negacao vale so para a oracao dela
+_RE_NEGA_IDA = re.compile(
+    r"\bnao (?:(?:vou|vamos|vai|posso|podemos|consigo|conseguimos|poderei|conseguirei|irei|quero|"
+    r"tenho como|da) )?(?:(?:mais|poder|conseguir|dar|pra|para|eu) ){0,3}"
+    r"(?:ir|passar|ver|olhar|aparecer|dar uma olhad\w+)\b"
+)
+_RE_ORACAO = re.compile(r"[,.;!?]|\bmas\b|\bporem\b")
 
 
 def quer_ver_na_loja(fala: str) -> bool:
@@ -585,9 +592,14 @@ def quer_ver_na_loja(fala: str) -> bool:
     pessoalmente", "posso ir ai ver", "prefiro fechar na loja")?
 
     Nao pega a pergunta de horario ("que horas abre?", que e FAQ) nem a retirada do pedido ("vou
-    ai retirar"): ir a loja sem intencao de ver ou fechar nao e visita. Por regras, sem LLM.
+    ai retirar"): ir a loja sem intencao de ver ou fechar nao e visita. A oracao que nega a ida
+    ("nao vou poder ir ai") nao conta. Por regras, sem LLM.
     """
     n = _normalizar(fala)
+    oracoes = _RE_ORACAO.split(n)
+    afirmadas = [o for o in oracoes if not _RE_NEGA_IDA.search(o)]
+    if len(afirmadas) < len(oracoes):
+        n = " ".join(afirmadas).strip()
     if not n:
         return False
     if _RE_OLHADA.search(n):

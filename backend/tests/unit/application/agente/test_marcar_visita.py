@@ -176,12 +176,182 @@ async def test_sem_hora_e_sem_periodo_pergunta_uma_vez_e_depois_marca_so_com_o_d
     assert visita["lembrete_em"] == datetime(2026, 12, 22, 9, 0).isoformat()
 
 
-async def test_so_o_periodo_marca_direto() -> None:
+async def test_so_o_periodo_pergunta_a_hora_uma_vez_e_depois_marca_o_periodo() -> None:
+    """EQ-559: "amanha a tarde" marcava direto, sem perguntar a hora."""
+    entrada = _visita(hora=None, periodo="tarde")
     amb = await _amb("amanha a tarde eu passo ai")
-    r = await amb.rodar("marcar_visita", _visita(hora=None, periodo="tarde"), _estado_do_caso())
+    primeira = await amb.rodar("marcar_visita", entrada, _estado_do_caso())
+    assert primeira.conteudo["status"] == "falta_hora"
+    assert primeira.estado.hora_visita_perguntada is True
+    assert primeira.estado.visita is None
+
+    resposta = await _amb("nao sei, a tarde")
+    r = await resposta.rodar("marcar_visita", entrada, primeira.estado)
     assert r.conteudo["status"] == "marcada"
     assert r.estado.visita is not None and r.estado.visita["periodo"] == "tarde"
     assert r.estado.visita["lembrete_em"] == datetime(2026, 12, 22, 13, 0).isoformat()
+
+
+async def test_periodo_num_dia_fechado_recusa_sem_perguntar_a_hora() -> None:
+    amb = await _amb("domingo a tarde")
+    r = await amb.rodar(
+        "marcar_visita", _visita(data=DOMINGO, hora=None, periodo="tarde"), _estado_do_caso()
+    )
+    assert r.conteudo["status"] == "recusada"
+    assert not r.estado.hora_visita_perguntada
+
+
+# --- a resposta ao "que horas?" (EQ-559) -------------------------------------------------------
+
+
+async def _depois_de_perguntar_a_hora() -> EstadoAtendimento:
+    amb = await _amb("vou passar ai amanha")
+    r = await amb.rodar("marcar_visita", _visita(hora=None), _estado_do_caso())
+    assert r.conteudo["status"] == "falta_hora"
+    return r.estado
+
+
+async def test_falta_hora_ja_liga_a_visita_pedida() -> None:
+    assert (await _depois_de_perguntar_a_hora()).visita_pedida
+
+
+@pytest.mark.parametrize("fala", ["nao sei a hora", "qualquer hora", "ainda nao sei"])
+async def test_resposta_sem_hora_marca_com_o_dia(fala: str) -> None:
+    """A resposta ao pedido de hora nao cita dia nem hora: a ferramenta recusava e a visita nunca
+    era marcada. A IA reenvia a mesma data."""
+    estado = await _depois_de_perguntar_a_hora()
+    amb = await _amb(fala)
+    r = await amb.rodar("marcar_visita", _visita(hora=None), estado)
+
+    assert not r.erro, r.conteudo
+    assert r.conteudo["status"] == "marcada"
+    visita = r.estado.visita
+    assert visita is not None and visita["data"] == AMANHA and visita["hora"] is None
+
+
+async def test_resposta_so_com_o_numero_da_hora_marca_a_hora() -> None:
+    estado = await _depois_de_perguntar_a_hora()
+    amb = await _amb("15")
+    r = await amb.rodar("marcar_visita", _visita(), estado)
+    assert not r.erro, r.conteudo
+    assert r.estado.visita is not None and r.estado.visita["hora"] == "15:00"
+
+
+@pytest.mark.parametrize(
+    ("fala", "hora"),
+    [
+        ("nao sei a hora", "10:00"),  # hora inventada pelo modelo
+        ("nao vou mais", None),  # desistiu: nao marca
+    ],
+)
+async def test_resposta_ao_pedido_de_hora_nao_prova_o_que_o_cliente_nao_disse(
+    fala: str, hora: str | None
+) -> None:
+    estado = await _depois_de_perguntar_a_hora()
+    amb = await _amb(fala)
+    r = await amb.rodar("marcar_visita", _visita(hora=hora), estado)
+    assert r.erro and r.conteudo.get("recusa") is True
+    assert r.estado.visita is None
+
+
+async def test_com_a_visita_marcada_a_prova_na_fala_volta_a_valer() -> None:
+    estado = await _depois_de_perguntar_a_hora()
+    amb = await _amb("qualquer hora")
+    marcada = await amb.rodar("marcar_visita", _visita(hora=None), estado)
+    outro = await _amb("gostei muito desse")
+    r = await outro.rodar("marcar_visita", _visita(), marcada.estado)
+    assert r.erro and r.conteudo.get("recusa") is True
+    assert r.estado.visita == marcada.estado.visita
+
+
+async def test_resposta_ao_pedido_de_hora_com_outro_dia_e_recusada() -> None:
+    """O dia fica guardado (vira a data da compra): a IA reenvia a mesma data, nao inventa."""
+    estado = await _depois_de_perguntar_a_hora()
+    assert estado.ficha.data_prevista_compra == date(2026, 12, 22)
+    amb = await _amb("qualquer hora")
+    r = await amb.rodar("marcar_visita", _visita(data="2026-12-23", hora=None), estado)
+    assert r.erro and r.conteudo.get("recusa") is True
+
+
+async def test_remarcar_so_com_o_periodo_tambem_pergunta_a_hora_e_aceita_a_resposta() -> None:
+    estado = await _depois_de_perguntar_a_hora()
+    amb = await _amb("qualquer hora")
+    marcada = await amb.rodar("marcar_visita", _visita(hora=None), estado)
+    assert not marcada.estado.hora_visita_perguntada  # marcada: a pergunta nao esta mais no ar
+
+    entrada = _visita(data="2026-12-23", hora=None, periodo="tarde")
+    remarca = await _amb("melhor quarta a tarde")
+    pergunta = await remarca.rodar("marcar_visita", entrada, marcada.estado)
+    assert pergunta.conteudo["status"] == "falta_hora"
+    resposta = await _amb("nao sei a hora")
+    r = await resposta.rodar("marcar_visita", entrada, pergunta.estado)
+    assert r.conteudo["status"] == "marcada"
+    assert r.estado.visita is not None and r.estado.visita["data"] == "2026-12-23"
+
+
+# --- lembrete em cima da hora (EQ-559) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("fala", "hora"),
+    [
+        ("vou ai hoje as 12h", "12:00"),  # agora sao 11h: as 10h ja passaram
+        ("vou passar ai hoje", None),  # so o dia, depois das 9h
+    ],
+)
+async def test_visita_de_hoje_em_cima_da_hora_nao_agenda_lembrete(
+    fala: str, hora: str | None
+) -> None:
+    """O lembrete saia no minuto seguinte a confirmacao."""
+    amb = await _amb(fala)
+    estado = replace(_estado_do_caso(), hora_visita_perguntada=True)
+    r = await amb.rodar("marcar_visita", _visita(data=HOJE.isoformat(), hora=hora), estado)
+    assert r.conteudo["status"] == "marcada"
+    assert r.estado.visita is not None
+    assert r.estado.visita["lembrete_em"] is None
+
+
+# --- desistir antes de marcar (EQ-559) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("fala", ["nao vou mais passar ai", "nao da pra ir ai"])
+async def test_cancelar_antes_de_marcar_tira_o_pedido_de_visita(fala: str) -> None:
+    """`sem_visita` mantinha `visita_pedida` e o objetivo seguia pedindo o horario."""
+    amb = await _amb(fala)
+    estado = replace(_estado_do_caso(), visita_pedida=True, hora_visita_perguntada=True)
+    r = await amb.rodar("marcar_visita", _visita(data=None, hora=None, cancelar=True), estado)
+    assert r.conteudo["status"] == "sem_visita"
+    assert r.estado.visita_pedida is False and r.estado.hora_visita_perguntada is False
+    assert r.estado.visita is None
+
+
+# --- visita que ja passou (EQ-559) -------------------------------------------------------------
+
+
+def _visita_de_ontem() -> dict[str, Any]:
+    return {
+        "data": "2026-12-20",
+        "hora": "15:00",
+        "periodo": None,
+        "aparelho": APARELHO,
+        "sku": "IP17P-256-LAR",
+        "lembrete_em": None,
+        "lembrete_enviado": True,
+        "cancelada": False,
+        "aviso_pendente": False,
+    }
+
+
+async def test_visita_passada_nao_e_desmarcada_nem_remarcada() -> None:
+    estado = replace(_estado_do_caso(), visita=_visita_de_ontem())
+    desistiu = await _amb("pode desmarcar")
+    r = await desistiu.rodar("marcar_visita", _visita(data=None, hora=None, cancelar=True), estado)
+    assert r.conteudo["status"] == "sem_visita"
+    assert r.estado.visita == _visita_de_ontem()
+
+    amb = await _amb()
+    nova = await amb.rodar("marcar_visita", _visita(), estado)
+    assert [e["tipo"] for e in nova.eventos] == ["visita_marcada", "ferramenta"]
 
 
 async def test_lembrete_fora_do_horario_da_ia_vai_para_a_abertura() -> None:
