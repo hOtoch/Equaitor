@@ -172,7 +172,8 @@ def preferencias_do_turno(
 
     `so_com_a_fala` (spec 069): com fala, o "tanto faz" que a IA mandou so vale se a fala mostra
     (caso real de 2026-12-19: "quais tem disponivel?" virou "tanto faz" da cor); sem fala (eval,
-    teste), como antes. O `registrar_interesse` liga; o `consultar_estoque` liga na T3 (EQ-530).
+    teste), como antes. O `registrar_interesse` liga; o `consultar_estoque` faz o mesmo filtro do
+    lado dele (`_tanto_faz_provado`, em estoque.py).
     """
     atual = ficha.interesse if ficha.interesse.modelo == modelo else InteresseInformado()
     da_entrada = _campos_da_entrada(entrada)

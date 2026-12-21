@@ -97,15 +97,15 @@ Nenhuma (campo novo no estado JSON, com padrão para o estado antigo).
 ## Critério de aceite → teste
 | Critério (PRD) | Teste | Tipo |
 |---|---|---|
-| "qual dos 2 é melhor para tirar foto?": nada gravado nem confirmado | `tests/unit/domain/test_escolha.py::test_pergunta_de_comparacao_nao_e_escolha`; `tests/unit/agente/ferramentas/test_interesse_prova.py::test_pergunta_nao_grava_interesse`; `tests/unit/agente/ferramentas/test_estoque_prova.py::test_confirmar_item_sem_escolha_recusa` | unit |
-| "pode ser o 16e" → 16e 128GB lacrado confirmado, com a cor única | `test_escolha.py::test_modelo_oferecido_citado_e_escolha`; `test_estoque_prova.py::test_escolha_do_oferecido_confirma_com_a_cor_unica` | unit |
-| "gostei do primeiro" / "vou no mais barato" | `test_escolha.py::test_escolha_por_posicao`, `::test_mais_barato` | unit |
-| "pode ser o iphone 16 então" com o 16e oferecido → pergunta qual dos dois | `test_escolha.py::test_modelo_parecido`; `test_interesse_prova.py::test_modelo_parecido_recusa_com_os_dois_precos` | unit |
-| "quais tem disponível?" não grava "tanto faz" | `test_interesse_prova.py::test_sem_preferencia_da_ia_sem_fala_nao_grava`; `tests/unit/domain/test_repeticao.py::test_pergunta_das_opcoes_nao_e_ignorada` | unit |
-| valor sem prova fica de fora com o aviso | `test_interesse_prova.py::test_cor_sem_prova_nao_registrada`; `tests/unit/agente/ferramentas/test_prova_escolha.py` | unit |
-| conversa real de 2026-12-19 refeita com as chamadas reais | `tests/unit/agente/test_caso_2026_12_19_escolhas.py` (turnos 3, 4, 6 e 7 com a fala e as chamadas do rastro, anonimizados) | unit |
+| "qual dos 2 é melhor para tirar foto?": nada gravado nem confirmado | `tests/unit/domain/test_escolha.py::test_pergunta_de_comparacao_nao_e_escolha`; `tests/unit/agente/ferramentas/test_interesse_prova.py::test_pergunta_de_comparacao_nao_grava_nada`; `tests/unit/agente/ferramentas/test_estoque_prova.py::test_pergunta_nao_confirma_a_opcao_unica_nem_grava_o_modelo`, `::test_confirmar_item_dos_dois_aparelhos_e_recusado` | unit |
+| "pode ser o 16e" → 16e 128GB lacrado confirmado, com a cor única | `test_escolha.py::test_modelo_oferecido_citado_e_escolha`; `test_interesse_prova.py::test_aceitar_o_oferecido_vale_para_capacidade_condicao_e_cor`; `test_estoque_prova.py::test_pode_ser_o_16e_confirma_o_16e_e_pede_a_cor` | unit |
+| "gostei do primeiro" / "vou no mais barato" | `test_escolha.py::test_escolha_por_posicao`, `::test_mais_barato`; `tests/unit/agente/ferramentas/test_prova_escolha.py::test_oferecido_pela_posicao` | unit |
+| "pode ser o iphone 16 então" com o 16e oferecido → pergunta qual dos dois | `test_escolha.py::test_modelo_parecido`; `test_interesse_prova.py::test_modelo_parecido_pergunta_qual_dos_dois_com_os_precos` | unit |
+| "quais tem disponível?" não grava "tanto faz" | `test_interesse_prova.py::test_tanto_faz_da_ia_sem_o_tanto_faz_na_fala_nao_grava`; `test_estoque_prova.py::test_tanto_faz_da_ia_sem_a_fala_nao_vale`; `tests/unit/domain/test_repeticao.py::test_pergunta_das_opcoes_nao_deixa_a_cor_nem_a_capacidade_ignoradas` | unit |
+| valor sem prova fica de fora com o aviso | `test_interesse_prova.py::test_modelo_citado_mas_cor_inventada_fica_de_fora`; `test_prova_escolha.py::test_valor_citado_na_fala_passa_e_o_resto_fica_de_fora`, `::test_instrucao_do_nao_registrado` | unit |
+| conversa real de 2026-12-19 refeita com as chamadas reais | `tests/unit/agente/test_caso_2026_12_19_escolhas.py` (2 testes) | unit |
 
-Os nomes dos testes são indicativos; o operário pode ajustá-los, desde que cada critério tenha o seu.
+Nomes conferidos no código ao fechar a tarefa.
 
 ## Plano de tarefas
 | T | Título | Onda | Depende de | Arquivos (posse) | Jira |
@@ -135,3 +135,4 @@ Os nomes dos testes são indicativos; o operário pode ajustá-los, desde que ca
 | 2026-12-20 | Onda 1 (EQ-528): com **um** oferecido só, um aceite curto ("pode ser", "esse mesmo") é `Escolheu` (caso de borda do PRD; com dois ou mais continua `NaoEscolheu`); `oferecidos` também vem da sugestão sem orçamento (`opcoes`); pergunta que cita 2 ou mais valores do mesmo tipo não prova nenhum deles; `provar_item` por atributos exige fala que não é pergunta, e a condição não dita vale se o item é novo ou se é a única. Helpers `oferecidos_do_estado` e `escolha_do_turno` em `prova_escolha.py` |
 | 2026-12-20 | Onda 2 (EQ-529, EQ-530) e integração: a recusa do modelo parecido diz "mostre os dois, com o preço de cada um" (saída de ferramenta não pode ter "pergunte", spec 052); um só texto de `nao_registrado` (`instrucao_nao_registrado`) e da recusa do `confirmar_item` (`MENSAGEM_ITEM_NAO_ESCOLHIDO`); `fala_do_cliente` inclui o `pedido_antes_do_nome` (o pedido da 1ª mensagem, respondida só pela abertura, também é prova); `sugerir_upgrade` grava o upgrade em `oferecidos` ("quero esse" depois do upgrade); `ignoradas` isenta cor e capacidade quando a fala pergunta das opções; o roteiro fake do eval (`pix_hoje`) deixou de mandar a cor que o cliente não disse. Testes de turno antigos ganharam na fala a cor ou o modelo que o roteiro grava. Risco: depois de o vendedor devolver a conversa, o que o cliente disse só ao vendedor não é prova |
 | 2026-12-20 | Onda 3 (EQ-531): a recusa do modelo parecido mostra o preço à vista (Pix) do modelo citado, como o do oferecido, e não o de tabela |
+| 2026-12-20 | Implementada (EQ-520, subtarefas EQ-528 a EQ-531; PR em revisão). Mapa critério → teste com os nomes reais |

@@ -79,3 +79,4 @@ O cliente final no WhatsApp e no webchat. O vendedor e o dono da loja, que receb
 | Data | Mudança |
 |---|---|
 | 2026-12-20 | Rascunho inicial. Decisões do dono na entrevista: com cor única, confirma e avisa a cor; modelo parecido com o recomendado → pergunta qual dos dois; aceitar o aparelho oferecido vale para a capacidade e a condição dele. |
+| 2026-12-20 | Implementada (EQ-520, PR em revisão) |
