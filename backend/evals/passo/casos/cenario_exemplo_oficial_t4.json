@@ -20,16 +20,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\nSe cumprimentar, use: bom dia.\n\nO que já sabemos:\n- Nada ainda: é o início da conversa.\n\nPendências, em ordem:\n1. modelo do aparelho desejado\n2. capacidade do aparelho desejado\n3. item do estoque escolhido pelo cliente\n4. se há aparelho para dar na troca\n5. data prevista da compra\n6. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte qual aparelho (marca e modelo) o cliente quer.\nNÃO chame calcular_proposta ainda (faltam 6 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\n- Pergunte como pode chamar o cliente (uma vez só, curto, ex.: 'Como posso te chamar?'); não tem o nome dele.\n- O cliente pediu o preço: chame `consultar_preco` com o que ele já disse e envie o `texto_pronto`. Quem decide é a ferramenta: sem capacidade, sem a condição ou sem a data da compra ela devolve a próxima pergunta, sem valores (por mais que ele peça de novo); se a cor muda o valor, a lista de cores.\n- O cliente também perguntou: responda TAMBÉM, na mesma mensagem, e siga com uma pergunta só sua. preço → só com a ficha completa (`calcular_proposta`); senão diga o que falta.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
@@ -130,16 +120,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 17 256GB, cor Lavanda (item de estoque confirmado)\n\nPendências, em ordem:\n1. se há aparelho para dar na troca\n2. data prevista da compra\n3. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte se ele tem um aparelho para dar na troca.\nNÃO chame calcular_proposta ainda (faltam 3 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
@@ -183,16 +163,6 @@
         {
           "tipo": "texto",
           "texto": "A tela está trincada e a bateria está em 79%. Traseira e carcaça ok, a câmera funciona, sem outros defeitos nem peça trocada."
-        }
-      ],
-      "bruto": null
-    },
-    {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 17 256GB, cor Lavanda (item de estoque confirmado)\n- Troca: sim, com aparelho usado\n- Usado: iPhone 16 128GB\n\nPendências, em ordem:\n1. estado da tela do usado\n2. estado da traseira do usado\n3. marcas na carcaça do usado\n4. saúde da bateria do usado\n5. data prevista da compra\n6. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte se a tela do aparelho usado tem trincos, riscos fundos ou manchas.\nNÃO chame calcular_proposta ainda (faltam 6 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
         }
       ],
       "bruto": null

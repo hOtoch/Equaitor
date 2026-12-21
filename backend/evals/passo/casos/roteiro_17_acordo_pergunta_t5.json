@@ -20,16 +20,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\nSe cumprimentar, use: bom dia.\n\nO que já sabemos:\n- Nada ainda: é o início da conversa.\n\nPendências, em ordem:\n1. modelo do aparelho desejado\n2. capacidade do aparelho desejado\n3. item do estoque escolhido pelo cliente\n4. se há aparelho para dar na troca\n5. data prevista da compra\n6. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte qual aparelho (marca e modelo) o cliente quer.\nNÃO chame calcular_proposta ainda (faltam 6 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\n- Pergunte como pode chamar o cliente (uma vez só, curto, ex.: 'Como posso te chamar?'); não tem o nome dele.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
@@ -101,16 +91,6 @@
         {
           "tipo": "texto",
           "texto": "não tenho troca, vou pagar no Pix, compro hoje"
-        }
-      ],
-      "bruto": null
-    },
-    {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 15 256GB, cor Azul (item de estoque confirmado)\n\nPendências, em ordem:\n1. se há aparelho para dar na troca\n2. data prevista da compra\n3. forma de pagamento\nPRÓXIMA PERGUNTA: Pergunte se ele tem um aparelho para dar na troca.\nNÃO chame calcular_proposta ainda (faltam 3 itens). Se o cliente pedir preço, explique que faltam informações e faça a próxima pergunta.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
         }
       ],
       "bruto": null
@@ -213,16 +193,6 @@
       "bruto": null
     },
     {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 15 256GB, cor Azul (item de estoque confirmado)\n- Troca: não, sem aparelho na troca (dispensa as perguntas do usado)\n- Compra prevista para 2026-11-20\n- Pagamento: Pix\n\nSem pendências: a ficha está completa.\nA proposta já foi apresentada. Chame calcular_proposta de novo só se o cliente mudar algum dado.\nA ficha de confirmação já foi mostrada e o sistema aguarda o cliente responder. Se ele aceitar (sim, pode fechar...), chame confirmar_pedido e em seguida fechar_acordo. Se pedir desconto ou brinde, chame liberar_desconto; se mudar algo (parcelas, forma de pagamento, aparelho), registre e chame calcular_proposta de novo: a ficha nova pede nova confirmação. 'Quanto fica em Nx?' é simulação: registre as parcelas e calcule, nunca feche.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
-        }
-      ],
-      "bruto": null
-    },
-    {
       "papel": "assistant",
       "blocos": [
         {
@@ -262,16 +232,6 @@
         {
           "tipo": "texto",
           "texto": "sábado às 10h"
-        }
-      ],
-      "bruto": null
-    },
-    {
-      "papel": "system",
-      "blocos": [
-        {
-          "tipo": "texto",
-          "texto": "ESTADO DO ATENDIMENTO (atualizado a cada turno; é só para você, não repita ao cliente)\nHoje é 2026-11-20 (sexta-feira).\nAgora são 10:00 (sexta). Loja aberta até 18:00.\n\nO que já sabemos:\n- Aparelho desejado: iPhone 15 256GB, cor Azul (item de estoque confirmado)\n- Troca: não, sem aparelho na troca (dispensa as perguntas do usado)\n- Compra prevista para 2026-11-20\n- Pagamento: Pix\n\nSem pendências: a ficha está completa.\nA proposta já foi apresentada. Chame calcular_proposta de novo só se o cliente mudar algum dado.\nO cliente já confirmou o pedido (confirmar_pedido): combine como ele recebe o aparelho (retirada na loja ou, se a loja entrega, motoboy; dia e horário), uma pergunta por mensagem, e registre com agendar_retirada. Só então chame fechar_acordo, depois chamar_vendedor com motivo 'acordo_fechado'.\n\nNotas deste turno:\n- Cliente escreve de forma neutra: seja cordial e direto, sem gíria. Não use emoji.\nLembretes: uma pergunta por mensagem, no máximo 3 frases, sem inventar valores.\nRegistre cada resposta do cliente com a ferramenta certa antes da próxima pergunta.\nSe o cliente pedir para falar com uma pessoa ou reclamar de uma compra já feita: chamar_vendedor. Brinde, acessório, outra marca ou palavrão não são motivo: responda você."
         }
       ],
       "bruto": null
