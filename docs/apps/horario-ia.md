@@ -86,7 +86,7 @@ flowchart TD
     F -- nao --> FH["FORA_DO_HORARIO"]
 ```
 
-Quem pergunta: o turno (`situacao_ia`, para distinguir os dois silêncios), a vigia, a varredura e o retorno da IA (`ia_atende`), o follow-up (`loja_liberada`, ignora o simulador) e os comandos do cliente (`ia_liberada`, ignoram o horário). Sem repositório de horário injetado (testes antigos, `None`) vale 24h.
+Quem pergunta: o turno (`situacao_ia`, para distinguir os dois silêncios), a vigia, a varredura e o retorno da IA (`ia_atende`), o follow-up e o lembrete da visita à loja (spec 073) (`loja_liberada`, ignora o simulador) e os comandos do cliente (`ia_liberada`, ignoram o horário). A ferramenta `marcar_visita` lê o horário por `horario_da_ia` para calcular quando o lembrete sai. Sem repositório de horário injetado (testes antigos, `None`) vale 24h.
 
 ### Mensagem fora do horário e retomada na abertura
 
@@ -209,3 +209,4 @@ Não há variável de ambiente nova. A constante `RETOMADA_MAXIMA` (72 h), o lot
 - [034-horario-da-ia](../specs/034-horario-da-ia/prd.md): horário de atendimento da IA (M44): tabela `horario_ia` (migration 0025), rota `config/horario-ia`, silêncio pela `GuardaLiberacao`, aviso ao vendedor, retomada na abertura e card em Ajustes ([tech-spec](../specs/034-horario-da-ia/tech-spec.md)).
 - [041-ajustes-visual](../specs/041-ajustes-visual/prd.md): o cartão vira bloco na grade de Ajustes (estado "24h" ou "Horário próprio") com `HorarioIaPainel` num painel lateral; só frontend, nenhuma rota nem regra muda ([tech-spec](../specs/041-ajustes-visual/tech-spec.md)).
 - [053-ganho-fora-do-horario](../specs/053-ganho-fora-do-horario/prd.md): a lista dos 7 dias do painel passa a ser o `GradeSemanal` do design system (compartilhado com o Horário da loja); nada muda no `horario_ia` ([tech-spec](../specs/053-ganho-fora-do-horario/tech-spec.md)).
+- [073-visita-na-loja](../specs/073-visita-na-loja/prd.md): o lembrete da visita respeita o horário da IA (`horario_da_ia`, `momento_do_lembrete`, `loja_liberada`) ([tech-spec](../specs/073-visita-na-loja/tech-spec.md)).

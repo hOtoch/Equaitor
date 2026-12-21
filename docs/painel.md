@@ -265,7 +265,7 @@ Só o login da loja aponta, gerente ou vendedor (o vendedor só nas conversas qu
 | Novo contato | O cliente acabou de chamar. |
 | Interesse identificado | A IA já sabe qual aparelho o cliente quer e consultou o estoque. |
 | Interesse qualificado | A ficha tem o que é preciso para falar de preço (troca, pagamento etc.). |
-| Com o vendedor | A conversa foi passada a um vendedor. |
+| Com o vendedor | A conversa foi passada a um vendedor, ou o acordo foi fechado ou o cliente marcou uma visita à loja (nestes dois casos a IA continua respondendo). |
 | Venda fechada | Venda concluída (etapa final). |
 
 **Cores das etapas** (a cor só identifica a etapa; roxo e ciano são da marca e nunca marcam etapa): Novo contato é cinza, Interesse identificado é laranja, Interesse qualificado é azul profundo, Com o vendedor é rosa e Venda fechada é verde.
@@ -295,6 +295,20 @@ Regras a lembrar:
 Clique no **nome** do cartão: abre Conversas na **Lista**, já na conversa daquele cliente.
 
 **Bloco técnico:** `frontend/src/features/kanban/` (`kanban-board.tsx`, `use-kanban.ts`, `regras.ts`, `visual.ts` com urgência, soma por coluna e canal); `GET /lojas/{id}/leads`, `POST .../leads/{id}/etapa`, SSE `/lojas/{id}/eventos`. Regra de domínio: `backend/app/domain/kanban.py` (`mover_manual`). A página `/kanban` só redireciona (`router.replace`) para `/conversas?visao=quadro`. Ver [apps/frontend.md](apps/frontend.md#featureskanban) e [apps/painel-api.md](apps/painel-api.md).
+
+---
+
+## Quando o cliente marca uma visita à loja
+
+**Para que serve:** o cliente que prefere ver o aparelho e fechar na loja não é empurrado pelo roteiro de venda. A IA pergunta que dia e horário ele vem e confere com o **Horário da loja** cadastrado em Ajustes.
+
+O que acontece quando a visita é marcada:
+
+- O **vendedor recebe um WhatsApp**, por exemplo "Motivo: Cliente vai à loja ver o iPhone 16 128GB Preto em 22/12 às 15:00." (o aviso começa com "Novo cliente esperando atendimento.", como os demais). Se o cliente remarcar ou desmarcar, chega um novo aviso.
+- O cartão vai para **Com o vendedor**, mas a conversa continua com a IA (não é preciso assumir).
+- O cliente recebe um **lembrete** 2 horas antes (visita antes das 11h: às 9h; só o dia: às 9h; só o período: manhã 9h, tarde 13h, noite 18h), respeitando o **Horário da IA**. Não sai se alguém assumiu a conversa, se a venda foi fechada ou se a loja está com a IA pausada.
+- A visita não tem tela própria nem aparece no cartão: está no aviso ao vendedor e nas mensagens da conversa. A loja não reserva o aparelho.
+- No **Simulador** não há aviso ao vendedor.
 
 ---
 
@@ -560,7 +574,7 @@ Depois de cada ação a lista recarrega. A senha provisória **não fica guardad
 
 **Para quem é:** o admin da plataforma, não o dono da loja. O item **Eval da IA** só aparece no menu do admin; quem abrir o endereço sem ser admin vê "Acesso só para o admin".
 
-**Para que serve:** o eval é a prova que mede a IA (69 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
+**Para que serve:** o eval é a prova que mede a IA (70 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
 
 **Como usar:**
 1. Na lista de rodadas, aperte **Rodar eval**. A prova roda no servidor, com a IA de verdade, e **custa dinheiro** (até US$ 1,00 por rodada; leva uns 20 minutos). O botão fica desligado com o aviso "Já há uma rodada em andamento" ou "Limite de 3 rodadas por dia". A barra de andamento se atualiza sozinha. Rodada que falhou antes de gastar não conta no limite.
