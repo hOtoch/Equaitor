@@ -16,7 +16,6 @@ from app.domain.intencoes import quer_ver_na_loja
     "fala",
     [
         "queria dar uma olhada nele pessoalmente, consigo ir ai amanha",
-        "Queria dar uma olhadinha nele",
         "quero ver pessoalmente antes de comprar",
         "queria olhar ele pessoalmente",
         "posso ir aí ver o aparelho?",
@@ -32,6 +31,12 @@ from app.domain.intencoes import quer_ver_na_loja
         "vou aí ver ele",
         "queria ir até aí olhar o celular",
         "quero comprar na loja mesmo",
+        "posso passar aí pra ver?",
+        "vou aí amanhã ver",
+        "posso ir aí dar uma olhada?",
+        "vou dar uma passada aí pra dar uma olhada",
+        "queria dar uma olhadinha nele de perto",
+        "vou passar aí pra dar uma olhada se tem o 15",
     ],
 )
 def test_reconhece_quem_quer_ver_ou_fechar_na_loja(fala: str) -> None:
@@ -94,3 +99,20 @@ def test_negacao_de_outra_coisa_continua_sendo_visita(fala: str) -> None:
 
 def test_ver_ai_no_sentido_de_conferir_nao_e_visita() -> None:
     assert quer_ver_na_loja("vou ver aí o preço e te falo") is False
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "dá uma olhada aí se tem o 15",
+        "tem como dar uma olhada no preço pra mim?",
+        "vou dar uma olhada e te falo",
+        "dá uma olhada aí na loja se tem o 15",
+        "dá uma olhada no preço na loja pra mim?",
+        "Queria dar uma olhadinha nele",
+    ],
+)
+def test_olhada_sem_ida_presencial_nao_e_pedido_de_visita(fala: str) -> None:
+    """EQ-559: qualquer "olhada" ligava `visita_pedida` e prendia o objetivo no horario da visita.
+    So conta quando a fala indica ir ou ver pessoalmente."""
+    assert quer_ver_na_loja(fala) is False

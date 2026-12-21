@@ -563,6 +563,12 @@ def resposta_cobre(
 
 _RE_OLHADA = re.compile(r"\bolhad(?:a|inha)\b")
 _RE_SO_NA_TELA = re.compile(r"\b(fotos?|videos?|imagens?|catalogo|site|instagram|lista)\b")
+_RE_PEDE_A_LOJA = re.compile(
+    r"\bolhad(?:a|inha) (?:(?:ai|la|na loja|pra mim) )*"
+    r"(?:se\b|n[oa]s? (?:preco|valor|estoque|sistema)\b)"
+)
+"""A "olhada" que se pede a loja ("da uma olhada ai se tem", "uma olhada no preco")."""
+_RE_PASSADA_LA = re.compile(r"\bpassad(?:a|inha) (?:ai|la|na loja)\b")
 _RE_VER = re.compile(r"\b(ver|olhar|conhecer|examinar)\b")
 _RE_EM_PESSOA = re.compile(r"\b(pessoalmente|de perto|ao vivo|na loja)\b")
 _RE_IR_LA = re.compile(
@@ -602,8 +608,14 @@ def quer_ver_na_loja(fala: str) -> bool:
         n = " ".join(afirmadas).strip()
     if not n:
         return False
+    # "dar uma olhada" sozinho nao e visita ("vou dar uma olhada e te falo"): so com a ida ou o
+    # "pessoalmente"; sem eles a fala ainda passa pelas outras regras (EQ-559)
     if _RE_OLHADA.search(n):
-        return _RE_SO_NA_TELA.search(n) is None
+        if _RE_IR_LA.search(n) or _RE_PASSADA_LA.search(n):
+            return True
+        so_de_longe = _RE_SO_NA_TELA.search(n) or _RE_PEDE_A_LOJA.search(n)
+        if _RE_EM_PESSOA.search(n) and so_de_longe is None:
+            return True
     if _RE_VER.search(n) and (_RE_EM_PESSOA.search(n) or _RE_IR_LA.search(n)):
         return True
     if _RE_FECHAR.search(n) and _RE_FECHAR_LA.search(n) and not _RE_RETIRADA.search(n):

@@ -15,6 +15,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
+import pytest
+
 from app.adapters.outbound.llm.fake import FakeLLM
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.turno import ContextoTurno, ResumoRodada
@@ -417,6 +419,89 @@ def test_so_a_visita_de_hoje_em_diante_conta_como_marcada() -> None:
     # a data da compra que a visita passada deixou nao e o dia da nova visita
     ficha = passada.ficha.com(data_prevista_compra=HOJE - timedelta(days=1))
     assert _objetivo(replace(passada, ficha=ficha), "posso ir ai?") == DIA_E_HORA
+
+
+# --- o pedido que nao vira visita (EQ-559) -----------------------------------------------------
+
+
+async def test_dois_turnos_sem_falar_da_visita_desligam_o_pedido() -> None:
+    """Um pedido que nao vira visita (ou um falso positivo) prendia o objetivo no horario da visita
+    em todos os turnos seguintes."""
+    estado = EstadoAtendimento(visita_pedida=True, hora_visita_perguntada=True)
+
+    um = await gancho_visita.processar(_ctx("quanto custa o iphone 16?"), estado)
+    assert um.estado.visita_pedida and um.notas
+
+    dois = await gancho_visita.processar(_ctx("aceita pix?"), um.estado)
+    assert not dois.estado.visita_pedida and not dois.estado.hora_visita_perguntada
+    assert not dois.notas
+    assert dois.estado.turnos_sem_falar_da_visita == 0
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "amanha eu vejo",
+        "umas 15h",
+        "as 15",
+        "de tarde",
+        "qualquer hora",
+        "onde fica a loja?",
+        "que horas voces abrem?",
+        "semana que vem",
+        "vou aí",
+        "posso ir ai?",
+    ],
+)
+async def test_falar_da_visita_zera_a_contagem(fala: str) -> None:
+    estado = EstadoAtendimento(visita_pedida=True, turnos_sem_falar_da_visita=1)
+
+    r = await gancho_visita.processar(_ctx(fala), estado)
+
+    assert r.estado.visita_pedida and r.estado.turnos_sem_falar_da_visita == 0
+
+
+async def test_a_resposta_ao_que_horas_nao_desliga_o_pedido() -> None:
+    """O turno seguinte a pergunta da hora ainda e a visita, mesmo sem citar dia ou hora."""
+    r = await gancho_visita.processar(_ctx("ainda nao sei"), _perguntada())
+
+    assert r.estado.visita_pedida and r.estado.hora_visita_perguntada
+
+
+async def test_pedido_novo_nao_herda_a_contagem_antiga() -> None:
+    estado = EstadoAtendimento(turnos_sem_falar_da_visita=1)
+
+    r = await gancho_visita.processar(_ctx("quanto custa o iphone 16?"), estado)
+
+    assert r.estado.turnos_sem_falar_da_visita == 0
+
+
+async def test_pela_conversa_o_objetivo_volta_ao_normal_no_segundo_turno() -> None:
+    resumos: list[ResumoRodada] = []
+
+    async def observar(ctx: ContextoTurno, resumo: ResumoRodada) -> None:
+        resumos.append(resumo)
+
+    c = await criar_cenario(
+        [texto("No pix sai por esse valor."), texto("Aceitamos pix sim.")],
+        ganchos=replace(ganchos_sem_troca_presumida(), observador=observar),
+    )
+    await c.atendimento.salvar(c.loja_id, c.lead_id, _estado_do_turno_3(visita_pedida=True))
+
+    await c.turno("quanto fica?")
+    assert (await _estado(c)).turnos_sem_falar_da_visita == 1
+    await c.turno("aceita pix?")
+
+    assert not (await _estado(c)).visita_pedida
+    objetivo = next(p for t, p in resumos[-1].eventos if t == "objetivo_do_turno")
+    assert objetivo["passo"] != Passo.HORARIO_VISITA.value
+
+
+def test_a_contagem_vai_e_volta_pelo_dict_e_estado_antigo_le_zero() -> None:
+    estado = EstadoAtendimento(visita_pedida=True, turnos_sem_falar_da_visita=1)
+
+    assert EstadoAtendimento.de_dict(estado.para_dict()) == estado
+    assert EstadoAtendimento.de_dict({}).turnos_sem_falar_da_visita == 0
 
 
 # --- o caso do eval de passo -------------------------------------------------------------------
