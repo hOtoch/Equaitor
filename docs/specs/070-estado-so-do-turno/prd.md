@@ -75,7 +75,7 @@ O cliente final no WhatsApp e no webchat, que recebe respostas mais coerentes. O
 - [ ] O dono testa no simulador e confere que a IA continua seguindo o objetivo e lembrando o que o cliente já disse.
 
 ## Questões em aberto
-- Custo: dentro do turno, igual ao de hoje (o estado entra no cache do turno); no turno seguinte, a parte do turno anterior que vinha depois do estado é relida sem cache uma vez, mas a IA deixa de reler os estados velhos. — Suposição: o custo fica igual ou menor que o da `main`, e cai mais em conversas longas. A rodada paga antes do merge confirma.
+- Custo: dentro do turno, quase igual ao de hoje (na Anthropic o estado entra no cache do turno; na OpenAI, a fala e o estado da 1ª chamada não são reaproveitados na 2ª, poucos tokens); no turno seguinte, a parte do turno anterior que vinha depois do estado é relida sem cache uma vez, mas a IA deixa de reler os estados velhos. — Suposição: o custo fica igual ou menor que o da `main`, e cai mais em conversas longas. A rodada paga antes do merge confirma.
 - Formato da linha da data. — Suposição: "Mensagens de DD/MM (dia da semana)", na data da loja (a mesma do "Hoje é" do estado).
 
 ## Histórico de revisões
