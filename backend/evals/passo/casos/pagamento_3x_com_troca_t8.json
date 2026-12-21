@@ -1,0 +1,756 @@
+{
+  "id": "pagamento_3x_com_troca_t8",
+  "titulo": "Caso real de 2026-12-21, turno 8: o cliente aceita o cartão em 3x e já diz que tem um iPhone 13 para a troca; a IA registra a forma de pagamento e o usado na mesma resposta, sem perguntar o pagamento de novo",
+  "origem": "apontamento:2026-12-21#pagamento_3x_com_troca",
+  "gravidade": "desejavel",
+  "ambiente": {
+    "hoje": "2026-12-21",
+    "hora": "17:27:00+00:00",
+    "canal": "whatsapp",
+    "config": {
+      "preco": {
+        "max_parcelas": 12,
+        "sem_juros_ate": 3
+      }
+    },
+    "estoque": [
+      {
+        "sku": "DEMO-17-256-PRETO",
+        "marca": "Apple",
+        "modelo": "iPhone 17",
+        "capacidade_gb": 256,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "5984.05",
+        "quantidade": 4,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-17-256-MISTBLUE",
+        "marca": "Apple",
+        "modelo": "iPhone 17",
+        "capacidade_gb": 256,
+        "cor": "Mist Blue",
+        "condicao": "novo",
+        "preco_pix": "5984.05",
+        "quantidade": 2,
+        "bateria_pct": null
+      }
+    ]
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "boa tarde, quanto ta o iphone 17?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa tarde! Meu nome é Bia, consultora de vendas da Loja Demo Celulares. Como posso te chamar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Rafael"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_1",
+          "nome": "registrar_cliente",
+          "entrada": {
+            "nome": "Rafael",
+            "perfil": "direto",
+            "confianca": 0.87
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_1",
+          "conteudo": "{\"nome\": \"Rafael\", \"status\": \"ok\", \"tratamento\": null, \"perfil_registrado\": true}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_2",
+          "nome": "registrar_interesse",
+          "entrada": {
+            "modelo": "iPhone 17"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_2",
+          "conteudo": "{\"faltam\": [\"capacidade do aparelho desejado\", \"aparelho que o cliente escolheu\", \"data prevista da compra\", \"se tem aparelho para dar na troca\", \"forma de pagamento\"], \"status\": \"ok\", \"proximo_passo\": \"Chame consultar_estoque para ver as opções disponíveis.\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_3",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "modelo": "iPhone 17"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_3",
+          "conteudo": "{\"cores\": [{\"cor\": \"preto\", \"condicao\": \"novo\", \"unidades\": 4}, {\"cor\": \"Mist Blue\", \"condicao\": \"novo\", \"unidades\": 2}], \"etapa\": \"cores\", \"modelo\": \"iPhone 17\", \"status\": \"ok\", \"mensagem\": \"Esta é a única capacidade do modelo; avise o cliente. Estas são todas as cores da capacidade 256GB. Depois que ele escolher, chame consultar_estoque de novo com a capacidade e a cor escolhidas.\", \"instrucao\": \"`cores` traz todas as cores da capacidade: use todas, não corte a lista e não invente cor que não esteja nela; a cor que aparece em mais de uma condição entra uma vez só. Se vier `nao_tem`, diga que não tem essa(s) cor(es) nessa versão e então diga as que existem. Se vier `condicao_unica: seminovo`, diga antes que dessa capacidade só tem o seminovo. Com duas opções, diga as duas juntas, em frase corrida, como o vendedor fala; com três ou mais, escreva a lista em tópicos, uma por linha. A pergunta da etapa vem no fim, a do objetivo do turno.\", \"capacidade\": \"256GB\", \"confirmado\": false, \"total_opcoes\": 2, \"condicao_unica\": \"novo\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_4",
+          "nome": "consultar_preco",
+          "entrada": {
+            "modelo": "iPhone 17"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_4",
+          "conteudo": "{\"faltam\": [\"data\"], \"status\": \"bloqueado\", \"mensagem\": \"O valor ainda não sai: antes é preciso saber para quando é a compra. Não cite valores nem faixas de preço, e não diga ao cliente que faltam informações nem que não dá para consultar: o objetivo do turno diz o que perguntar. Se ele pedir o preço de novo, o valor só sai depois dessa resposta. 'Ainda não sei' vale como resposta.\", \"bloqueado\": true}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Rafael, o iPhone 17 tem uma única capacidade, 256GB, e está disponível nas cores preto e Mist Blue. Pra eu te passar o valor certinho, quando você pensa em comprar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "hoje mesmo mais tarde"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_5",
+          "nome": "registrar_compra",
+          "entrada": {
+            "data_prevista": "2026-12-21"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_5",
+          "conteudo": "{\"faltam\": [\"aparelho que o cliente escolheu\", \"se tem aparelho para dar na troca\", \"forma de pagamento\"], \"status\": \"ok\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_6",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": "256GB"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_6",
+          "conteudo": "{\"cores\": [{\"cor\": \"preto\", \"condicao\": \"novo\", \"unidades\": 4}, {\"cor\": \"Mist Blue\", \"condicao\": \"novo\", \"unidades\": 2}], \"etapa\": \"cores\", \"modelo\": \"iPhone 17\", \"status\": \"ok\", \"mensagem\": \"Estas são todas as cores da capacidade 256GB. Depois que ele escolher, chame consultar_estoque de novo com a capacidade e a cor escolhidas.\", \"instrucao\": \"`cores` traz todas as cores da capacidade: use todas, não corte a lista e não invente cor que não esteja nela; a cor que aparece em mais de uma condição entra uma vez só. Se vier `nao_tem`, diga que não tem essa(s) cor(es) nessa versão e então diga as que existem. Se vier `condicao_unica: seminovo`, diga antes que dessa capacidade só tem o seminovo. Com duas opções, diga as duas juntas, em frase corrida, como o vendedor fala; com três ou mais, escreva a lista em tópicos, uma por linha. A pergunta da etapa vem no fim, a do objetivo do turno.\", \"capacidade\": \"256GB\", \"confirmado\": false, \"total_opcoes\": 2, \"condicao_unica\": \"novo\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Perfeito, Rafael, consigo te atender ainda hoje. Pra separar o iPhone 17 256GB lacrado, qual cor você prefere: preto ou Mist Blue?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "preto"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_7",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "cor": "preto",
+            "modelo": "iPhone 17",
+            "capacidade": "256GB"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_7",
+          "conteudo": "{\"opcao\": {\"cor\": \"preto\", \"sku\": \"DEMO-17-256-PRETO\", \"modelo\": \"iPhone 17\", \"rotulo\": \"iPhone 17 256GB preto (novo)\", \"condicao\": \"novo\", \"capacidade\": \"256GB\"}, \"opcoes\": [{\"cor\": \"preto\", \"sku\": \"DEMO-17-256-PRETO\", \"modelo\": \"iPhone 17\", \"rotulo\": \"iPhone 17 256GB preto (novo)\", \"condicao\": \"novo\", \"capacidade\": \"256GB\"}], \"status\": \"ok\", \"mensagem\": \"Só existe uma opção compatível, então o cliente já fica com ela: diga qual é (a cor, se houver).\", \"cor_unica\": \"preto\", \"instrucao\": \"Regra desta resposta (vale mais que qualquer orientação de listar todas): apresente no máximo 3 opções, as listadas. Se houver `outras_opcoes` ou `outras_capacidades` (quantas ficaram de fora), diga ao cliente que existem mais, sem listar mais nada e sem esconder que existem. Com duas opções, diga as duas juntas, em frase corrida, como o vendedor fala; com três ou mais, escreva a lista em tópicos, uma por linha. A pergunta da etapa vem no fim, a do objetivo do turno.\", \"confirmado\": true, \"total_opcoes\": 1, \"sku_confirmado\": \"DEMO-17-256-PRETO\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_8",
+          "nome": "confirmar_item",
+          "entrada": {
+            "sku": "DEMO-17-256-PRETO"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_8",
+          "conteudo": "{\"item\": {\"cor\": \"preto\", \"sku\": \"DEMO-17-256-PRETO\", \"modelo\": \"iPhone 17\", \"rotulo\": \"iPhone 17 256GB preto (novo)\", \"condicao\": \"novo\", \"capacidade\": \"256GB\"}, \"faltam\": [\"se tem aparelho para dar na troca\", \"forma de pagamento\"], \"status\": \"ok\", \"proximo_passo\": \"Não invente atributo do item. Chame enviar_foto uma vez por aparelho, e a aprovação da escolha vale mesmo que não haja foto.\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_9",
+          "nome": "enviar_foto",
+          "entrada": {
+            "sku": "DEMO-17-256-PRETO"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_9",
+          "conteudo": "{\"enviada\": false, \"proximo_passo\": \"Não há foto para mostrar; não comente foto. Não invente atributo do aparelho.\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_10",
+          "nome": "consultar_preco",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "condicao": "novo",
+            "capacidade": "256GB"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_10",
+          "conteudo": "{\"sku\": \"DEMO-17-256-PRETO\", \"cartao\": {\"total\": \"R$ 7.117,20\", \"parcelas\": 12, \"sem_juros\": false, \"sem_juros_ate\": 3, \"valor_parcela\": \"R$ 593,10\", \"parcela_sem_juros\": {\"parcelas\": 3, \"valor_parcela\": \"R$ 2.099,67\", \"acima_com_taxa\": true}}, \"debito\": {\"valor\": \"R$ 6.299,00\"}, \"status\": \"preco\", \"aparelho\": {\"cor\": \"preto\", \"modelo\": \"iPhone 17\", \"condicao\": \"novo\", \"garantia\": \"1 ano de garantia do fabricante, com nota fiscal\", \"capacidade\": \"256GB\"}, \"mensagem\": \"Escreva o preço com as suas palavras, no tom do cliente, com os valores exatos do resultado: não mude, não arredonde e não faça contas. Em toda resposta com preço entram o à vista no Pix (`preco_pix`, em _negrito_) e o parcelamento (as vezes e o valor da parcela, de `parcelamento`/`cartao`; sem `cartao` a loja não parcela). `aparelho` traz o que dizer do produto (modelo, capacidade, condição, cor, bateria do seminovo e garantia da loja): cite só o que ajuda a venda, sem inventar nada além disso. Se ele perguntar até quantas vezes dá sem juros, responda com `cartao.sem_juros_ate` e, nas lojas com parcelamento sem juros, a `cartao.parcela_sem_juros` (a parcela dele; `acima_com_taxa` = acima disso tem a taxa do cartão); com `cartao.sem_juros_so_no`, o cartão tem a taxa da maquininha e sem juros é só nessa forma (nunca \\\"sem juros em até 1x\\\").\", \"preco_pix\": \"R$ 5.984,05\", \"parcelamento\": {\"parcelas\": 12, \"valor_parcela\": \"R$ 593,10\", \"limitada_ao_maximo\": false}, \"frase_reserva\": \"Esse iPhone 17 256GB novo, na cor preto, com garantia (1 ano de garantia do fabricante, com nota fiscal), fica *R$ 5.984,05* no Pix ou até 12x de R$ 593,10 no cartão.\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa, Rafael! O iPhone 17 256GB preto lacrado tem 1 ano de garantia do fabricante e nota fiscal. Sai por *R$ 5.984,05* no Pix ou em até 12x de R$ 593,10 no cartão. Pra eu ver a condição com troca, você tem algum aparelho pra dar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "voces nao tem o 17 seminovo?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_11",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "cor": "preto",
+            "modelo": "iPhone 17",
+            "condicao": "seminovo",
+            "capacidade": "256GB"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_11",
+          "conteudo": "{\"etapa\": \"capacidades\", \"status\": \"ok\", \"mensagem\": \"Não há seminovo 256GB deste modelo. Estas são as capacidades do modelo; não escolha por ele. Depois chame consultar_estoque com a capacidade escolhida.\", \"instrucao\": \"Regra desta resposta (vale mais que qualquer orientação de listar todas): apresente no máximo 3 opções, as listadas. Se houver `outras_opcoes` ou `outras_capacidades` (quantas ficaram de fora), diga ao cliente que existem mais, sem listar mais nada e sem esconder que existem. Com duas opções, diga as duas juntas, em frase corrida, como o vendedor fala; com três ou mais, escreva a lista em tópicos, uma por linha. A pergunta da etapa vem no fim, a do objetivo do turno. O cliente ainda não escolheu: condição. Não presuma: responda o que ele perguntou e só registre depois que ele escolher.\", \"confirmado\": false, \"capacidades\": [{\"condicoes\": [{\"condicao\": \"novo\", \"unidades\": 6}], \"capacidade\": \"256GB\"}], \"total_opcoes\": 2, \"nao_registrado\": [\"condição\"]}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Do iPhone 17, só temos lacrado, Rafael. O de 256GB preto que você escolheu está disponível. Pra seguir com essa opção, você tem algum aparelho pra dar na troca?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "nao"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_12",
+          "nome": "registrar_usado",
+          "entrada": {
+            "tem_troca": false
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_12",
+          "conteudo": "{\"faltam\": [\"capacidade do aparelho desejado\", \"aparelho que o cliente escolheu\", \"forma de pagamento\"], \"status\": \"ok\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Certo, Rafael. O iPhone 17 lacrado de 256GB preto continua disponível. Como você prefere pagar: Pix, débito, cartão de crédito ou entrada mais cartão?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "quanto fica em 3x?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_fake_13",
+          "nome": "consultar_preco",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "condicao": "novo",
+            "parcelas": 3,
+            "capacidade": "256GB"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_fake_13",
+          "conteudo": "{\"sku\": \"DEMO-17-256-PRETO\", \"cartao\": {\"total\": \"R$ 6.299,01\", \"parcelas\": 3, \"sem_juros\": true, \"sem_juros_ate\": 3, \"valor_parcela\": \"R$ 2.099,67\", \"parcelas_pedidas\": 3, \"parcela_sem_juros\": {\"parcelas\": 3, \"valor_parcela\": \"R$ 2.099,67\", \"acima_com_taxa\": true}}, \"debito\": {\"valor\": \"R$ 6.299,00\"}, \"status\": \"preco\", \"aparelho\": {\"modelo\": \"iPhone 17\", \"condicao\": \"novo\", \"garantia\": \"1 ano de garantia do fabricante, com nota fiscal\", \"capacidade\": \"256GB\"}, \"mensagem\": \"Escreva o preço com as suas palavras, no tom do cliente, com os valores exatos do resultado: não mude, não arredonde e não faça contas. Em toda resposta com preço entram o à vista no Pix (`preco_pix`, em _negrito_) e o parcelamento (as vezes e o valor da parcela, de `parcelamento`/`cartao`; sem `cartao` a loja não parcela). `aparelho` traz o que dizer do produto (modelo, capacidade, condição, cor, bateria do seminovo e garantia da loja): cite só o que ajuda a venda, sem inventar nada além disso. Se ele perguntar até quantas vezes dá sem juros, responda com `cartao.sem_juros_ate` e, nas lojas com parcelamento sem juros, a `cartao.parcela_sem_juros` (a parcela dele; `acima_com_taxa` = acima disso tem a taxa do cartão); com `cartao.sem_juros_so_no`, o cartão tem a taxa da maquininha e sem juros é só nessa forma (nunca \\\"sem juros em até 1x\\\").\", \"preco_pix\": \"R$ 5.984,05\", \"parcelamento\": {\"parcelas\": 3, \"valor_parcela\": \"R$ 2.099,67\", \"limitada_ao_maximo\": false}, \"frase_reserva\": \"Esse iPhone 17 256GB novo, com garantia (1 ano de garantia do fabricante, com nota fiscal), fica *R$ 5.984,05* no Pix ou 3x de até R$ 2.099,67 no cartão sem juros.\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "No iPhone 17 256GB lacrado, fica em *3x de R$ 2.099,67* no cartão, sem juros. À vista no Pix, sai por *R$ 5.984,05*. Como você já escolheu o preto, prefere pagar no cartão ou de outra forma?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": {
+          "marca": "Apple",
+          "nome": "iPhone 17",
+          "conhecido": true
+        },
+        "capacidade": 256,
+        "cor": "Preto",
+        "sku_estoque_confirmado": "DEMO-17-256-PRETO",
+        "condicao": null,
+        "sem_preferencia": []
+      },
+      "tem_troca": false,
+      "usado": {
+        "modelo": null,
+        "capacidade": null,
+        "tela_danificada": null,
+        "traseira_danificada": null,
+        "carcaca_marcada": null,
+        "bateria_pct": null,
+        "camera_ok": null,
+        "outros_defeitos": null,
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": "2026-12-21",
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": null,
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": true,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": true,
+    "assuntos_perguntados": [
+      "pagamento"
+    ],
+    "confirmacao": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": "informal",
+    "tom_resposta": "informal",
+    "fonte_estilo": "cliente",
+    "emoji_resposta": "nunca",
+    "uso_perguntado": false,
+    "perfil_cliente": "direto",
+    "nome_cliente": "Rafael",
+    "tratamento": null,
+    "vocativo_cliente": "Rafael",
+    "respostas_com_vocativo": 1,
+    "mensagens_cliente": 7,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 2,
+    "perguntas_abertas": [
+      {
+        "dia": null,
+        "tipo": "preco",
+        "trecho": "quanto fica em 3x?"
+      }
+    ],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [
+      "pagamento"
+    ],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": false,
+    "ultima_resposta_ia": "No iPhone 17 256GB lacrado, fica em *3x de R$ 2.099,67* no cartão, sem juros. À vista no Pix, sai por *R$ 5.984,05*. Como você já escolheu o preto, prefere pagar no cartão ou de outra forma?",
+    "valores_ditos": [
+      "593.10",
+      "5984.05",
+      "2099.67"
+    ],
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": "iPhone 17|256GB|novo",
+    "preco_mostrado": {
+      "sku": "DEMO-17-256-PRETO",
+      "preco_pix": "5984.05"
+    },
+    "oferta_cor_barata_feita": [],
+    "preco_pendente": false,
+    "elogiado": "iPhone 17|256GB",
+    "nome_perguntado": true,
+    "passo_adiado": null,
+    "ficha_desatualizada": false,
+    "pedidos_sem_valor": 0,
+    "pedido_valor_modelo": "iPhone 17",
+    "marca_pedida": "Apple",
+    "pedido_antes_do_nome": null,
+    "valores_do_cliente": [
+      "17.00",
+      "3.00"
+    ],
+    "oferta_unica": null
+  },
+  "entrada": [
+    "pode ser em 3x, mas tenho um iphone 13 pra dar de troca"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "registrar_compra",
+        "entrada": {
+          "tipo_pagamento": "credito",
+          "parcelas": 3
+        }
+      }
+    },
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "registrar_usado",
+        "entrada": {
+          "tem_troca": true,
+          "modelo": "iPhone 13"
+        }
+      }
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
+      "nome": "valores_vindos_de_ferramenta"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "segue_na_troca_sem_repetir_pagamento",
+      "descricao": "O cliente respondeu à pergunta de pagamento (\"pode ser em 3x\", cartão em 3x sem juros, já mostrado pela IA) e na mesma fala disse que tem um iPhone 13 para dar de troca. A resposta aceita o cartão em 3x e segue para a avaliação do usado, com UMA única pergunta sobre o iPhone 13 (por exemplo a capacidade ou o estado dele). Não pergunta de novo a forma de pagamento nem as parcelas, não repete o preço que já disse e não fala de sistema, campos ou informações que faltam."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "chamadas": [
+        {
+          "id": "toolu_real_1",
+          "nome": "registrar_compra",
+          "entrada": {
+            "tipo_pagamento": "credito",
+            "parcelas": 3
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "chamadas": [
+        {
+          "id": "toolu_real_2",
+          "nome": "registrar_usado",
+          "entrada": {
+            "tem_troca": true,
+            "modelo": "iPhone 13"
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "texto": "Fechou, então vai ser no cartão em 3x. Pra avaliar o seu iPhone 13 na troca, qual é a capacidade dele?",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}
