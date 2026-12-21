@@ -366,7 +366,11 @@
     ],
     "visita_pedida": false,
     "hora_visita_perguntada": false,
-    "visita": null
+    "visita": null,
+    "ultimo_mostrado": {
+      "rotulo": "iPhone 17 Pro 256GB Cosmic Orange",
+      "sku": "DEMO-IP17P-256-LAR"
+    }
   },
   "entrada": [
     "queria dar uma olhada nele pessoalmente, consigo ir ai amanha"
