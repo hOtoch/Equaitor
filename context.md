@@ -301,7 +301,8 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-481 | Objetivo do turno como intenção | `task/066-objetivo-como-intencao` | 2026-12-26 | ✅ na `main` em 2026-12-19, sem deploy (spec `docs/specs/066-objetivo-como-intencao/`, subtarefas EQ-514 a EQ-516; PR #504) |
 | EQ-482 | Passos permitidos: o código diz o que pode, a IA escolhe o melhor | `task/067-passos-permitidos` | 2026-12-26 | ✅ na main (spec `docs/specs/067-passos-permitidos/`, subtarefas EQ-521 a EQ-523; PR #505, merge em 2026-12-20; publica com o botão do CD) |
 | EQ-520 | Só grava a escolha que o cliente fez | `task/069-escolha-do-cliente` | 2026-12-26 | ✅ na main (spec `docs/specs/069-escolha-do-cliente/`, subtarefas EQ-528 a EQ-531; PR #507, merge em 2026-12-21; publica com o botão do CD) |
-| EQ-483 | A IA vê só o estado do turno atual | `task/070-estado-so-do-turno` | 2026-12-26 | 🔵 em revisão (spec `docs/specs/070-estado-so-do-turno/`, subtarefas EQ-537 a EQ-539; PR aberto) |
+| EQ-483 | A IA vê só o estado do turno atual | `task/070-estado-so-do-turno` | 2026-12-26 | ✅ na main (spec `docs/specs/070-estado-so-do-turno/`, subtarefas EQ-537 a EQ-539; PR #508, merge em 2026-12-21; publica com o botão do CD) |
+| EQ-544 | Escolha mantida, usado só com o que o cliente disse e sem chamada repetida | `task/071-correcoes-conversa-iphone17` | 2026-12-26 | 🟡 planejado (spec `docs/specs/071-correcoes-conversa-iphone17/`, subtarefas EQ-545 a EQ-549; erros da conversa local de 2026-12-21) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -382,6 +383,7 @@ Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda
 | EQ-482 | EQ-521 alternativas no decisor e assunto da pergunta | EQ-522 verificador do conjunto e preferido de volta, EQ-523 prompt e eval das alternativas | | |
 | EQ-520 | EQ-528 leitura da escolha, oferecidos e filtro de prova | EQ-529 registrar_interesse e "tanto faz", EQ-530 consultar_estoque e confirmar_item | EQ-531 regressão da conversa de 2026-12-19 | |
 | EQ-483 | EQ-537 estado a cada chamada, fora da transcrição, linha do dia e estado no rastro, EQ-538 estado lido no rastro do painel | EQ-539 casos do eval de passo sem os estados antigos | | |
+| EQ-544 | EQ-545 condição que não existe não apaga a escolha, EQ-546 estado do usado só com prova, EQ-547 nota só quando falta na ficha, EQ-548 chamada repetida não roda de novo, EQ-549 caso do eval do "pode ser em 3x" | | | |
 
 Para a call de sábado: M0–M3 completos + kanban (M4) já mostrando a conversa ponta a ponta no chat web.
 
