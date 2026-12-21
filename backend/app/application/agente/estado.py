@@ -199,6 +199,17 @@ class EstadoAtendimento:
     oferecidos: tuple[dict[str, Any], ...] = ()
     """Os aparelhos que a ULTIMA recomendacao ofereceu, na ordem da lista (principal, acima, abaixo;
     `domain/escolha.Oferecido` serializado). So a fala que escolhe um deles prova o aparelho."""
+    # --- visita a loja (spec 073, EQ-561): todos com padrao, estado antigo le igual ---
+    visita_pedida: bool = False
+    """O cliente quer ver o aparelho ou fechar na loja (o gancho de entrada liga; `marcar_visita`
+    liga ao marcar e desliga ao desmarcar)."""
+    hora_visita_perguntada: bool = False
+    """A hora da visita ja foi perguntada uma vez: sem hora e sem periodo, marca so o dia."""
+    visita: dict[str, Any] | None = None
+    """A visita marcada: `{"data": ISO, "hora": "HH:MM"|None, "periodo": str|None, "aparelho": str|
+    None, "sku": str|None, "lembrete_em": ISO datetime|None, "lembrete_enviado": bool, "cancelada":
+    bool, "aviso_pendente": bool}`. `aviso_pendente`: o vendedor ainda nao foi avisado desta
+    marcacao, remarcacao ou desmarcacao (o fim da rodada avisa e desliga)."""
 
     def para_dict(self) -> dict[str, Any]:
         return {
@@ -270,6 +281,9 @@ class EstadoAtendimento:
             "marca_pedida": self.marca_pedida,
             "oferta_unica": self.oferta_unica,
             "oferecidos": [dict(o) for o in self.oferecidos],
+            "visita_pedida": self.visita_pedida,
+            "hora_visita_perguntada": self.hora_visita_perguntada,
+            "visita": self.visita,
         }
 
     @classmethod
@@ -347,6 +361,9 @@ class EstadoAtendimento:
             marca_pedida=dados.get("marca_pedida") or None,
             oferta_unica=dados.get("oferta_unica") or None,
             oferecidos=tuple(dict(o) for o in dados.get("oferecidos") or ()),
+            visita_pedida=bool(dados.get("visita_pedida", False)),
+            hora_visita_perguntada=bool(dados.get("hora_visita_perguntada", False)),
+            visita=dados.get("visita") or None,
         )
 
 
@@ -367,14 +384,22 @@ def estilo_da_resposta(
     )
 
 
+def visita_marcada(estado: EstadoAtendimento) -> bool:
+    """Ha uma visita a loja marcada e nao cancelada (spec 073)."""
+    return estado.visita is not None and not estado.visita.get("cancelada", False)
+
+
 def fatos_do_lead(estado: EstadoAtendimento) -> FatosDoLead:
-    """Fatos para o kanban, derivados do estado (nunca decididos pelo LLM)."""
+    """Fatos para o kanban, derivados do estado (nunca decididos pelo LLM). A visita marcada conta
+    como o cliente nas maos do vendedor (spec 073): o lead vai para "com o vendedor"."""
     interesse = estado.ficha.interesse
     return FatosDoLead(
         aparelho_definido=interesse.modelo is not None and interesse.capacidade is not None,
         estoque_consultado=estado.estoque_consultado,
         qualificado=pode_passar_preco(estado.ficha),
-        handoff_realizado=estado.handoff_solicitado or estado.acordo is not None,
+        handoff_realizado=(
+            estado.handoff_solicitado or estado.acordo is not None or visita_marcada(estado)
+        ),
     )
 
 

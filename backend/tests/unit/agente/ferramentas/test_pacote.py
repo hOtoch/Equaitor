@@ -27,6 +27,7 @@ MODULOS_MOVIDOS = {
     "foto": ["enviar_foto"],
     "retirada": ["agendar_retirada"],
     "recomendacao": ["recomendar_aparelho", "sugerir_upgrade"],
+    "visita": ["marcar_visita"],
 }
 MODULOS_RESERVADOS: list[str] = []
 

@@ -12,6 +12,7 @@ from app.application.config.casos_de_uso import CasosDeUsoConfig
 from app.application.estoque import EstoquePort
 from app.application.fotos import RepositorioFotos
 from app.domain.estoque import Condicao
+from app.domain.horario_ia import HorarioIa
 from app.domain.perfil_atendimento import Ritmo
 from app.domain.proximo_passo import Candidato
 
@@ -44,6 +45,9 @@ class ContextoFerramentas:
     ritmo: Ritmo | None = None
     """O ritmo do perfil de atendimento da loja neste turno (None = sem perfil): o consultivo faz
     a pergunta do uso antes da capacidade (spec 050)."""
+    horario_ia: Callable[[], Awaitable[HorarioIa | None]] | None = None
+    """O horario de atendimento da IA da loja (lido so quando a ferramenta precisa; None = sem
+    horario, 24h): o lembrete da visita nao sai com a IA fechada (spec 073)."""
 
 
 class ErroFerramenta(Exception):
