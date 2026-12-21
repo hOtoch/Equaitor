@@ -9,7 +9,7 @@ O **Simulador** é a tela do painel onde o dono da loja conversa com a IA **como
 O que mudou no M17 é a **barra de depuração**, ao lado do chat. Ela mostra, em tempo real, o que a IA fez em cada resposta:
 
 - **Resumo**: custo em dólar da conversa, tokens de entrada e saída, número de rodadas e a etapa do Kanban do lead.
-- **Rastro**: uma lista de "rodadas" (cada resposta da IA). A mais recente fica em cima e aberta; as antigas ficam recolhidas. Cada rodada mostra entradas, mudanças de estado, ferramentas chamadas, chamadas ao LLM e eventos.
+- **Rastro**: uma lista de "rodadas" (cada resposta da IA). A mais recente fica em cima e aberta; as antigas ficam recolhidas. Cada rodada mostra entradas, mudanças de estado, ferramentas chamadas, chamadas ao LLM (cada uma com o "Estado que a IA leu" recolhido, spec 070) e eventos.
 - **Ficha**: a mesma ficha de qualificação que o vendedor vê em Conversas.
 - **Estado (JSON)**: o estado interno do atendimento, bruto, com botão **Copiar**.
 
@@ -215,3 +215,4 @@ Nenhuma variável nova. `RASTRO_DIAS` (padrão 30) define até quando o rastro e
 - [033-erros-apontados](../specs/033-erros-apontados/prd.md) — `ChatWeb` recebe `mensagensDaConversa` e liga o "Apontar erro" nas respostas da IA ([tech-spec](../specs/033-erros-apontados/tech-spec.md)).
 - [034-horario-da-ia](../specs/034-horario-da-ia/prd.md) — a sessão do simulador **ignora o horário da IA**: a `GuardaLiberacao.situacao_ia` devolve `atende` mesmo fora do horário ([horario-ia.md](horario-ia.md)).
 - [057-simulador-fora-do-painel](../specs/057-simulador-fora-do-painel/prd.md) — conversas do Simulador fora do Kanban, de Conversas, de Hoje, do SSE, do aviso ao vendedor e do Desempenho (`conversa_de_teste.py`) (EQ-437, EQ-438, EQ-439) ([tech-spec](../specs/057-simulador-fora-do-painel/tech-spec.md)).
+- [070-estado-so-do-turno](../specs/070-estado-so-do-turno/prd.md) — o rastro da barra de depuração mostra o "Estado que a IA leu" em cada chamada ao LLM (mesmo `CartaoTurno` de Conversas) (tarefa EQ-483, subtarefa EQ-538) ([tech-spec](../specs/070-estado-so-do-turno/tech-spec.md)).

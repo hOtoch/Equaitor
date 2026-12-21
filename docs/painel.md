@@ -418,7 +418,7 @@ Dono (gerente) e admin geral fazem do mesmo jeito. A tela é a mesma em dois lug
 - **Nova conversa**: começa uma sessão do zero (novo cliente); a barra de depuração esvazia e passa a acompanhar a sessão nova.
 - **Barra de depuração** (só leitura, ao lado do chat), com o botão **Atualizar**:
   - **Resumo**: custo em dólar da conversa, tokens de entrada e saída, número de rodadas e a etapa do funil. Se algum modelo não tem preço cadastrado, aparece "custo parcial".
-  - **Rastro**: uma cartela por rodada (resposta da IA), a mais recente em cima e aberta, as antigas recolhidas (clique no título para abrir). Mostra o que entrou, o que mudou na ficha, as ferramentas chamadas, as chamadas ao LLM e eventos como handoff.
+  - **Rastro**: uma cartela por rodada (resposta da IA), a mais recente em cima e aberta, as antigas recolhidas (clique no título para abrir). Mostra o que entrou, o que mudou na ficha, as ferramentas chamadas, as chamadas ao LLM (cada uma com um bloco recolhido "Estado que a IA leu": o texto de contexto que a IA recebeu naquela chamada, útil para entender por que ela perguntou ou respondeu algo; rodadas antigas, de antes de 2026-12-21, não têm) e eventos como handoff.
   - **Ficha**: a ficha de qualificação do cliente, igual à de Conversas.
   - **Estado (JSON)**: o estado interno do atendimento; **Copiar** leva o JSON para a área de transferência (útil para anexar a um relato de erro).
   - Antes da primeira resposta aparece "Aguardando a primeira resposta"; se não carregar, "Não foi possível carregar" com **Tentar de novo** (o chat segue funcionando).
