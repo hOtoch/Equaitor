@@ -419,7 +419,10 @@ async def test_opcao_desmarcada_se_o_cliente_perguntar_o_valor_sai() -> None:
     """Decisao do dono (2026-12-11): perguntou diretamente quanto vale o aparelho dele, a IA diz o
     valor da pre-analise."""
     amb = await _amb(mostrar=False)
-    amb.ctx = replace(amb.ctx, fala_do_cliente="quanto vale o meu iPhone 13?")
+    amb.ctx = replace(
+        amb.ctx,
+        fala_do_cliente="quanto vale o meu iPhone 13? tela, traseira, carcaça ok e bateria 90%",
+    )
     estado = _estado_com_aparelho(data=False)
     estado = replace(estado, ficha=estado.ficha.com(tem_troca=True))
     r = await amb.rodar("registrar_usado", COMPLETO, estado)

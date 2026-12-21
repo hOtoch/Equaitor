@@ -93,3 +93,48 @@ def afirma_troca(fala: str, *, perguntou: bool) -> bool:
     return perguntou and (
         _AFIRMA.search(normal) is not None or _APARELHO.search(normal) is not None
     )
+
+
+# --- partes do aparelho usado (spec 071, T2) ----------------------------------------------------
+
+
+class ParteUsado(StrEnum):
+    TELA = "tela"
+    TRASEIRA = "traseira"
+    CARCACA = "carcaca"
+    BATERIA = "bateria"
+    CAMERA = "camera"
+    PECA = "peca"
+
+
+_PARTES: dict[ParteUsado, re.Pattern[str]] = {
+    ParteUsado.TELA: re.compile(r"\btela|\bfrente\b|\bdisplay"),
+    ParteUsado.TRASEIRA: re.compile(r"\btraseir[ao]|vidro de tras|\batras\b"),
+    ParteUsado.CARCACA: re.compile(r"carcaca|\blateral|\blaterais|arranh|amassad|marca de uso"),
+    ParteUsado.BATERIA: re.compile(r"\bbateria|\b\d{2,3} ?%|\bsaude"),
+    ParteUsado.CAMERA: re.compile(r"\bcamera"),
+    ParteUsado.PECA: re.compile(r"\bpeca|trocad|original"),
+}
+
+_SEM_AVARIAS = re.compile(
+    r"perfeit|\bsem nada\b|tudo (ok|certo|certinho)|\bintact|\bzerad|impecav|"
+    r"\bnenhum (risco|arranh\w*|defeito|dano|detalhe)|\bdefeito nenhum|"
+    r"\bsem (nenhum )?(risco|arranh\w*|defeito|trincad\w*|marca\w*|amassad\w*|dano\w*)"
+)
+_NEGA_SEM_AVARIAS = re.compile(
+    r"\bnao (esta|ta|fica|e)\b.{0,12}(perfeit|tudo (ok|certo)|intact|zerad|impecav)"
+)
+
+
+def partes_citadas(texto: str) -> frozenset[ParteUsado]:
+    """Partes do usado que o texto cita ("tela"/"frente"/"display", "traseira", "carcaca"/
+    "arranhao"/"lateral", "bateria"/"87%", "camera", "peca"/"trocada"), sem acento e sem caixa."""
+    normal = _normalizar(texto)
+    return frozenset(p for p, rx in _PARTES.items() if rx.search(normal))
+
+
+def afirma_sem_avarias(fala: str) -> bool:
+    """Fala generica de aparelho sem nada ("perfeito", "sem nada", "tudo ok", "intacto",
+    "zerado", "impecavel", "nenhum risco"). Negada ("nao ta perfeito") nao conta."""
+    normal = _normalizar(fala)
+    return _SEM_AVARIAS.search(normal) is not None and _NEGA_SEM_AVARIAS.search(normal) is None
