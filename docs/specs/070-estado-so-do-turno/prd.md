@@ -78,4 +78,5 @@ O cliente final no WhatsApp e no webchat, que recebe respostas mais coerentes. O
 ## Histórico de revisões
 | Data | Mudança |
 |---|---|
+| 2026-12-21 | Implementada (EQ-483, PR em revisão) |
 | 2026-12-21 | Rascunho inicial. Decisões do dono: só conversas novas ficam limpas; linha da data quando o dia muda; rodada paga antes do merge para comparar o custo. Depois da explicação do que se perde, o dono pediu o estado de cada chamada no rastro do turno, para investigar erros |

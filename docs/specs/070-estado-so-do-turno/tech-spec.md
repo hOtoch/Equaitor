@@ -107,6 +107,7 @@ dia_marcado: date | None = None   # o dia da última linha do dia gravada; para_
 - **Casos do eval sem estados antigos (T3).** Hoje 39 dos 68 casos têm estados gravados no histórico, porque foram montados de conversas antigas. Sem eles, o eval mede o comportamento das conversas novas.
   - Só saem as mensagens `system` que começam com "ESTADO DO ATENDIMENTO". A retomada e a volta do vendedor ficam.
   - As checagens já leem o objetivo do resultado das ferramentas (`checagens_turno.py`), não do estado.
+- **Hash dos casos do eval.** O `hash_do_caso` inclui o histórico, então os 39 casos limpos mudam de hash; decisões de curadoria já gravadas para eles na tela "Eval da IA" voltam a `pendente_mudou` (o `curadoria.json` ainda não existe no repositório).
 - **O follow-up, o Raio-X e o `evals/conversa.py` leem a transcrição, mas não o estado.** O follow-up lê só as falas. O Raio-X lê só as ferramentas. Nada muda neles.
 
 ## Fora do escopo técnico
