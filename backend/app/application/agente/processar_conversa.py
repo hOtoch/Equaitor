@@ -81,6 +81,7 @@ from app.application.fotos import RepositorioFotos
 from app.application.handoff import (
     MOTIVO_CLIENTE_PEDIU_DE_NOVO,
     MOTIVO_IA_FORA_DO_HORARIO,
+    MOTIVO_VISITA_MARCADA,
     CasosHandoff,
 )
 from app.application.llm import (
@@ -104,7 +105,12 @@ from app.application.perfil_atendimento.portas import LeitorPerfilAtivo
 from app.application.relogio import RelogioParedePort, RelogioPort
 from app.domain.evidencia import Assunto, assuntos_perguntados
 from app.domain.guarda_entrada import mascarar_cartao
-from app.domain.horario_ia import EVENTO_FORA_DO_HORARIO, EVENTO_IA_CALADA, SituacaoIa
+from app.domain.horario_ia import (
+    EVENTO_FORA_DO_HORARIO,
+    EVENTO_IA_CALADA,
+    HorarioIa,
+    SituacaoIa,
+)
 from app.domain.kanban import Ator, atualizar_etapa
 from app.domain.mensagem_partes import quebrar_mensagem
 from app.domain.metricas import EVENTO_SEM_RESPOSTA, MOTIVO_TURNO_FALHOU
@@ -706,6 +712,7 @@ class _Turno:
         handoff = self._c._handoff
         if handoff is None:
             return
+        await self._avisar_da_visita(handoff)
         if self._estado.handoff_solicitado:
             await self._transferir(handoff)
             return
@@ -719,6 +726,26 @@ class _Turno:
             handoff, MOTIVO_CLIENTE_PEDIU_DE_NOVO
         ):
             await self._aplicar_estado(replace(self._estado, reavisar_vendedor=False))
+
+    async def _horario_ia(self) -> HorarioIa | None:
+        """O horario da IA da loja, lido so quando uma ferramenta precisa (spec 073)."""
+        guarda = self._c._guarda
+        if guarda is None:
+            return None
+        return await guarda.horario_da_ia(self._conversa.loja_id)
+
+    async def _avisar_da_visita(self, handoff: CasosHandoff) -> None:
+        """Visita marcada, remarcada ou desmarcada nesta rodada (spec 073): avisa o vendedor sem
+        transferir e apaga o aviso pendente. Se o aviso falhar, ele fica para a proxima rodada."""
+        visita = self._estado.visita
+        if (
+            visita
+            and visita.get("aviso_pendente")
+            and await self._avisar_sem_transferir(handoff, MOTIVO_VISITA_MARCADA)
+        ):
+            await self._aplicar_estado(
+                replace(self._estado, visita={**visita, "aviso_pendente": False})
+            )
 
     async def _transferir(self, handoff: CasosHandoff) -> None:
         motivo = self._estado.motivo_handoff or "solicitado pela IA"
@@ -856,6 +883,7 @@ class _Turno:
             enviar_imagem=self._enviar_imagem,
             fotos=c._fotos,
             ritmo=self._voz.respostas.ritmo if self._voz is not None else None,
+            horario_ia=self._horario_ia,
         )
         if c._parede is not None:
             # com relogio injetado (testes, eval), as ferramentas comparam horarios com ele

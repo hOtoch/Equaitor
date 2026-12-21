@@ -10,7 +10,7 @@ from uuid import UUID
 from app.application.canal import Canal
 from app.application.horario_ia import RepositorioHorarioIa
 from app.application.onboarding.portas import SessoesSimulador, SituacaoLojas
-from app.domain.horario_ia import SituacaoIa, ia_no_horario, inicio_do_fechamento
+from app.domain.horario_ia import HorarioIa, SituacaoIa, ia_no_horario, inicio_do_fechamento
 from app.domain.onboarding import SituacaoAgente, ia_pode_responder
 
 _FUSO_LOJA = timezone(timedelta(hours=-3))  # Brasilia, sem horario de verao desde 2019
@@ -78,6 +78,10 @@ class GuardaLiberacao:
         ):
             return False
         return await self._no_horario(loja_id)
+
+    async def horario_da_ia(self, loja_id: UUID) -> HorarioIa | None:
+        """O horario de atendimento da IA da loja; None sem repositorio de horarios (24h)."""
+        return None if self._horarios is None else await self._horarios.obter(loja_id)
 
     async def inicio_do_fechamento(self, loja_id: UUID) -> datetime | None:
         """Quando o periodo fechado atual comecou (UTC); None em 24h ou se a IA esta no horario."""

@@ -42,6 +42,7 @@ from . import (
     recontato,
     retirada,
     usado,
+    visita,
 )
 from ._comum import (
     Ferramenta,
@@ -134,6 +135,7 @@ FERRAMENTAS: list[Ferramenta] = _juntar(
     foto.FERRAMENTAS,
     recontato.FERRAMENTAS,
     concorrente.FERRAMENTAS,
+    visita.FERRAMENTAS,
 )
 
 
@@ -309,4 +311,4 @@ class CatalogoFerramentas:
             erro = {"erro": "Loja não encontrada. Chame o vendedor."}
             return _erro_ao_cliente(erro), estado, True, [], None
         novo = _sem_confirmacao_velha(estado, saida.estado)
-        return conteudo, _sem_acordo_velho(estado, novo), False, [], saida.passo
+        return conteudo, _sem_acordo_velho(estado, novo), False, list(saida.eventos), saida.passo

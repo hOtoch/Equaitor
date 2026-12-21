@@ -74,6 +74,8 @@ MOTIVO_FALHA_LLM = "falha_llm"
 MOTIVO_IA_RETORNOU = "ia_retornou"
 MOTIVO_CLIENTE_PEDIU_DE_NOVO = "cliente_pediu_de_novo"
 MOTIVO_IA_FORA_DO_HORARIO = "ia_fora_do_horario"
+MOTIVO_VISITA_MARCADA = "visita_marcada"
+"""Visita a loja marcada, remarcada ou desmarcada (spec 073): so avisa o vendedor, como o acordo."""
 # motivos aceitos por chamar_vendedor (spec 009), em texto para o vendedor
 _TEXTO_MOTIVO_FECHADO: dict[str, str] = {
     MotivoTransferencia.PEDIDO_DO_CLIENTE.value: "O cliente pediu para falar com uma pessoa.",
@@ -475,6 +477,29 @@ def _motivo_acordo_fechado(acordo: AcordoFechado) -> str:
     )
 
 
+_NO_PERIODO = {"manha": "de manhã", "tarde": "à tarde", "noite": "à noite"}
+
+
+def texto_do_aviso_da_visita(visita: dict[str, Any] | None) -> str:
+    """O aviso ao vendedor da visita (spec 073): "Cliente vai à loja ver o <aparelho> em dd/mm às
+    hh:mm"; com so o periodo, "à tarde"; sem aparelho, "aparelho ainda não definido". Visita
+    desmarcada: "Cliente desmarcou a visita"."""
+    if not visita:
+        return "Cliente marcou uma visita à loja."
+    if visita.get("cancelada"):
+        return "Cliente desmarcou a visita."
+    dia = date.fromisoformat(str(visita["data"]))
+    quando = f"{dia:%d/%m}"
+    if visita.get("hora"):
+        quando += f" às {visita['hora']}"
+    elif visita.get("periodo"):
+        quando += f" {_NO_PERIODO.get(str(visita['periodo']), '')}".rstrip()
+    aparelho = (visita.get("aparelho") or "").strip()
+    if aparelho:
+        return f"Cliente vai à loja ver o {aparelho} em {quando}."
+    return f"Cliente vai à loja em {quando} (aparelho ainda não definido)."
+
+
 def _motivo_negociacao(estado: EstadoAtendimento) -> str:
     """Resumo da negociacao que a IA nao pode seguir: o que pediu, o que ja foi liberado, o teto."""
     n = estado.negociacao or {}
@@ -514,6 +539,8 @@ def _motivo_legivel(
     if motivo == MOTIVO_ACORDO_FECHADO and acordo is not None:
         texto = _motivo_acordo_fechado(acordo)
         return f"{texto} {_TEXTO_IA_SEGUE}" if conversa_com_ia else texto
+    if motivo == MOTIVO_VISITA_MARCADA:
+        return texto_do_aviso_da_visita(estado.visita)
     if motivo == MOTIVO_MIDIA_NAO_SUPORTADA:
         return _motivo_midia_nao_suportada(mensagens)
     if motivo == MOTIVO_TURNO_FALHOU:

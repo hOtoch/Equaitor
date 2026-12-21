@@ -186,6 +186,10 @@ ITENS = [
 ]
 
 ENTRADAS: list[tuple[str, dict[str, Any]]] = [
+    ("marcar_visita", {"data": "2026-11-21", "hora": "10:00", "periodo": None, "cancelar": None}),
+    ("marcar_visita", {"data": "2026-11-21", "hora": None, "periodo": None, "cancelar": None}),
+    ("marcar_visita", {"data": "2026-11-22", "hora": "10:00", "periodo": None, "cancelar": None}),
+    ("marcar_visita", {"data": None, "hora": None, "periodo": None, "cancelar": True}),
     ("registrar_interesse", INTERESSE_16),
     ("registrar_interesse", {"modelo": "iPhone 18 Pro Max", "capacidade": None, "cor": "Branco"}),
     ("registrar_interesse", {"modelo": "Samsung S24 Ultra", "capacidade": None, "cor": None}),

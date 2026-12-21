@@ -84,6 +84,9 @@ class _Saida:
     conteudo: dict[str, Any]
     estado: EstadoAtendimento
     passo: Candidato | None = None
+    eventos: list[dict[str, Any]] = field(default_factory=list)
+    """Eventos de dominio da ferramenta (`{"tipo": ..., ...}`, ex. `visita_marcada`): o executor os
+    junta aos eventos da rodada."""
 
 
 type _Handler = Callable[
