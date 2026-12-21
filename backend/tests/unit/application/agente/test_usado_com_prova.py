@@ -146,3 +146,39 @@ async def test_outros_defeitos_e_modelo_ficam_como_estao() -> None:
     assert usado.outros_defeitos == ("Face ID",)
     assert usado.modelo is not None
     assert "nao_registrado" not in r.conteudo
+
+
+async def _rodar_com_ficha(
+    fala: str, entrada: dict[str, Any], ultima: str | None = None, **usado: Any
+) -> tuple[Any, UsadoInformado]:
+    amb = _fala(await criar_ambiente(), fala)
+    base = _estado(ultima)
+    estado = replace(base, ficha=base.ficha.com_usado(**usado))
+    r = await amb.rodar("registrar_usado", entrada, estado)
+    assert not r.erro, r.conteudo
+    return r, r.estado.ficha.usado
+
+
+async def test_parte_igual_a_ficha_nao_entra_em_nao_registrado() -> None:
+    """Revisao do PR 509 (spec 071): a ficha ja tinha `tela_danificada=False`, a IA perguntou da
+    bateria, o cliente disse "a bateria tá 85%" e a IA reenviou a tela com o mesmo valor. O
+    resultado dizia "o cliente nao falou de tela", contradizendo a ficha. Parte sem prova e igual
+    ao que ja esta na ficha sai em silencio."""
+    r, usado = await _rodar_com_ficha(
+        "a bateria tá 85%",
+        {**BASE, "tela_danificada": False, "bateria_pct": 85},
+        ultima="E a bateria, quantos por cento está?",
+        tela_danificada=False,
+    )
+    assert usado.bateria_pct == 85
+    assert usado.tela_danificada is False
+    assert "nao_registrado" not in r.conteudo
+    assert "mensagem" not in r.conteudo
+
+
+async def test_parte_diferente_da_ficha_sem_prova_nao_grava() -> None:
+    r, usado = await _rodar_com_ficha(
+        "já disse preto", {**BASE, "tela_danificada": True}, tela_danificada=False
+    )
+    assert usado.tela_danificada is False
+    assert r.conteudo["nao_registrado"] == ["tela"]
