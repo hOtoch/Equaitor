@@ -262,7 +262,7 @@ async def test_fake_le_print_82_e_a_ficha_e_atualizada() -> None:
     await c.caso(c.conversa_id)
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha.usado.bateria_pct == 82
-    (res,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
+    (res,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
     assert res["status"] == "ok"
     assert c.canal.textos == ["Anotei: bateria com 82%. Mais algum detalhe?"]
 
@@ -287,7 +287,7 @@ async def test_fake_baixa_confianca_gera_confirmacao_e_nao_grava() -> None:
     await c.caso(c.conversa_id)
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha.usado.bateria_pct is None
-    (res,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
+    (res,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
     assert res["status"] == "confirmar" and "82%" in res["leitura"]
     # a confirmacao do cliente grava pela ferramenta que ja existia
     c.cliente_diz("isso, 82%")

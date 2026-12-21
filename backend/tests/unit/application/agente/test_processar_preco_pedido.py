@@ -58,7 +58,7 @@ async def test_turno_formal_a_ia_esqueceu_o_valor_nada_e_colado() -> None:
     c = await _cenario(RESPOSTA_DA_IA)
     await c.turno(PEDIDO)
 
-    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
+    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
     assert ferramenta["status"] == "preco"
 
     assert c.canal.textos == [RESPOSTA_DA_IA]
@@ -131,7 +131,7 @@ async def test_turno_ia_escreve_o_preco_com_as_proprias_palavras_nao_e_cortada()
     await c.com_data_da_compra()
     await c.turno(PEDIDO)
 
-    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
+    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
     assert c.canal.textos == [_na_voz_da_ia(c.llm.chamadas[1].mensagens)]
     assert ferramenta["preco_pix"] in c.canal.textos[0]
     assert "reescrita_pedida" not in c.tipos_de_evento()
@@ -189,7 +189,7 @@ async def test_turno_com_usado_completo_nao_cola_a_estimativa_da_troca() -> None
     await mostrar_valor_da_troca(c.amb)  # opcao da loja ligada (spec 028)
     await c.turno("Boa tarde, tenho um iPhone 13 de 128 GB, tudo perfeito, bateria em 90%.")
 
-    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
+    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
     estimativa = ferramenta["estimativa_troca"]
     assert estimativa["tipo"] == "estimado"
     saida = c.canal.textos[0]
@@ -229,7 +229,7 @@ async def test_opcao_desmarcada_a_estimativa_sem_valor_nao_e_colada_nem_traz_o_v
     )
     await c.turno("Boa tarde, tenho um iPhone 13 de 128 GB, tudo perfeito, bateria em 90%.")
 
-    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
+    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
     estimativa = ferramenta["estimativa_troca"]
     assert estimativa["tipo"] == "estimado" and "valor" not in estimativa
     assert c.canal.textos == [
@@ -261,7 +261,7 @@ async def test_turno_com_usado_aberto_nao_cola_valor_da_troca() -> None:
     )
     await c.turno("Boa tarde, tenho um iPhone 13 de 128 GB para dar na troca.")
 
-    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
+    ferramenta = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
     assert "texto_pronto" not in ferramenta["estimativa_troca"]
     assert "R$" not in c.canal.textos[0]
     assert "estimativa_troca_acrescentada" not in c.tipos_de_evento()

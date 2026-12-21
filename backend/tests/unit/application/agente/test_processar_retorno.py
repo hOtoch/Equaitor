@@ -71,7 +71,7 @@ async def test_sem_a_frase_a_conferencia_pede_reescrita_e_a_2a_versao_sai() -> N
     await c.turno("oi, tem iphone 16?")
 
     assert len(c.llm.chamadas) == 2
-    nota = _texto(c.llm.chamadas[1].mensagens[-2])
+    nota = _texto(c.llm.chamadas[1].mensagens[-1])
     assert nota.startswith("[Sistema]") and FRASE in nota
     assert ("reescrita_pedida", {"faltas": ["retorno"]}) in _eventos(c)
     assert c.canal.textos == [COM_O_RETORNO]

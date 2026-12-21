@@ -279,7 +279,7 @@ async def test_orquestrador_cor_tanto_faz_nao_pergunta_a_cor_de_novo() -> None:
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha.interesse.sku_estoque_confirmado == "IP16-128-BRANCO"
     assert estado.ficha.interesse.sem_preferencia == {COR}
-    consulta = resultados_json(c.llm.chamadas[-1].mensagens[-2])[0]
+    consulta = resultados_json(c.llm.chamadas[-1].mensagens[-1])[0]
     assert "cores" not in consulta and consulta["sku_confirmado"] == "IP16-128-BRANCO"
 
 

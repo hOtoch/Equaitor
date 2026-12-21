@@ -412,7 +412,9 @@ class _Turno:
         self._reescreveu = False
         """Ja houve a reescrita (spec 017) desta rodada: no maximo uma."""
         self._rascunho: tuple[str, MensagemLLM, tuple[str, ...]] | None = None
-        """Texto, mensagem e correcoes de `_limpar` da versao que foi devolvida a IA."""
+        """O texto (ja limpo), a mensagem e as correcoes de `_limpar` da versao da IA que falhou
+        num verificador, enquanto a reescrita esta em andamento; e o fallback se ela falhar. So em
+        memoria, nunca na transcricao."""
         self._candidatos_antes: list[Candidato] = []
         """O que os ganchos `antes` souberam do proximo passo (spec 052)."""
         self._candidatos_ferramentas: list[Candidato] = []
@@ -422,17 +424,12 @@ class _Turno:
         entregue trata; None sem pergunta reconhecida. Vai para o rastro."""
         self._objetivo: Objetivo | None = None
         """O objetivo do turno em vigor: recalculado depois de cada ferramenta (spec 052)."""
-        self._notas: tuple[str, ...] = ()
-        """As notas dos ganchos `antes` do turno (spec 070: o estado e montado a cada chamada)."""
-        self._elogio_ja_feito = False
-        """Se a IA ja elogiou o aparelho confirmado NO INICIO do turno: `confirmar_item` marca o
-        elogio na hora, e o estado do resto do turno nao pode dizer "ja elogiou" no turno em que
-        ela deve elogiar (spec 026; spec 070 remonta o estado a cada chamada)."""
-        self._hora: _HoraDoTurno | None = None
-        """A hora, a situacao e a saudacao do inicio do turno (spec 070)."""
-        """O texto (ja limpo) e a mensagem da IA que falharam num verificador, enquanto a
-        reescrita esta em andamento; e o fallback se ela falhar. So em memoria, nunca na
-        transcricao."""
+        self._estado_do_turno: MensagemLLM | None = None
+        """Spec 070: a mensagem de estado, montada UMA vez no inicio do turno. So em memoria:
+        nunca vai para a transcricao."""
+        self._posicao_do_estado = 0
+        """Onde ela entra nas mensagens enviadas ao LLM: logo depois das que o turno gravou antes
+        de chamar o LLM (a fala do cliente, a linha do dia e a abertura)."""
 
     async def _evento(self, tipo: str, payload: dict[str, Any]) -> None:
         self._eventos_rodada.append((tipo, payload))
@@ -739,14 +736,14 @@ class _Turno:
             return False
         return True
 
-    def _estado_msg(self) -> MensagemLLM:
-        """Spec 070: a mensagem de estado, montada a CADA chamada ao LLM com o estado e o objetivo
-        em vigor (uma ferramenta pode ter mudado a ficha). Nunca vai para a transcricao: segue no
-        fim das mensagens enviadas, depois do prefixo gravado. As notas dos ganchos, a hora, a
-        situacao e a saudacao sao as do inicio do turno."""
-        c, estado, hora = self._c, self._estado, self._hora
+    def _montar_estado(self, notas: tuple[str, ...], hora: _HoraDoTurno) -> MensagemLLM:
+        """Spec 070: a mensagem de estado do turno, montada UMA vez no inicio dele, com o estado e
+        o objetivo daquele momento. Nunca vai para a transcricao. O que muda no meio do turno chega
+        pelo `objetivo` de cada resultado de ferramenta; o estado nao se repete depois do
+        resultado (o modelo o leria como instrucao nova e chamaria a ferramenta de novo)."""
+        c, estado = self._c, self._estado
         objetivo = self._objetivo
-        assert hora is not None and objetivo is not None
+        assert objetivo is not None
         liberado = estado.desconto.liberado
         texto_estado = mensagem_estado(
             estado.ficha,
@@ -760,8 +757,8 @@ class _Turno:
             confirmacao_mostrada=estado.confirmacao is not None,
             pedido_confirmado=estado.pedido_confirmado,
             desconto_pedido_antes=estado.desconto_pedido_antes,
-            elogio_ja_feito=self._elogio_ja_feito,
-            notas=self._notas,
+            elogio_ja_feito=elogio_ja_feito(estado),
+            notas=notas,
             agora=hora.agora,
             situacao=hora.situacao,
             # a abertura enviada neste turno ja cumprimentou (spec 056, EQ-442)
@@ -828,14 +825,14 @@ class _Turno:
         antes_do_llm: list[MensagemLLM] = []
         if mensagem_antes is not None:
             antes_do_llm = await self._enviar_antes(mensagem_antes)
-        self._notas = notas
-        self._hora = await self._hora_do_turno(entradas)
-        self._elogio_ja_feito = elogio_ja_feito(self._estado)
+        hora = await self._hora_do_turno(entradas)
         self._decidir()
+        self._estado_do_turno = self._montar_estado(notas, hora)
         antigas = await c._transcricao.listar(conversa.conversa_id)
         novas = await self._mensagens_do_turno(usuario, antigas, antes_do_llm)
         await c._transcricao.acrescentar(conversa.conversa_id, novas, consumido_ate=ate)
         self._historico = [*antigas, *novas]
+        self._posicao_do_estado = len(self._historico)
 
         ctx = ContextoFerramentas(
             loja_id=loja_id,
@@ -1083,10 +1080,12 @@ class _Turno:
         relogio = self._c._relogio
         inicio = relogio.agora() if relogio else None
         gasto: float | None = None
-        estado_msg = self._estado_msg()
+        estado_msg = self._estado_do_turno
+        assert estado_msg is not None
+        k = self._posicao_do_estado
         try:
             resposta = await self._c._llm.responder(
-                sistema, [*self._historico, estado_msg], definicoes
+                sistema, [*self._historico[:k], estado_msg, *self._historico[k:]], definicoes
             )
         finally:
             if relogio is not None and inicio is not None:

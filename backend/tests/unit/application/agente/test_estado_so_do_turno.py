@@ -1,9 +1,10 @@
 """Spec 070 (EQ-483, T1): a IA le so o estado do turno atual.
 
 Antes, o estado era gravado na transcricao a cada turno e, numa conversa longa, a IA lia dezenas
-de estados vencidos. Agora o estado e montado a CADA CHAMADA ao LLM, com o estado e o objetivo em
-vigor, e vai no FIM das mensagens enviadas; nada dele e gravado. Quando o dia muda, uma linha
-curta do dia entra na transcricao. O texto do estado lido por cada chamada vai para o rastro.
+de estados vencidos. Agora o estado e montado UMA vez por turno e vai logo depois da fala do
+cliente (e da linha do dia e da abertura, se houver), na mesma posicao em todas as chamadas do
+turno; nada dele e gravado. Quando o dia muda, uma linha curta do dia entra na transcricao. O
+texto do estado lido por cada chamada vai para o rastro.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.prompt import linha_do_dia
 from app.application.agente.turno import ContextoTurno, ResultadoEntrada, ResumoRodada
 from app.application.agente.turno.rastro import montar_dados
-from app.application.llm import BlocoTexto, MensagemLLM
+from app.application.llm import BlocoTexto, MensagemLLM, ResultadoFerramenta
 
 from .apoio_processar import (
     INTERESSE_16,
@@ -61,19 +62,24 @@ def _no_dia(c: Cenario, dia: date) -> None:
     c.caso._hoje = lambda: dia
 
 
-async def test_tres_turnos_um_estado_no_fim() -> None:
+async def test_tres_turnos_um_estado_logo_depois_da_fala_e_nada_gravado() -> None:
     c = await criar_cenario([texto("Oi!"), texto("Temos sim."), texto("Qual cor?")])
     for fala in ("oi", "tem o 16?", "pode ser"):
         await c.turno(fala)
 
+    for chamada_llm in c.llm.chamadas:
+        assert len(_estados(chamada_llm.mensagens)) == 1
     ultima = c.llm.chamadas[-1].mensagens
-    assert len(_estados(ultima)) == 1
+    # turno sem ferramenta: [... turnos antigos, fala, ESTADO]
     assert _e_estado(ultima[-1])
+    assert ultima[-2].papel == "user" and "pode ser" in _txt(ultima[-2])
     gravada = await c.transcricao.listar(c.conversa_id)
     assert _estados(gravada) == []
 
 
-async def test_estado_atualizado_depois_da_ferramenta() -> None:
+async def test_o_mesmo_estado_em_todas_as_chamadas_do_turno_e_o_resultado_por_ultimo() -> None:
+    """O estado nao e remontado depois da ferramenta: o que muda chega pelo `objetivo` do
+    resultado. Ordem do turno, como na `main`: fala, ESTADO, chamada, resultado."""
     c = await criar_cenario(
         [
             _chama("t1", "registrar_interesse", INTERESSE_16),
@@ -82,17 +88,40 @@ async def test_estado_atualizado_depois_da_ferramenta() -> None:
     )
     await c.turno("quero o 16 preto de 128")
 
-    primeira, segunda = (_txt(_estados(x.mensagens)[-1]) for x in c.llm.chamadas)
-    assert "preto" not in primeira.lower().split("o que já sabemos")[1].split("o que falta")[0]
-    assert "preto" in segunda.lower().split("o que já sabemos")[1].split("o que falta")[0]
-    for chamada_llm in c.llm.chamadas:
+    primeira, segunda = (x.mensagens for x in c.llm.chamadas)
+    assert _txt(_estados(primeira)[0]) == _txt(_estados(segunda)[0])
+    assert len(_estados(segunda)) == 1
+    assert _e_estado(primeira[-1]) and primeira[0].papel == "user"
+    # [fala, linha do dia, ESTADO, chamada da IA, resultado]
+    assert [m.papel for m in segunda[-3:]] == ["system", "assistant", "user"]
+    assert _e_estado(segunda[-3])
+
+
+async def test_regressao_estado_nunca_e_a_ultima_mensagem_depois_do_resultado() -> None:
+    """Caso 2026-12-21 (fumaca real, OpenAI, conversa `preco_tres_vezes`): com o estado remontado
+    no FIM a cada chamada, o modelo lia "OBJETIVO DO TURNO..." como a ultima instrucao depois do
+    resultado da ferramenta e chamava a ferramenta de novo: 81 chamadas ao LLM contra 18 da
+    `main` (`consultar_preco` 10 vezes seguidas no mesmo turno, ate o limite de iteracoes).
+    Depois de um resultado de ferramenta, a ultima mensagem enviada e o proprio resultado."""
+    c = await criar_cenario(
+        [
+            _chama("t1", "registrar_interesse", INTERESSE_16),
+            _chama("t2", "registrar_interesse", INTERESSE_16),
+            texto("Anotado!"),
+        ]
+    )
+    await c.turno("quero o 16 preto de 128")
+
+    assert len(c.llm.chamadas) == 3
+    for chamada_llm in c.llm.chamadas[1:]:
+        ultima = chamada_llm.mensagens[-1]
+        assert ultima.papel == "user"
+        assert any(isinstance(b, ResultadoFerramenta) for b in ultima.blocos)
+        assert not _e_estado(ultima)
         assert len(_estados(chamada_llm.mensagens)) == 1
-        assert _e_estado(chamada_llm.mensagens[-1])
-    # o resultado da ferramenta fica ANTES do estado
-    assert c.llm.chamadas[1].mensagens[-2].papel == "user"
 
 
-async def test_reescrita_estado_no_fim() -> None:
+async def test_reescrita_mantem_o_estado_no_mesmo_lugar() -> None:
     c = await criar_cenario(
         [
             texto("Boa tarde! Seja bem-vindo à Loja Demo."),
@@ -103,10 +132,14 @@ async def test_reescrita_estado_no_fim() -> None:
     await c.turno("oi, boa tarde")
 
     assert len(c.llm.chamadas) == 2  # o rascunho sem pergunta pediu a reescrita
-    segunda = c.llm.chamadas[1].mensagens
-    assert [m.papel for m in segunda[-3:-1]] == ["assistant", "user"]
-    assert _e_estado(segunda[-1])
+    primeira, segunda = (x.mensagens for x in c.llm.chamadas)
     assert len(_estados(segunda)) == 1
+    assert segunda.index(_estados(segunda)[0]) == primeira.index(_estados(primeira)[0])
+    # o rascunho e a nota ficam depois do estado, so em memoria
+    assert [m.papel for m in segunda[-2:]] == ["assistant", "user"]
+    assert _e_estado(segunda[-3])
+    gravada = await c.transcricao.listar(c.conversa_id)
+    assert _estados(gravada) == []
 
 
 async def test_linha_do_dia_antes_da_primeira_fala_de_cada_dia() -> None:
@@ -133,6 +166,14 @@ async def test_linha_do_dia_antes_da_primeira_fala_de_cada_dia() -> None:
         linha_do_dia(DIA_1),
         linha_do_dia(DIA_2),
     ]
+    # o estado vai logo depois da fala do turno: [linha do dia, fala, ESTADO]; na 1a mensagem da
+    # conversa, [fala, linha do dia, ESTADO]
+    primeira = c.llm.chamadas[0].mensagens
+    assert [_txt(m)[:13] for m in primeira[:2]] == ["oi", linha_do_dia(DIA_1)[:13]]
+    assert _e_estado(primeira[2])
+    terceira = c.llm.chamadas[2].mensagens
+    assert _txt(terceira[-3]) == linha_do_dia(DIA_2)
+    assert "e hoje?" in _txt(terceira[-2]) and _e_estado(terceira[-1])
 
 
 async def test_linha_do_dia_na_resposta_direta() -> None:
@@ -172,7 +213,9 @@ async def test_conversa_antiga_mantem_os_estados() -> None:
     enviadas = c.llm.chamadas[0].mensagens
     assert antigo in enviadas  # o antigo fica onde estava
     assert len(_estados(enviadas)) == 2
+    # o novo vai logo depois da fala do turno; o antigo nao se mexe
     assert _e_estado(enviadas[-1]) and enviadas[-1] is not antigo
+    assert "voltei" in _txt(enviadas[-2])
     gravada = await c.transcricao.listar(c.conversa_id)
     assert _estados(gravada) == [antigo]  # nenhum novo gravado
 
@@ -204,7 +247,7 @@ async def test_rastro_com_o_estado_lido() -> None:
     (resumo,) = obs.resumos
     lidos = [x["estado_lido"] for x in resumo.chamadas_llm]
     assert lidos == [_txt(_estados(x.mensagens)[-1]) for x in c.llm.chamadas]
-    assert lidos[0] != lidos[1]
+    assert lidos[0] == lidos[1]  # o estado e o mesmo em todas as chamadas do turno
     dados = montar_dados(resumo)
     assert [x["estado_lido"] for x in dados["chamadas_llm"]] == lidos
 

@@ -233,7 +233,7 @@ async def test_ritmo_consultivo_do_perfil_chega_as_ferramentas_do_turno() -> Non
     )
     c.caso._perfis = LeitorFalso(_perfil(UsoEmoji.BASTANTE, TomPartida.DESCONTRAIDO))
     await c.turno("quero um iphone 16")
-    ultima = c.llm.chamadas[1].mensagens[-2]
+    ultima = c.llm.chamadas[1].mensagens[-1]
     (resultado,) = resultados_json(ultima)
     assert resultado["etapa"] == "uso"
     assert "texto_pronto" not in resultado  # a pergunta no tom da loja vem do decisor (spec 052)

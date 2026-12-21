@@ -169,7 +169,7 @@ async def test_o_nome_respondido_segue_pelo_equivalente_sem_perguntar_o_nome() -
     assert "saber como chamar o cliente" not in estado
     assert ORDEM.search(_sem_o_objetivo(estado)) is None, estado
 
-    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
+    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
     assert resultado["nao_tem"] is True
     assert resultado["equivalentes"][0]["modelo"] == "iPhone 17 Pro"
     assert ORDEM.search(str({k: v for k, v in resultado.items() if k != "objetivo"})) is None, (
@@ -191,7 +191,7 @@ async def test_a_resposta_real_da_ia_pede_reescrita_e_nao_e_cortada() -> None:
     await c.turno(FALA)
 
     assert len(c.llm.chamadas) == 3  # busca, resposta, reescrita
-    nota = _texto(c.llm.chamadas[2].mensagens[-2])
+    nota = _texto(c.llm.chamadas[2].mensagens[-1])
     assert "uma pergunta" in nota
     assert ("reescrita_pedida", {"faltas": ["uma_pergunta"]}) in _eventos(c)
     assert c.canal.textos == [RESPOSTA_REAL]  # inteira, sem corte
@@ -231,7 +231,7 @@ async def test_cor_escolhida_na_2a_mensagem_leva_a_data_e_nunca_ao_nome() -> Non
 
     await c.turno("Ana, o azul")
 
-    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
+    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
     assert resultado["confirmado"] is True
     objetivo = resultado["objetivo"]
     assert "qual cor" not in objetivo, objetivo

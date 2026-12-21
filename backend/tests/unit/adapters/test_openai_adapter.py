@@ -241,35 +241,27 @@ async def test_estado_que_segue_a_fala_do_cliente_vai_antes_dela() -> None:
     ]
 
 
-async def test_estado_no_fim() -> None:
-    """Spec 070: o estado do turno (system) nao e gravado; chega depois de tudo a cada chamada.
-    O prefixo gravado e o mesmo entre as chamadas; na 1a chamada do turno o estado fica antes da
-    fala do cliente (a regra de sempre), nas seguintes fica no fim, depois do resultado."""
+async def test_estado_do_turno_depois_da_fala_mantem_o_prefixo_entre_as_chamadas() -> None:
+    """Spec 070: o estado do turno (system) nao e gravado e vai logo depois da fala do cliente,
+    igual em todas as chamadas do turno. Nas duas o adaptador poe a fala por ultimo (a regra de
+    sempre) e o que veio antes da fala nao muda."""
     g = Gravador(resposta_ok(), resposta_ok())
     base = [usuario("oi"), MensagemLLM("assistant", [BlocoTexto("Oi! Qual aparelho?")])]
     fala = usuario("iPhone 15")
+    estado = MensagemLLM("system", [BlocoTexto("estado do turno")])
     ferramenta = [
         MensagemLLM("assistant", [ChamadaFerramenta("c", "consultar_estoque", {})]),
         MensagemLLM("user", [ResultadoFerramenta("c", "ok")]),
     ]
     llm = adaptador(g)
-    await llm.responder(["s"], [*base, fala, MensagemLLM("system", [BlocoTexto("estado 1")])], [])
-    await llm.responder(
-        ["s"], [*base, fala, *ferramenta, MensagemLLM("system", [BlocoTexto("estado 2")])], []
-    )
+    await llm.responder(["s"], [*base, fala, estado], [])
+    await llm.responder(["s"], [*base, fala, estado, *ferramenta], [])
 
     primeira, segunda = g.corpo(0)["messages"][2:], g.corpo(1)["messages"][2:]
     assert [m["role"] for m in primeira] == ["user", "assistant", "system", "user"]
-    assert primeira[:2] == segunda[:2]  # o prefixo gravado e o mesmo
-    assert [m["role"] for m in segunda] == [
-        "user",
-        "assistant",
-        "user",
-        "assistant",
-        "tool",
-        "system",
-    ]
-    assert segunda[-1] == {"role": "system", "content": "estado 2"}
+    assert primeira == segunda[:4]  # o que a 1a chamada mandou reaparece igual na 2a
+    assert [m["role"] for m in segunda[4:]] == ["assistant", "tool"]  # o resultado fica por ultimo
+    assert segunda[2] == {"role": "system", "content": "estado do turno"}
 
 
 async def test_estado_nao_separa_chamada_de_ferramenta_do_resultado() -> None:
