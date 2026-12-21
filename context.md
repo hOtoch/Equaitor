@@ -302,7 +302,7 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-482 | Passos permitidos: o código diz o que pode, a IA escolhe o melhor | `task/067-passos-permitidos` | 2026-12-26 | ✅ na main (spec `docs/specs/067-passos-permitidos/`, subtarefas EQ-521 a EQ-523; PR #505, merge em 2026-12-20; publica com o botão do CD) |
 | EQ-520 | Só grava a escolha que o cliente fez | `task/069-escolha-do-cliente` | 2026-12-26 | ✅ na main (spec `docs/specs/069-escolha-do-cliente/`, subtarefas EQ-528 a EQ-531; PR #507, merge em 2026-12-21; publica com o botão do CD) |
 | EQ-483 | A IA vê só o estado do turno atual | `task/070-estado-so-do-turno` | 2026-12-26 | ✅ na main (spec `docs/specs/070-estado-so-do-turno/`, subtarefas EQ-537 a EQ-539; PR #508, merge em 2026-12-21; publica com o botão do CD) |
-| EQ-544 | Escolha mantida, usado só com o que o cliente disse e sem chamada repetida | `task/071-correcoes-conversa-iphone17` | 2026-12-26 | 🔵 em revisão (spec `docs/specs/071-correcoes-conversa-iphone17/`, subtarefas EQ-545 a EQ-549; erros da conversa local de 2026-12-21; PR aberto) |
+| EQ-544 | Escolha mantida, usado só com o que o cliente disse e sem chamada repetida | `task/071-correcoes-conversa-iphone17` | 2026-12-26 | ✅ na main (spec `docs/specs/071-correcoes-conversa-iphone17/`, subtarefas EQ-545 a EQ-549; PR #509, merge em 2026-12-21; publica com o botão do CD) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
