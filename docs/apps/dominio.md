@@ -1,6 +1,6 @@
 # Domínio (regras de negócio)
 
-> Código: `backend/app/domain/` (70 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, `escolha.py`, da spec 069, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (79 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
+> Código: `backend/app/domain/` (71 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `visita.py`, da spec 073, `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, `escolha.py`, da spec 069, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (83 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
 
 ## Visão geral (para quem não é técnico)
 
@@ -95,8 +95,9 @@ Tudo em dinheiro usa o tipo `Dinheiro` (sempre `Decimal` com 2 casas, arredondan
 | `backend/app/domain/registro.py` | Registro do cliente (formal, neutro, informal, gíria), perfil, emoji, `vocativo`, `vocativo_da_resposta` (1 a cada 3 respostas) e `linha_de_registro` (a nota do turno, com exemplos de escrita informal e gíria); ver a seção 14 |
 | `backend/app/domain/cores.py` | Cor na conversa (M29): `familia_da_cor`, `cor_ao_cliente` (cor em português) e `cores_da_fala` (cores pedidas e recusadas pelo cliente); ver a seção 28. No M34: `lista_de_cores`, `formatar_lista_cores` e `cor_mais_barata` (seção 29). Spec 063: `juntar_em_frase` (duas opções numa frase; seção 45). **`domain/elogio.py` foi removido no M29** (a seção 16 ficou como histórico) |
 | `backend/app/domain/retirada.py` | Retirada na loja e entrega por motoboy: `HorarioFuncionamento`, `validar_retirada`, `validar_periodo`, `validar_entrega` e, desde o M20, `pergunta_da_retirada` (a pergunta pronta); ver a seção 19 |
+| `backend/app/domain/visita.py` | Visita do cliente à loja (spec 073): `Visita`, `PeriodoVisita`, `RecusaVisita`, `validar_visita`, `visita_em_aberto`, `momento_do_lembrete`, `limite_da_visita`, `texto_do_lembrete`; ver a seção 50 |
 | `backend/app/domain/abertura.py` | Spec 056: `texto_da_abertura` (o texto fixo da primeira resposta: saudação da hora, apresentação e a pergunta do nome), `EMOJI_DE_CUMPRIMENTO`, `pedido_alem_do_cumprimento` (o pedido da 1ª mensagem, sem o cumprimento; `None` se só houve cumprimento) e `e_pergunta_de_cumprimento`; `separar_abertura` e seus helpers **saíram**; ver a seção 19 |
-| `backend/app/domain/intencoes.py` | `extrair_perguntas` (o que o cliente quer saber, por regras), `responder_faq` (resposta do FAQ com os dados da loja, inclusive nota fiscal e moeda) e `garantias_da_loja` (garantia por tipo); ver a seção 13; no M27, `VALOR_TROCA` e `FOTO` (ver a seção 13) |
+| `backend/app/domain/intencoes.py` | `extrair_perguntas` (o que o cliente quer saber, por regras), `responder_faq` (resposta do FAQ com os dados da loja, inclusive nota fiscal e moeda) e `garantias_da_loja` (garantia por tipo); ver a seção 13; no M27, `VALOR_TROCA` e `FOTO` (ver a seção 13); na spec 073, `quer_ver_na_loja` (seção 50) |
 | `backend/app/domain/evidencia.py` | Prova de que o cliente informou um campo da ficha: `Assunto`, `fala_cita`, `assuntos_perguntados`, `afirma_troca`; spec 071: `ParteUsado`, `partes_citadas`, `afirma_sem_avarias`; ver a seção 15 |
 | `backend/app/domain/onboarding.py` | Onboarding guiado e liberação do agente: `SituacaoAgente`, as 11 `Aba`s (10 obrigatórias e 1 opcional), `RespostasNegocio`, `avaliar_abas`, transições `enviar`/`liberar`/`suspender`, `ia_pode_responder` (com a pausa do dono, spec 044); na spec 029, a garantia vira pendência da aba `loja` (`PENDENCIA_GARANTIA`); ver as seções 17 e 32 e [onboarding.md](onboarding.md) |
 | `backend/app/domain/perfil_atendimento.py` | Perfil de atendimento da loja (a voz por cima do método da Power), só por formulário: enums, `RespostasAtendimento` (com `cumprimentos`, `despedidas`, `frases`, `rapport`), `VersaoPerfil` e suas transições (`recusar`, `substituir`), filtros, `perfil_vigente`, o aceite do dono (`TEXTO_ACEITE`, `exigir_aceite`); sem teste automático nem limite diário desde a spec 045; ver a seção 18 e [perfil-atendimento.md](perfil-atendimento.md) |
@@ -659,7 +660,7 @@ Importa de `evidencia.py` (`Assunto`, `fala_cita`, `afirma_troca`): é a única 
 
 ### 23. Catálogo: cor, nível e equivalentes (`catalogo.py`, M23)
 
-**Visão leiga:** o ERP da loja escreve a cor de qualquer jeito ("Desert", "Desert Titanium", "Titânio Deserto", "preto", "Black"). O catálogo ensina o sistema que isso é a mesma cor, para o cliente não ouvir "temos Desert e Desert Titanium" como se fossem duas. E quando o cliente pede um aparelho que a loja não tem, o catálogo escolhe o que oferecer no lugar: só um aparelho do **mesmo nível** (entrada, intermediário ou topo), de qualquer marca, do lançamento mais novo para o mais antigo. Antes disso, um Galaxy S24 fora do estoque podia receber como "equivalente" um A21s, aparelho de entrada de outro ano.
+**Visão leiga:** o ERP da loja escreve a cor de qualquer jeito ("Desert", "Desert Titanium", "Titânio Deserto", "preto", "Black"). O catálogo ensina o sistema que isso é a mesma cor, para o cliente não ouvir "temos Desert e Desert Titanium" como se fossem duas. E quando o cliente pede um aparelho que a loja não tem, o catálogo escolhe o que oferecer no lugar: só um aparelho do **mesmo nível** (entrada, intermediário ou topo), de qualquer marca, do lançamento mais novo para o mais antigo (desde a spec 073, a marca do aparelho pedido vem primeiro). Antes disso, um Galaxy S24 fora do estoque podia receber como "equivalente" um A21s, aparelho de entrada de outro ano.
 
 | Peça | O que faz |
 |---|---|
@@ -667,7 +668,7 @@ Importa de `evidencia.py` (`Assunto`, `fala_cita`, `afirma_troca`): é a única 
 | `SEM_COR` (`"não informada"`) | Marcador de cor que o ERP não informou. Não é cor desconhecida e não vai para o relatório; a ferramenta de estoque não a oferece como opção |
 | `faixa_do_modelo(modelo) -> Faixa \| None` | Nível pelo nome (`Faixa.ENTRADA`, `INTERMEDIARIO`, `TOPO`), por regras por marca (`_REGRAS_FAIXA`) e gerais (`_REGRAS_GERAIS`). **M23:** devolve `None` (nível desconhecido) para marca sem regra própria que não casa nas regras gerais; marca com regras que não casa em nenhuma segue intermediária |
 | `ano_lancamento(modelo) -> int \| None` | Ano estimado pelo nome (M23): iPhone N = 2008 + N (SE, XR, XS, X, Air, 16e e 6 a 8 por tabela `_ANO_APPLE`); Galaxy S e Note (S10 e anteriores = 2009 + N; S20 em diante = 2000 + NN), Z Fold/Flip (2018 + N); Galaxy A e M = 2019 + último dígito (A55 = 2024, A21s = 2020; A0x = 2018 + dígito); Moto G, Edge, Redmi Note, Xiaomi e Pixel por regra. Tab e nome desconhecido devolvem `None` |
-| `equivalentes(modelo_pedido, itens, limite=3)` | Até 3 itens (um por modelo), só **disponíveis**, nunca o próprio modelo, só do mesmo nível do pedido, de qualquer marca, ordenados pelo **ano de lançamento mais próximo do ano do modelo pedido** (**M35**; até o M34 era do mais novo para o mais antigo; empate pelo menor preço Pix; ano desconhecido por último, depois pelo nome; pedido de ano desconhecido mantém a ordem antiga, do mais novo ao mais antigo). Nível do pedido desconhecido, ou nenhum aparelho do mesmo nível: lista vazia |
+| `equivalentes(modelo_pedido, itens, limite=3)` | Até 3 itens (um por modelo), só **disponíveis**, nunca o próprio modelo, só do mesmo nível do pedido, de qualquer marca, **a marca do pedido primeiro (spec 073)** e, dentro de cada grupo, ordenados pelo **ano de lançamento mais próximo do ano do modelo pedido** (**M35**; até o M34 era do mais novo para o mais antigo; empate pelo menor preço Pix; ano desconhecido por último, depois pelo nome; pedido de ano desconhecido mantém a ordem antiga, do mais novo ao mais antigo). Nível do pedido desconhecido, ou nenhum aparelho do mesmo nível: lista vazia |
 | `canonico_exato(texto) -> str \| None` (M29) | Nome canônico só se o texto é **exatamente** um nome ou apelido conhecido (sem tolerar erro de digitação), para ler a fala do cliente sem confundir uma palavra qualquer com cor |
 | `familia_da_canonica(canonico) -> str \| None` (M29) | Família em português ('preto', 'rosa') de uma cor canônica; `None` sem família ('Desert Titanium', 'Ultramarine'). O M29 acrescentou à tabela `_FAMILIA` Graphite, Red, Yellow, Pink, Orange, Cosmic Orange, Silver e Sage |
 
@@ -680,7 +681,7 @@ flowchart TD
     C -- "não" --> V["[] (nada a oferecer)"]
     C -- "sim" --> D["itens disponíveis, outro modelo, mesma faixa"]
     D --> E["um por modelo (o de mais unidades)"]
-    E --> F["ordena por ano_lancamento (mais novo primeiro; sem ano por último)"]
+    E --> F["ordena: marca do pedido primeiro, depois ano mais próximo (sem ano por último)"]
     F --> G["até 3 equivalentes"]
     V --> H["agente: não sugere outro aparelho e pergunta o orçamento"]
     G --> I["agente: oferece o equivalente do mesmo nível"]
@@ -794,7 +795,7 @@ Dependências: `preco_aparelho.py` importa `cores.py` (`lista_de_cores`) e `cata
 | `da_marca(itens, marca)` | `recomendacao.py` | Itens da marca (sem diferenciar maiúsculas); sem marca, todos. `_disponiveis` aceita a `marca` |
 | `recomendar(..., marca, pediu_barato)` | `recomendacao.py` | Só itens da marca pedida (alternativas inclusive). Sem orçamento e `pediu_barato`, o principal é o **mais barato** (antes sempre o mais caro dentro do uso) |
 | `sugestoes_de_entrada(itens, condicao, marca, pediu_barato, maximo=3)` | `recomendacao.py` | Sem orçamento, depois de ignorada a pergunta: o item mais barato de até 3 modelos, só da marca. Com `pediu_barato`, os mais em conta; sem o pedido, os **modelos mais novos** (`_chave_principal`; marca sem ano fica pelo maior preço). Substitui `_mais_em_conta` e `_ENTRADA_MAX` da ferramenta |
-| `equivalentes` | `catalogo.py` | Ordem pelo ano mais próximo do pedido (ver a seção 23) |
+| `equivalentes` | `catalogo.py` | Ordem pelo ano mais próximo do pedido (ver a seção 23; desde a spec 073 a marca do pedido vem antes) |
 
 Dependências: `negacao_estoque.py` importa `aparelho.py`; `negociacao_fala.py` só importa `desinteresse.pede_desconto` (reexporta, spec 028); `desconto.py` só `valores.py`. Todas puras.
 
@@ -1219,6 +1220,24 @@ flowchart TD
 
 Sem migration, sem dependência nova. `escolha.py` importa só `aparelho`, `catalogo`, `cores`, `estoque` e (dentro de `cita_cor`) `valores`.
 
+### 50. Visita à loja: pedido, validação e lembrete (`visita.py`, `intencoes.py`, `proximo_passo.py`, spec 073)
+
+**Visão leiga:** quando o cliente diz "quero dar uma olhada pessoalmente", a regra da loja é levá-lo até lá: perguntar o dia e a hora, conferir se a loja estará aberta e lembrá-lo antes. Este pedaço decide, sem IA, o que é um pedido de visita, se o horário serve e quando o lembrete sai.
+
+| Peça | O que faz |
+|---|---|
+| `quer_ver_na_loja(fala)` (`intencoes.py`) | "dar uma olhada" (salvo foto, vídeo, imagem, catálogo, site, Instagram ou lista), "ver pessoalmente/na loja/ao vivo", "ir aí ver", "fechar na loja", "prefiro pessoalmente", "posso ir aí". Não pega a pergunta de horário nem a retirada ("vou aí buscar"). A oração que nega a ida ("não vou poder ir") não conta |
+| `Visita`, `PeriodoVisita` (`manha`, `tarde`, `noite`) | Data, hora ou período, rótulo do aparelho e SKU; hora local da loja, sem fuso |
+| `validar_visita(visita, agora, grade)` | Usa as regras da retirada (`validar_retirada`, `validar_periodo`, sem antecedência mínima): devolve a própria `Visita` ou `RecusaVisita(motivo, sugestao)`, com `motivo` `passado`, `loja_fechada`, `fora_do_horario` ou `longe_demais`. Sem hora nem período vale o último minuto do dia aberto. Sem grade cadastrada não confere o horário, só o passado e o prazo |
+| `visita_em_aberto(dados, hoje)` | Gravada, não cancelada e com data de hoje em diante (compara só a data) |
+| `limite_da_visita(visita)` | A hora, o fim do período (12h, 18h, 23h) ou 23h59 |
+| `momento_do_lembrete(visita, horario_ia, agora=None)` | 2h antes da hora (visita antes das 11h: 9h do dia); só período: 9h, 13h ou 18h; só o dia: 9h. Fora do horário da IA, vai para a próxima abertura, se ainda for antes do limite. `None` se não houver momento antes do limite ou, com `agora`, se o momento já passou ou faltam menos de 30 min para a hora marcada |
+| `texto_do_lembrete(nome, visita, endereco)` | Texto fixo: "Oi, Nome! Passando pra lembrar da sua visita hoje às 15h pra ver o X. Estamos na Rua Y. Até já!"; o que faltar (nome, aparelho, endereço, hora) sai da frase |
+| `Passo.HORARIO_VISITA` (`proximo_passo.py`) | Pergunta "Que dia e horário fica bom para você vir à loja?" ou, com o dia dito (`detalhe["dia_dito"]`), "Que horas fica bom para você?" |
+| `_objetivo_da_visita` | Regra 2b do `decidir`, depois do `NENHUM` e do valor do concorrente: `visita_pedida` e pedido não confirmado. Marcada: `NENHUM`. Candidato `HORARIO_VISITA` da ferramenta vence; hora já perguntada e dia dito: `NENHUM`; senão pergunta o dia e a hora |
+
+`SituacaoTurno` ganhou `visita_pedida`, `visita_marcada`, `dia_da_visita_dito` e `hora_visita_perguntada` (todos `False` por padrão).
+
 ## Fluxos principais (com diagramas)
 
 ### Como as funções de domínio se encadeiam até a proposta
@@ -1506,6 +1525,8 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - **"Parecido" só olha o começo do nome (spec 069).** `_bases_do_modelo` compara a chave sem espaços ("16" é começo de "16e" e de "16pro"); iPhone SE fica de fora. Um modelo que não é começo de nenhum oferecido e não foi oferecido (ex.: o cliente cita o 14 quando foram oferecidos o 16e e o 15) não é `Parecido` nem `Escolheu`: cai em `NaoEscolheu` e a prova segue pela citação na fala.
 - **`escolha.py` importa `valores` dentro de `cita_cor` (spec 069).** O comentário do código diz "evita puxar o aparelho para o topo do módulo"; não conferi se mover o import para o topo quebra a carga (`escolha.py` já importa `aparelho` no topo), então trate como cuidado, não como regra comprovada.
 - **`partes_citadas` é lista de palavras (spec 071).** Mesma natureza de `evidencia.py`: falso negativo só faz a IA perguntar de novo uma parte do usado; falso positivo ("original" em outro contexto vale como peça, "%" solto como bateria) deixa gravar uma parte que o cliente não descreveu. `afirma_sem_avarias` aceita "perfeito" mesmo dito de outra coisa ("o celular novo é perfeito"); a aplicação só o usa para tela, traseira e carcaça sem danos.
+- **`quer_ver_na_loja` tem falsos positivos (spec 073).** Qualquer "olhada" conta: "dá uma olhada aí se tem o 15", "tem como dar uma olhada no preço pra mim?" e "vou dar uma olhada e te falo" devolvem `True`. O efeito é grande porque o pedido fica no estado (ver a pegadinha de `visita_pedida` em [agente.md](agente.md)).
+- **`visita_em_aberto` compara só a data (spec 073).** No dia marcado, depois da hora, a visita ainda conta como marcada.
 
 ## Specs relacionadas
 
@@ -1555,3 +1576,4 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - [068-assunto-da-pergunta](../specs/068-assunto-da-pergunta/prd.md): `assuntos_da_pergunta` e as expressões neutras em `domain/assunto_pergunta.py` (seção 48) (tarefa EQ-525) ([tech-spec](../specs/068-assunto-da-pergunta/tech-spec.md)).
 - [069-escolha-do-cliente](../specs/069-escolha-do-cliente/prd.md): `domain/escolha.py` (`ler_escolha`, `cita_modelo`, `e_pergunta`, `Oferecido`) e a exceção das opções em `ignoradas` (`domain/repeticao.py`; seção 49) (tarefa EQ-520, subtarefa EQ-528 e EQ-529) ([tech-spec](../specs/069-escolha-do-cliente/tech-spec.md)).
 - [071-correcoes-conversa-iphone17](../specs/071-correcoes-conversa-iphone17/prd.md): `ParteUsado`, `partes_citadas` e `afirma_sem_avarias` em `domain/evidencia.py` (seção 15) (tarefa EQ-544, subtarefa EQ-546) ([tech-spec](../specs/071-correcoes-conversa-iphone17/tech-spec.md)).
+- [073-visita-na-loja](../specs/073-visita-na-loja/prd.md): `domain/visita.py`, `quer_ver_na_loja`, `Passo.HORARIO_VISITA` e os equivalentes da mesma marca primeiro (seções 23 e 50) (tarefa EQ-559, subtarefa EQ-560) ([tech-spec](../specs/073-visita-na-loja/tech-spec.md)).

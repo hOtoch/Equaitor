@@ -26,3 +26,4 @@
 - [Escolha do cliente (spec 069)](project_escolha_do_cliente.md) — onde propagar oferecidos/prova_escolha/escolha.py; domain 70, testes de domínio 79; eval 68
 - [Estado só do turno (spec 070)](project_estado_so_do_turno.md) — onde propagar estado por chamada, linha do dia e estado_lido no rastro; contagens inalteradas
 - [Correções do iPhone 17 (spec 071)](project_correcoes_iphone17.md) — onde propagar usado com prova, chamada repetida; eval 69 casos; §1.6 defasado
+- [Visita à loja (spec 073)](project_visita_na_loja.md) — onde propagar marcar_visita e o lembrete; eval 70 casos, 21 ferramentas; pegadinhas a rever

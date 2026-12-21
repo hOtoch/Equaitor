@@ -47,6 +47,8 @@ Analogia: a IA é a recepcionista; o handoff é ela chamando um consultor e entr
 | `backend/app/infra/ganchos/retorno_ia.py` | `criar_cron`: monta o executor do `retorno_ia_cron` (sessão nova por conversa, Redis, canais, trava, handoff e, desde o M42, o redator da retomada reais; `composicao.montar_redator_followup`) |
 | `backend/app/application/followup.py` | `EnviarFollowups`, `ConfigurarFollowup`, `RedatorFollowupLLM` (com `redigir_retomada`, M42), `CandidatoFollowup`, portas `RepositorioConfigFollowup`/`RepositorioFollowup`/`RegistroTentativas`/`RegistroSaida`/`RedatorFollowup` |
 | `backend/app/application/followup_memoria.py` | `ConfigFollowupEmMemoria`, `FollowupEmMemoria` (testes) |
+| `backend/app/application/lembrete_visita.py` | Spec 073: `EnviarLembretesVisita` (uma rodada do cron), `LembreteDevido`, portas `RepositorioLembretesVisita` e `GuardaDoLembrete`, evento `lembrete_visita` |
+| `backend/app/adapters/outbound/db/lembretes_visita.py` | `RepositorioLembretesVisitaSql`: visitas vencidas lidas de `fichas.dados` e `marcar_enviado` (nova versão da ficha, atômico) |
 | `backend/app/application/agendamento.py` | Portas `AgendadorConversas`/`TravaConversa` (esta com `renovar`); `ProcessarQuandoQuieto` (renova a trava, recupera o turno que falha); `RecuperarTurno`, `SemResposta`, porta `DadosDoTurno`; `AgendadorEmMemoria`, `TravaEmMemoria` |
 | `backend/app/application/varredura_sem_resposta.py` | `VarrerSemResposta` (uma rodada da varredura), `CandidataSemResposta`, portas `LeituraSemResposta`, `GuardaIA`, `RegraDeRecuperacao`; constantes `IDADE_MAXIMA` (2 h), `LIMITE_POR_RODADA` (20), `CAUSA_SEM_RESPOSTA` |
 | `backend/app/adapters/outbound/db/recuperacao_turno.py` | `RecuperacaoTurnoSql` (`DadosDoTurno` + `EntradaPendente`: `sem_resposta`, `rebobinar`, `registrar_falha`, `entrada_pendente`, sessão curta por chamada) e `EntradaPendenteSql` (a mesma consulta na sessão da requisição) |
@@ -69,6 +71,8 @@ Arquivos de apoio fora do escopo, mas essenciais para entender: `backend/app/dom
 | `eventos` tipo `ia_retornou` | `eventos` | Uma linha quando a IA volta sozinha: `{minutos_espera, dentro_do_horario, motivo}` (`RetornarIA`); `motivo` = `espera` ou `calado` (M42; os eventos antigos não têm a chave e valem `espera`) |
 | `eventos` tipo `handoff_resumo` | `eventos` | Payload = `ResumoHandoff.para_dict()`; o último é lido por `resumo_do_lead` |
 | `eventos` tipo `followup` | `eventos` | Uma linha por tentativa (`tentativa`, `etapa`), com `criado_em` explícito; é o histórico de tentativas |
+| `eventos` tipo `lembrete_visita` | `eventos` | Um por lembrete enviado (`data`, `hora`, `periodo`, `lembrete_em`) (spec 073) |
+| `estado.visita` | estado do atendimento | A visita à loja marcada pela ferramenta `marcar_visita` ([agente.md](agente.md)); `lembrete_em` e `data` são hora da loja, sem fuso |
 | `config_followup` | tabela (`ConfigFollowupRow`) | Uma linha por loja (`ligado`, `horas_por_etapa` JSON, `max_tentativas`, `intervalo_horas`, `hora_inicio`, `hora_fim`, `max_dias_parado`, textos por etapa, antecedência do recontato e, desde a migration 0014, `retorno_ia_minutos`: 2 a 60, padrão 5, `NULL` = a IA nunca volta sozinha; e, desde a migration 0023, `retorno_apos_fala_vendedor`, `retorno_cliente_calado` e `retorno_calado_minutos`, as opções A e B). Loja sem linha usa os padrões do domínio (5, `true`, `true`, 15) também no retorno da IA |
 | `estado.handoff_solicitado`, `estado.motivo_handoff` | estado do atendimento (JSON versionado) | Marcados pela ferramenta `chamar_vendedor` (motivo fechado, em `.value`) ou pela falha do LLM; lidos por `ProcessarConversa._passar_ao_vendedor` |
 | `estado.devolvida_a_ia` | estado do atendimento (JSON versionado) | `CasosHandoff.devolver` grava `True`; `chamar_vendedor` que transfere de verdade grava `False`. **Hoje ninguém lê o campo** (a trava `nao_transferido` saiu no M21: ver Pegadinhas) |
@@ -221,6 +225,9 @@ A mensagem de contexto (devolução manual) inclui as falas do **vendedor** e as
 | Cliente pediu uma pessoa depois do retorno automático (`reavisar_vendedor`) | `cliente_pediu_de_novo` | idem; desliga `reavisar_vendedor` se o aviso saiu |
 | A IA voltou sozinha | `ia_retornou` | `RetornarIA` |
 | Cliente escreveu com a IA fora do horário (spec 034) | `ia_fora_do_horario` | `ProcessarConversa._avisar_fora_do_horario`, uma vez por período fechado; chama com `observacoes_llm=False` (só o resumo estruturado, **sem LLM**) |
+| Visita à loja marcada, remarcada ou desmarcada (spec 073) | `visita_marcada` | `_Turno._avisar_da_visita`, no fim da rodada, com `estado.visita.aviso_pendente`; desliga a flag |
+
+O motivo legível da visita é montado por `texto_do_aviso_da_visita` (`handoff.py`): "Cliente vai à loja ver o <aparelho> em dd/mm às hh:mm." (só período: "de manhã", "à tarde", "à noite"; sem aparelho: "(aparelho ainda não definido)"; desmarcada: "Cliente desmarcou a visita."). Como o acordo, a visita não grava evento `handoff`, então não entra na contagem de handoffs do Desempenho.
 
 Falha ao avisar vira log e a flag **não** é baixada (o próximo turno tenta de novo). Se o `handoff_solicitado` está ligado na mesma rodada, vale a transferência normal e o aviso do acordo é marcado como já enviado (o resumo da transferência já leva o acordo). Enquanto o acordo não foi avisado, a IA **não descarta** a resposta por mensagem nova do cliente (precisa entregar a mensagem de fechamento).
 
@@ -495,6 +502,33 @@ flowchart TD
 - Cada conversa tem `try/except` próprio: uma que falha não derruba o lote. O cron devolve quantas tratou.
 - **Mensagem repetida pelo canal**: separado da varredura, `ReceberMensagem` (com `pendencia`) reagenda a entrada duplicada que ainda não foi atendida (está depois do cursor); a já atendida só é ignorada. Ver [canais.md](canais.md).
 
+### Lembrete da visita à loja (spec 073)
+
+**Visão leiga:** o cliente marcou de passar na loja. No dia, pouco antes da hora, a loja manda sozinha uma mensagem curta lembrando dele, com o endereço. O texto é fixo (escrito pelo código), então não custa nada, e sai uma vez só.
+
+```mermaid
+sequenceDiagram
+    participant W as worker (cron, a cada minuto)
+    participant U as EnviarLembretesVisita
+    participant DB as Postgres
+    participant C as canal
+    W->>U: lembrete_visita_cron
+    U->>DB: devidos(agora em Brasília)
+    loop cada visita vencida
+        U->>U: dono=ia, etapa != venda_fechada, ainda no ponto
+        U->>U: loja_liberada (liberada, sem pausa, no horário da IA)
+        U->>DB: trava da conversa, marcar_enviado (nova versão da ficha)
+        U->>C: enviar(texto_do_lembrete)
+        U->>DB: saída, transcrição (assistant), evento lembrete_visita
+        U-->>U: publica MensagemNova no painel
+    end
+```
+
+- **Quando vence:** o `lembrete_em` é calculado na hora da marcação (`domain/visita.momento_do_lembrete`, ver [dominio.md](dominio.md), seção 50), com o horário da IA daquele momento; depois, o envio ainda passa pela guarda.
+- **Não sai:** visita desmarcada ou já lembrada; lead com o vendedor (`dono != ia`) ou em `venda_fechada`; loja não liberada, pausada ou fora do horário da IA (tenta na rodada seguinte); e depois da visita (`limite_da_visita`), porque o texto fala em "hoje".
+- **Uma vez só:** `marcar_enviado` roda **antes** do envio e só grava se a `visita` atual é igual à lida (se o cliente remarcou no meio, não grava). Com um turno rodando na conversa, a trava impede e o lembrete espera a próxima rodada.
+- **Nome:** o dito na conversa (`nome_cliente`) ou o primeiro nome do perfil do canal. Canais: WhatsApp e webchat (`_criar_canais`).
+
 ### Relógio injetado
 
 Três "relógios" diferentes convivem, cada um para um fim:
@@ -583,6 +617,7 @@ graph TD
 | `backend/tests/unit/application/test_varredura_sem_resposta.py`, `backend/tests/unit/infra/test_worker_varredura.py` | M41: `VarrerSemResposta` (nova tentativa, vendedor na 2ª, loja desligada, trava ocupada, respondida no meio, falha isolada, limite do lote) e o cron a cada minuto |
 | `backend/tests/unit/application/agente/test_processar_turno_falhou.py` | M41: tempo-limite do turno (`TurnoEstourou`, cancelamento de fora não vira estouro), `transferir_por_falha` |
 | `backend/tests/unit/infra/test_worker_followup.py` | Cron a cada 5 minutos, hook do `ctx` |
+| `backend/tests/unit/application/test_lembrete_visita.py`, `backend/tests/unit/infra/test_worker_lembrete_visita.py`, `backend/tests/integration/test_lembretes_visita_sql.py` | Spec 073: quando sai e quando não sai, uma vez só, o cron e o SQL das visitas |
 | `backend/tests/integration/test_distribuicao_sql.py` | Contagem, atribuição (inclusive `atribuir_sem_dono`) e trava por loja no Postgres |
 | `backend/tests/integration/test_retorno_ia_sql.py`, `test_retorno_ia_cron.py`, `test_config_followup.py` | Candidatas no Postgres (assumir sem falar, vendedor que falou, prazo por loja), cron de ponta a ponta e a coluna `retorno_ia_minutos` |
 | `backend/tests/integration/test_notificar_vendedor_sql.py` | Gancho real com SQL e gateway falso |
@@ -609,7 +644,7 @@ graph TD
 - **`ia_retornou` só volta a `false` na devolução manual.** Depois do retorno automático, qualquer novo `pedido_do_cliente` só **reavisa** o vendedor (`reavisar_vendedor`), nunca transfere, até alguém devolver manualmente pelo painel. Cada novo pedido manda outro aviso `cliente_pediu_de_novo` (não há limite nem intervalo). Reclamação de compra feita (`pos_venda`) e avaliação na loja continuam transferindo.
 - **Fala do vendedor pelo celular da loja (`fromMe`) também impede o retorno.** `ProcessarMensagemWhatsApp._do_celular` grava `registrar_saida_vendedor` (`autor='vendedor'`, `direcao='saida'`) e pausa a IA; para o cron, essa mensagem é uma fala do vendedor. Ecos de mensagens que a própria IA enviou não entram (`_e_eco`). Ver [canais.md](canais.md). **Desde o M42 isso vale só com a opção A desligada;** com ela ligada (padrão), a fala não impede o retorno, apenas fixa o ponto de onde o prazo é contado.
 - **PUT de follow-up sem `retorno_ia_minutos` reativa o padrão 5.** O campo tem padrão no schema: um cliente da API antigo (ou script) que omite o campo transforma "a IA nunca volta" em 5 minutos. A tela do painel sempre envia o campo.
-- **Lead `dono=ia` com `vendedor_id` preenchido é estado normal** (acordo fechado e retorno). Quem assumia "dono ia sem vendedor" nas consultas (ex.: a distribuição conta por `vendedor_id`) precisa lembrar disso; o kanban usa `fatos_do_lead` (`handoff_realizado = handoff_solicitado or acordo is not None`), então o lead com acordo vai a "Com o vendedor" mesmo com a IA respondendo.
+- **Lead `dono=ia` com `vendedor_id` preenchido é estado normal** (acordo fechado e retorno). Quem assumia "dono ia sem vendedor" nas consultas (ex.: a distribuição conta por `vendedor_id`) precisa lembrar disso; o kanban usa `fatos_do_lead` (`handoff_realizado = handoff_solicitado or acordo is not None or visita marcada`, a última desde a spec 073), então o lead com acordo ou visita vai a "Com o vendedor" mesmo com a IA respondendo.
 - **A tech-spec 009 previu `mensagens.enviada`, que não existe.** O código usa só `autor='vendedor'` e `direcao='saida'` (ver Retorno automático). Atualizar a spec ou criar a coluna é decisão do orquestrador.
 - **O prazo conta da 1ª mensagem do cliente sem resposta** desde a última ida ao vendedor (`primeira_espera_em`), como diz a dica do campo (`followup-config.tsx`); o vendedor que fala impede o retorno de vez, não reinicia o prazo. **Superado em parte pelo M42:** com a opção A ligada (padrão) o vendedor que fala não impede mais o retorno: o prazo recomeça na 1ª mensagem do cliente depois da última fala dele.
 - **`consulta_falhou` transfere de verdade e conta como falha técnica nas métricas (spec 029, SCRUM-155).** O gancho de saída `falha_consulta` marca `handoff_solicitado` com esse motivo, então a conversa vira "aguardando vendedor" e o vendedor é avisado como em qualquer handoff. Quem gera o texto do cliente é o código ("Vou pedir pro vendedor confirmar isso pra você, ele já te chama."). `domain/metricas.py::classificar_motivo_handoff` conhece `acordo_fechado`, `falha_llm`, `consulta_falhou` (ambos em Falha técnica), `negociacao` e pedido do cliente; `pos_venda` e `avaliacao_na_loja` contam em "Outros" na tela de Desempenho. O texto do resumo é neutro ("concluir uma consulta"), porque o motivo vale para a falha de qualquer ferramenta. O aviso fixo ao cliente (`aviso_de_handoff`) usa a categoria, então, se a rodada fechar sem texto, sai o aviso de problema técnico.
@@ -629,6 +664,12 @@ graph TD
 - **Fora do horário da IA tudo o que é automático cala (spec 034).** Vigia, varredura de mensagens sem resposta, retorno da IA (`RetornarIA`, `ia_atende`) e follow-up (`loja_liberada`) passam pela `GuardaLiberacao`, que devolve `fora_do_horario` fora da faixa da loja; o retorno do vendedor volta a valer na abertura pelas regras dele. A varredura também ignora a conversa com `ia_fora_do_horario` pendente de retomada (senão a mensagem calada viraria `turno_falhou`); a retomada da abertura (`RetomarAposHorario`) não passa pela `RecuperarTurno` e não conta falha. Ver [horario-ia.md](horario-ia.md).
 - **A hora da atribuição não passa por este módulo (spec 047).** Nenhum caso de uso daqui grava `vendedor_atribuido_em`: o gatilho `leads_atribuicao` faz isso quando `vendedor_id` passa a um vendedor diferente. Quem trocar o jeito de atribuir (por exemplo, apagar e recriar o `vendedor_id` na mesma transação) precisa lembrar que o gatilho olha só a mudança do valor; e o `assumir` do painel marca a conversa como vista pelo próprio login logo depois (`CasosPainel._visto_de_quem_atua`), para quem assume não ficar "Nova".
 - **O handoff do Simulador fica "aguardando vendedor", sem ninguém atribuído (spec 057).** Como o gancho sai cedo, ninguém é sorteado e o lead de teste não aparece em nenhuma lista; o retorno automático da IA, o follow-up e a varredura continuam valendo para ele como antes (só o aviso e a distribuição saíram).
+- **O aviso da visita pode se perder sem nova tentativa (spec 073).** `_resumir_e_avisar` engole a falha do gancho (WhatsApp fora, sem vendedor disponível) e devolve sucesso, então `aviso_pendente` é desligado. A flag só fica ligada se o resumo ou o banco falharem.
+- **A mensagem ao vendedor de uma visita usa o cabeçalho genérico (spec 073).** `montar_mensagem_vendedor` sempre começa com "Novo cliente esperando atendimento.", também na remarcação e na desmarcação.
+- **Cada aviso de visita gasta uma chamada de LLM (spec 073).** `avisar_sem_transferir` mantém o padrão `observacoes_llm=True`, como no acordo. Só o lembrete é sem custo.
+- **O lembrete se perde se o envio falhar (spec 073).** A visita é marcada como lembrada antes do envio, de propósito, para nunca repetir.
+- **Quem desistiu da compra sem usar as palavras de desmarcar ainda recebe o lembrete (spec 073).** O PRD previa não enviar a quem desistiu ou pediu para parar; o código só olha a visita cancelada, o dono da conversa, a etapa e a guarda.
+- **A consulta do lembrete varre `fichas` a cada minuto (spec 073).** O filtro é em `dados->'visita'` sem índice; o custo cresce com o número de versões de ficha.
 
 ## Specs relacionadas
 
@@ -645,3 +686,4 @@ graph TD
 - [047-conversas-atendente](../specs/047-conversas-atendente/prd.md): `leads.vendedor_atribuido_em` (gatilho da migration 0032) alimenta o selo "Nova" de quem recebe a conversa; o código de handoff não mudou ([tech-spec](../specs/047-conversas-atendente/tech-spec.md)).
 - [053-ganho-fora-do-horario](../specs/053-ganho-fora-do-horario/prd.md) — nenhuma mudança de código aqui: o retorno da IA continua lendo `perfil_loja.horarios` por `obter_perfil`, mas com a migration 0033 o mapa das lojas convertidas passa a ser o formato canônico que o `HorarioFuncionamento` lê, então `loja_aberta` e `frase_retorno` deixam de tratar essas lojas como "sem horário" ([config-loja.md](config-loja.md#horário-da-loja-em-grade-spec-053)) ([tech-spec](../specs/053-ganho-fora-do-horario/tech-spec.md)).
 - [057-simulador-fora-do-painel](../specs/057-simulador-fora-do-painel/prd.md): `NotificarVendedorNoHandoff` sai cedo para conversa de teste (sem distribuir, sem `DonoMudou`, sem WhatsApp) ([tech-spec](../specs/057-simulador-fora-do-painel/tech-spec.md)).
+- [073-visita-na-loja](../specs/073-visita-na-loja/prd.md): aviso `visita_marcada` sem transferir e o lembrete da visita (`EnviarLembretesVisita`, cron `lembrete_visita`) (tarefa EQ-559, subtarefas EQ-561 e EQ-563) ([tech-spec](../specs/073-visita-na-loja/tech-spec.md)).
