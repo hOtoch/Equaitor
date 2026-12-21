@@ -60,7 +60,7 @@ async def test_contraproposta_com_a_ficha_no_ar_responde_ao_valor_e_nao_reenvia_
     )
     await c.turno("se fizer 3.300 no Pix eu fecho hoje")
 
-    resultado = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
+    resultado = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
     assert resultado["origem"] == "contraproposta" and resultado["status"] == "vendedor"
     assert resultado["texto_pronto"] == (
         f"Consigo chegar a *{Dinheiro.de(3370)}* à vista; "

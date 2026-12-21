@@ -87,7 +87,7 @@ def _texto_da(mensagem: MensagemLLM) -> str:
 
 
 def _preco_da_ferramenta(c: Cenario) -> dict[str, Any]:
-    return resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
+    return resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
 
 
 def _valor_da_ferramenta(c: Cenario) -> str:
@@ -106,8 +106,8 @@ async def test_reescreve_preco() -> None:
     pronto = frase_do_preco(_preco_da_ferramenta(c))
     # a segunda versao sai como a IA escreveu: sem frase colada, o valor uma vez so
     assert c.canal.textos == [f"Boa tarde! {pronto}"]
-    nota = c.llm.chamadas[2].mensagens[-2]
-    rascunho = c.llm.chamadas[2].mensagens[-3]
+    nota = c.llm.chamadas[2].mensagens[-1]
+    rascunho = c.llm.chamadas[2].mensagens[-2]
     assert nota.papel == "user" and _texto_da(nota).startswith("[Sistema]")
     assert _valor_da_ferramenta(c) in _texto_da(nota)
     assert rascunho.papel == "assistant" and _texto_da(rascunho) == RASCUNHO_SEM_VALOR
@@ -125,7 +125,7 @@ async def test_reescreve_pergunta() -> None:
 
     assert len(c.llm.chamadas) == 2
     assert c.canal.textos == [REESCRITA_COM_PERGUNTA]
-    nota = _texto_da(c.llm.chamadas[1].mensagens[-2])
+    nota = _texto_da(c.llm.chamadas[1].mensagens[-1])
     # spec 052: a pergunta cobrada e a do objetivo do turno (nome ja sabido, ficha vazia)
     assert nota.startswith("[Sistema]") and "Qual aparelho está procurando?" in nota
     assert ("reescrita_pedida", {"faltas": ["objetivo"]}) in _eventos(c)
@@ -149,7 +149,7 @@ async def test_preco_e_pergunta_faltando_viram_uma_reescrita_so() -> None:
 
     assert len(c.llm.chamadas) == 3
     assert ("reescrita_pedida", {"faltas": ["preco_pedido", "objetivo"]}) in _eventos(c)
-    nota = _texto_da(c.llm.chamadas[2].mensagens[-2])
+    nota = _texto_da(c.llm.chamadas[2].mensagens[-1])
     # spec 052: o objetivo e recalculado depois do consultar_preco (o passo da troca)
     assert _valor_da_ferramenta(c) in nota and "para dar na troca?" in nota
 

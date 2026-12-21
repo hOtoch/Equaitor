@@ -176,7 +176,7 @@ async def test_escada_de_desconto_50_100_e_depois_vendedor_com_negociacao() -> N
     # spec 028: o desconto com a ficha no ar nao reenvia a ficha (so a IA responde, com o texto
     # pronto da ferramenta)
     assert c.canal.textos[2] == "segue"
-    resultado = resultados_json(c.llm.chamadas[-1].mensagens[-2])[0]
+    resultado = resultados_json(c.llm.chamadas[-1].mensagens[-1])[0]
     assert resultado["texto_pronto"].startswith("Consegui R$ 50,00 de desconto: fica ")
     await c.turno("só isso? faz mais um pouco")
     assert c.canal.textos[3] == "segue"
@@ -282,7 +282,7 @@ async def test_apos_confirmar_devolve_so_fatos_da_retirada() -> None:
     c = await _relato_10x()
     c.llm._roteiro.extend([_chamadas(("c1", "confirmar_pedido", None)), texto("Combinado!")])
     await c.turno("sim, pode fechar")
-    resultado = resultados_json(c.llm.chamadas[-1].mensagens[-2])[0]
+    resultado = resultados_json(c.llm.chamadas[-1].mensagens[-1])[0]
     assert resultado["pedido_confirmado"] is True
     # spec 052: a pergunta da retirada nao volta mais como `proxima_pergunta`; o objetivo e o
     # unico pedido de pergunta (o passo da retirada vem da ferramenta, T5 da spec 052)
@@ -300,7 +300,7 @@ async def test_apos_confirmar_com_motoboy() -> None:
     await c.amb.casos.atualizar_perfil(c.loja_id, replace(perfil, entrega_motoboy=True))
     c.llm._roteiro.extend([_chamadas(("c1", "confirmar_pedido", None)), texto("Combinado!")])
     await c.turno("sim, pode fechar")
-    resultado = resultados_json(c.llm.chamadas[-1].mensagens[-2])[0]
+    resultado = resultados_json(c.llm.chamadas[-1].mensagens[-1])[0]
     assert "proxima_pergunta" not in resultado
     assert resultado["objetivo"].startswith("OBJETIVO DO TURNO")
     assert resultado["opcoes_entrega"] == ["retirada na loja", "entrega por motoboy"]
