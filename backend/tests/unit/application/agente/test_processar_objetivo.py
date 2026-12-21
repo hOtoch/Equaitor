@@ -126,7 +126,7 @@ async def test_ferramenta_com_passo_devolve_o_objetivo_recalculado() -> None:
     )
     await c.turno(PRIMEIRA_FALA)
 
-    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
+    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
     assert resultado["status"] == "nao_tem"
     assert "proxima_pergunta" not in resultado  # uma fonte so
     # a ferramenta gravou o nome: o objetivo recalculado e o do passo dela
@@ -145,7 +145,7 @@ async def test_ferramenta_sem_passo_traz_o_objetivo_da_ficha() -> None:
     )
     await c.turno(PRIMEIRA_FALA)
 
-    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
+    (resultado,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
     assert resultado["objetivo"].startswith("OBJETIVO DO TURNO")
     assert "Qual aparelho está procurando?" in resultado["objetivo"]
 
@@ -176,8 +176,8 @@ async def test_vale_o_ultimo_candidato_do_turno() -> None:
     )
     await c.turno(PRIMEIRA_FALA)
 
-    (r1,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
-    (r2,) = resultados_json(c.llm.chamadas[2].mensagens[-1])
+    (r1,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
+    (r2,) = resultados_json(c.llm.chamadas[2].mensagens[-2])
     assert "Quer conferir o iPhone 17 Pro?" in r1["objetivo"]
     assert "Aceita a cor Azul?" in r2["objetivo"]
 
@@ -208,7 +208,7 @@ async def test_sem_pergunta_pede_a_reescrita_e_se_falhar_nada_e_colado() -> None
     await c.turno(PRIMEIRA_FALA)
 
     assert len(c.llm.chamadas) == 2
-    nota = _texto(c.llm.chamadas[1].mensagens[-1])
+    nota = _texto(c.llm.chamadas[1].mensagens[-2])
     assert 'sobre isto: "Como posso te chamar?"' in nota
     assert ("reescrita_pedida", {"faltas": ["objetivo"]}) in _eventos(c)
     assert c.canal.textos == [SO_FATOS]  # nada colado
@@ -248,7 +248,7 @@ async def test_pergunta_onde_o_objetivo_proibe_pede_reescrita_e_grava_o_evento()
     )
     await c.turno("se nao der desconto eu vou embora")
 
-    nota = _texto(c.llm.chamadas[1].mensagens[-1])
+    nota = _texto(c.llm.chamadas[1].mensagens[-2])
     assert "nenhuma pergunta" in nota
     assert c.canal.textos == [com_pergunta]
     assert ("objetivo_nao_cumprido", {"falta": "pergunta_proibida"}) in _eventos(c)
@@ -367,7 +367,7 @@ async def test_so_a_marca_pergunta_o_uso_e_o_orcamento_volta_no_turno_seguinte()
     )
     await c.turno("quero um iphone")
 
-    (r1,) = resultados_json(c.llm.chamadas[1].mensagens[-1])
+    (r1,) = resultados_json(c.llm.chamadas[1].mensagens[-2])
     assert "saber para que o cliente vai usar" in r1["objetivo"]
     depois = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert depois.uso_perguntado is True
@@ -375,7 +375,7 @@ async def test_so_a_marca_pergunta_o_uso_e_o_orcamento_volta_no_turno_seguinte()
 
     await c.turno("trabalho")
 
-    (r2,) = resultados_json(c.llm.chamadas[3].mensagens[-1])
+    (r2,) = resultados_json(c.llm.chamadas[3].mensagens[-2])
     assert "saber quanto o cliente pretende investir" in r2["objetivo"]
     final = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert final.passo_adiado is None

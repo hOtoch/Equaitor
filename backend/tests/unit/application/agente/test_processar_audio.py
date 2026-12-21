@@ -99,8 +99,8 @@ async def test_falha_fica_na_transcricao_para_o_proximo_turno() -> None:
     await c.caso(c.conversa_id)
     await c.turno("quero iphone 16")
     papeis = [m.papel for m in c.llm.chamadas[0].mensagens]
-    assert papeis[:2] == ["user", "assistant"]
-    msg_assistente = c.llm.chamadas[0].mensagens[1].blocos[0]
+    assert papeis[:3] == ["user", "system", "assistant"]  # a linha do dia (spec 070) vem no meio
+    msg_assistente = c.llm.chamadas[0].mensagens[2].blocos[0]
     assert isinstance(msg_assistente, BlocoTexto) and msg_assistente.texto == MENSAGEM_PEDIR_TEXTO
 
 

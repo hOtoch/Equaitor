@@ -51,7 +51,7 @@ async def _cenario(*roteiro: RespostaRoteirizada) -> Cenario:
 
 
 def _nota(c: Cenario, chamada_n: int) -> str:
-    m: MensagemLLM = c.llm.chamadas[chamada_n].mensagens[-1]
+    m: MensagemLLM = c.llm.chamadas[chamada_n].mensagens[-2]  # [-1] e o estado do turno
     return "\n".join(b.texto for b in m.blocos if isinstance(b, BlocoTexto))
 
 
@@ -74,7 +74,7 @@ async def test_pedido_de_desconto_sem_ferramenta_vira_reescrita_com_liberar_desc
     assert c.canal.textos == ["Consegui um desconto para você. Fechamos assim?"]
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.desconto.liberado.valor > 0
-    assert resultados_json(c.llm.chamadas[2].mensagens[-1])[0]["texto_pronto"]
+    assert resultados_json(c.llm.chamadas[2].mensagens[-2])[0]["texto_pronto"]
     assert ("reescrita_pedida", {"faltas": ["desconto_pedido"]}) in [
         (e.tipo, e.payload) for e in c.eventos.registrados
     ]

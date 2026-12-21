@@ -32,7 +32,12 @@ from app.application.agente.estado import EstadoAtendimento, elogio_ja_feito, fa
 from app.application.agente.ferramentas import CatalogoFerramentas
 from app.application.agente.imagem import anexar_imagens
 from app.application.agente.pergunta_pagamento import rotulos_ao_cliente
-from app.application.agente.prompt import marcas_do_estoque, mensagem_estado, montar_sistema
+from app.application.agente.prompt import (
+    linha_do_dia,
+    marcas_do_estoque,
+    mensagem_estado,
+    montar_sistema,
+)
 from app.application.agente.regras_equipe import LeitorRegrasEquipe, ler_regras
 from app.application.agente.repositorio import RepositorioAtendimento
 from app.application.agente.texto_resposta import (
@@ -417,6 +422,14 @@ class _Turno:
         entregue trata; None sem pergunta reconhecida. Vai para o rastro."""
         self._objetivo: Objetivo | None = None
         """O objetivo do turno em vigor: recalculado depois de cada ferramenta (spec 052)."""
+        self._notas: tuple[str, ...] = ()
+        """As notas dos ganchos `antes` do turno (spec 070: o estado e montado a cada chamada)."""
+        self._elogio_ja_feito = False
+        """Se a IA ja elogiou o aparelho confirmado NO INICIO do turno: `confirmar_item` marca o
+        elogio na hora, e o estado do resto do turno nao pode dizer "ja elogiou" no turno em que
+        ela deve elogiar (spec 026; spec 070 remonta o estado a cada chamada)."""
+        self._hora: _HoraDoTurno | None = None
+        """A hora, a situacao e a saudacao do inicio do turno (spec 070)."""
         """O texto (ja limpo) e a mensagem da IA que falharam num verificador, enquanto a
         reescrita esta em andamento; e o fallback se ela falhar. So em memoria, nunca na
         transcricao."""
@@ -726,6 +739,56 @@ class _Turno:
             return False
         return True
 
+    def _estado_msg(self) -> MensagemLLM:
+        """Spec 070: a mensagem de estado, montada a CADA chamada ao LLM com o estado e o objetivo
+        em vigor (uma ferramenta pode ter mudado a ficha). Nunca vai para a transcricao: segue no
+        fim das mensagens enviadas, depois do prefixo gravado. As notas dos ganchos, a hora, a
+        situacao e a saudacao sao as do inicio do turno."""
+        c, estado, hora = self._c, self._estado, self._hora
+        objetivo = self._objetivo
+        assert hora is not None and objetivo is not None
+        liberado = estado.desconto.liberado
+        texto_estado = mensagem_estado(
+            estado.ficha,
+            hoje=c._hoje(),
+            estoque_consultado=estado.estoque_consultado,
+            proposta_apresentada=estado.proposta_apresentada,
+            desconto_liberado=_brl(liberado) if liberado > Dinheiro.zero() else None,
+            handoff_solicitado=estado.handoff_solicitado,
+            objetivo=texto_do_objetivo(objetivo),
+            acordo_fechado=estado.acordo is not None,
+            confirmacao_mostrada=estado.confirmacao is not None,
+            pedido_confirmado=estado.pedido_confirmado,
+            desconto_pedido_antes=estado.desconto_pedido_antes,
+            elogio_ja_feito=self._elogio_ja_feito,
+            notas=self._notas,
+            agora=hora.agora,
+            situacao=hora.situacao,
+            # a abertura enviada neste turno ja cumprimentou (spec 056, EQ-442)
+            saudacao=None if self._abertura_enviada else hora.saudacao,
+        )
+        return MensagemLLM("system", [BlocoTexto(texto_estado)])
+
+    async def _mensagens_do_turno(
+        self,
+        usuario: MensagemLLM,
+        gravadas: list[MensagemLLM],
+        depois_da_fala: list[MensagemLLM] | None = None,
+    ) -> list[MensagemLLM]:
+        """O que o turno acrescenta a transcricao antes de chamar o LLM (ou de responder direto):
+        a fala do cliente, o que veio depois dela e, quando o dia mudou, a linha do dia (spec 070).
+        A linha vai ANTES da fala; so a 1a mensagem da conversa leva a linha depois dela (a API
+        nao garante `system` como 1a mensagem). Marca `dia_marcado` no estado."""
+        hoje = self._c._hoje()
+        depois = depois_da_fala or []
+        if self._estado.dia_marcado == hoje:
+            return [usuario, *depois]
+        await self._aplicar_estado(replace(self._estado, dia_marcado=hoje))
+        linha = MensagemLLM("system", [BlocoTexto(linha_do_dia(hoje))])
+        if not gravadas:
+            return [usuario, linha, *depois]
+        return [linha, usuario, *depois]
+
     async def _conversar(self, entradas: list[EntradaConversa], ate: CursorEntrada) -> None:
         c, conversa = self._c, self._conversa
         loja_id, lead_id = conversa.loja_id, conversa.lead_id
@@ -765,37 +828,12 @@ class _Turno:
         antes_do_llm: list[MensagemLLM] = []
         if mensagem_antes is not None:
             antes_do_llm = await self._enviar_antes(mensagem_antes)
-        hora = await self._hora_do_turno(entradas)
-        objetivo = self._decidir()
-        liberado = self._estado.desconto.liberado
-        estado_msg = MensagemLLM(
-            "system",
-            [
-                BlocoTexto(
-                    mensagem_estado(
-                        self._estado.ficha,
-                        hoje=c._hoje(),
-                        estoque_consultado=self._estado.estoque_consultado,
-                        proposta_apresentada=self._estado.proposta_apresentada,
-                        desconto_liberado=_brl(liberado) if liberado > Dinheiro.zero() else None,
-                        handoff_solicitado=self._estado.handoff_solicitado,
-                        objetivo=texto_do_objetivo(objetivo),
-                        acordo_fechado=self._estado.acordo is not None,
-                        confirmacao_mostrada=self._estado.confirmacao is not None,
-                        pedido_confirmado=self._estado.pedido_confirmado,
-                        desconto_pedido_antes=self._estado.desconto_pedido_antes,
-                        elogio_ja_feito=elogio_ja_feito(self._estado),
-                        notas=notas,
-                        agora=hora.agora,
-                        situacao=hora.situacao,
-                        # a abertura enviada neste turno ja cumprimentou (spec 056, EQ-442)
-                        saudacao=None if self._abertura_enviada else hora.saudacao,
-                    )
-                )
-            ],
-        )
+        self._notas = notas
+        self._hora = await self._hora_do_turno(entradas)
+        self._elogio_ja_feito = elogio_ja_feito(self._estado)
+        self._decidir()
         antigas = await c._transcricao.listar(conversa.conversa_id)
-        novas = [usuario, *antes_do_llm, estado_msg]
+        novas = await self._mensagens_do_turno(usuario, antigas, antes_do_llm)
         await c._transcricao.acrescentar(conversa.conversa_id, novas, consumido_ate=ate)
         self._historico = [*antigas, *novas]
 
@@ -1045,8 +1083,11 @@ class _Turno:
         relogio = self._c._relogio
         inicio = relogio.agora() if relogio else None
         gasto: float | None = None
+        estado_msg = self._estado_msg()
         try:
-            resposta = await self._c._llm.responder(sistema, self._historico, definicoes)
+            resposta = await self._c._llm.responder(
+                sistema, [*self._historico, estado_msg], definicoes
+            )
         finally:
             if relogio is not None and inicio is not None:
                 gasto = relogio.agora() - inicio
@@ -1060,6 +1101,9 @@ class _Turno:
                 "cache_leitura": uso.cache_leitura,
                 "cache_escrita": uso.cache_escrita,
                 "latencia_ms": None if gasto is None else _ms(gasto),
+                "estado_lido": "\n\n".join(
+                    b.texto for b in estado_msg.blocos if isinstance(b, BlocoTexto)
+                ),
             }
         )
         return resposta
@@ -1176,9 +1220,11 @@ class _Turno:
     async def _resposta_direta(self, usuario: MensagemLLM, texto: str, ate: CursorEntrada) -> None:
         """O codigo responde sem LLM (audio sem transcricao, resposta direta de um gancho)."""
         texto = sem_emoji_se_proibido(texto, self._voz)
+        gravadas = await self._c._transcricao.listar(self._conversa.conversa_id)
+        fala = await self._mensagens_do_turno(usuario, gravadas)
         await self._c._transcricao.acrescentar(
             self._conversa.conversa_id,
-            [usuario, MensagemLLM("assistant", [BlocoTexto(texto)])],
+            [*fala, MensagemLLM("assistant", [BlocoTexto(texto)])],
             consumido_ate=ate,
         )
         await self._responder(texto)

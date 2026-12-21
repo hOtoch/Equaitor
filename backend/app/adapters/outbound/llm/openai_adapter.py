@@ -132,11 +132,13 @@ def _argumentos(bruto: Any) -> dict[str, Any]:
 def _fala_do_cliente_por_ultimo(mensagens: list[MensagemLLM]) -> list[MensagemLLM]:
     """Poe a mensagem `system` que segue uma fala do cliente ANTES dela.
 
-    O orquestrador grava `[usuario, estado]` a cada turno, e o estado e montado antes de o modelo
-    ler a fala. Com o estado por ultimo, os modelos da OpenAI seguem a "proxima pergunta" dele e
-    ignoram o que o cliente acabou de dizer. Uma fala com resultados de ferramenta nao se move:
-    eles precisam vir logo depois das chamadas do assistant. A troca e deterministica, entao o
-    prefixo cacheado do historico nao muda de um turno para o outro.
+    O orquestrador manda o estado do turno (`system`) depois do historico, a cada chamada (spec
+    070; ele nao e mais gravado na transcricao), e o estado e montado antes de o modelo ler a fala.
+    Com o estado por ultimo, os modelos da OpenAI seguem a "proxima pergunta" dele e ignoram o que
+    o cliente acabou de dizer. Uma fala com resultados de ferramenta nao se move: eles precisam
+    vir logo depois das chamadas do assistant (nas chamadas seguintes do turno o estado fica no
+    fim). A troca e deterministica, entao o prefixo cacheado do historico nao muda de um turno
+    para o outro.
     """
     saida = list(mensagens)
     for i in range(len(saida) - 1):

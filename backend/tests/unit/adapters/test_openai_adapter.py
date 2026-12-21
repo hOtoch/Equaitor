@@ -241,6 +241,37 @@ async def test_estado_que_segue_a_fala_do_cliente_vai_antes_dela() -> None:
     ]
 
 
+async def test_estado_no_fim() -> None:
+    """Spec 070: o estado do turno (system) nao e gravado; chega depois de tudo a cada chamada.
+    O prefixo gravado e o mesmo entre as chamadas; na 1a chamada do turno o estado fica antes da
+    fala do cliente (a regra de sempre), nas seguintes fica no fim, depois do resultado."""
+    g = Gravador(resposta_ok(), resposta_ok())
+    base = [usuario("oi"), MensagemLLM("assistant", [BlocoTexto("Oi! Qual aparelho?")])]
+    fala = usuario("iPhone 15")
+    ferramenta = [
+        MensagemLLM("assistant", [ChamadaFerramenta("c", "consultar_estoque", {})]),
+        MensagemLLM("user", [ResultadoFerramenta("c", "ok")]),
+    ]
+    llm = adaptador(g)
+    await llm.responder(["s"], [*base, fala, MensagemLLM("system", [BlocoTexto("estado 1")])], [])
+    await llm.responder(
+        ["s"], [*base, fala, *ferramenta, MensagemLLM("system", [BlocoTexto("estado 2")])], []
+    )
+
+    primeira, segunda = g.corpo(0)["messages"][2:], g.corpo(1)["messages"][2:]
+    assert [m["role"] for m in primeira] == ["user", "assistant", "system", "user"]
+    assert primeira[:2] == segunda[:2]  # o prefixo gravado e o mesmo
+    assert [m["role"] for m in segunda] == [
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+        "tool",
+        "system",
+    ]
+    assert segunda[-1] == {"role": "system", "content": "estado 2"}
+
+
 async def test_estado_nao_separa_chamada_de_ferramenta_do_resultado() -> None:
     g = Gravador(resposta_ok())
     historico = [

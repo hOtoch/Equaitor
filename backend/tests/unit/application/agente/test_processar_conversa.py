@@ -65,7 +65,13 @@ def _roteiro_completo() -> list[Any]:
 
 
 def _estado_msg(msgs: list[MensagemLLM]) -> list[MensagemLLM]:
-    return [m for m in msgs if m.papel == "system"]
+    return [
+        m
+        for m in msgs
+        if m.papel == "system"
+        and isinstance(m.blocos[0], BlocoTexto)
+        and m.blocos[0].texto.startswith("ESTADO DO ATENDIMENTO")
+    ]
 
 
 async def test_fluxo_completo_etapas_canal_e_transcricao_por_acrescimo() -> None:
@@ -95,11 +101,11 @@ async def test_fluxo_completo_etapas_canal_e_transcricao_por_acrescimo() -> None
     # cada request e a reproducao exata do anterior mais mensagens novas (so acrescimo)
     anteriores: list[MensagemLLM] = []
     for chamada_recebida in c.llm.chamadas:
-        msgs = chamada_recebida.mensagens
+        msgs = chamada_recebida.mensagens[:-1]  # sem o estado do fim (spec 070: nao e gravado)
         assert msgs[: len(anteriores)] == anteriores
         anteriores = msgs
     # os `bruto` (thinking + assinatura) reaparecem intactos nos requests seguintes
-    ultimo = c.llm.chamadas[-1].mensagens
+    ultimo = c.llm.chamadas[-1].mensagens[:-1]  # sem o estado do fim (spec 070)
     brutos = [m.bruto for m in ultimo if m.papel == "assistant"]
     assert brutos and all(b is not None and b[0]["type"] == "thinking" for b in brutos)
     assert brutos[0] == [
@@ -117,12 +123,12 @@ async def test_fluxo_completo_etapas_canal_e_transcricao_por_acrescimo() -> None
     assert final[: len(ultimo)] == ultimo
     assert final[-1].papel == "assistant"
 
-    # uma mensagem de estado por turno, gravada e nunca removida
-    estados = _estado_msg(final)
-    assert len(estados) == 4
-    assert all("ESTADO DO ATENDIMENTO" in e.blocos[0].texto for e in estados)  # type: ignore[union-attr]
-    assert "ESTADO DO ATENDIMENTO" in c.llm.chamadas[0].mensagens[-1].blocos[0].texto  # type: ignore[union-attr]
-    assert c.llm.chamadas[0].mensagens[-1].papel == "system"
+    # spec 070: o estado do turno nao e gravado; cada chamada recebe um so, no fim
+    assert _estado_msg(final) == []
+    for recebida in c.llm.chamadas:
+        assert len(_estado_msg(recebida.mensagens)) == 1
+        assert "ESTADO DO ATENDIMENTO" in recebida.mensagens[-1].blocos[0].texto  # type: ignore[union-attr]
+        assert recebida.mensagens[-1].papel == "system"
     # a ficha foi gravada
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.estoque_consultado and estado.ficha.interesse.capacidade is not None
@@ -132,14 +138,14 @@ async def test_fluxo_completo_etapas_canal_e_transcricao_por_acrescimo() -> None
     assert tipos.count("ferramenta") == 5
     assert tipos.count("llm_uso") == 4
     # o ultimo turno chamou calcular_proposta com ficha completa: trava liberada
-    r = resultados_json(c.llm.chamadas[-1].mensagens[-1])[0]
+    r = resultados_json(c.llm.chamadas[-1].mensagens[-2])[0]
     assert r["bloqueado"] is False
 
 
 async def test_ferramentas_da_mesma_resposta_voltam_numa_unica_mensagem_user() -> None:
     c = await criar_cenario(_roteiro_completo()[:2])
     await c.turno("oi, quero um iphone 16 128")
-    segunda = c.llm.chamadas[1].mensagens
+    segunda = c.llm.chamadas[1].mensagens[:-1]  # sem o estado do fim (spec 070)
     ultimo = segunda[-1]
     assert ultimo.papel == "user"
     assert [b.id_chamada for b in ultimo.blocos if isinstance(b, ResultadoFerramenta)] == [
@@ -157,7 +163,7 @@ async def test_preco_antecipado_e_bloqueado_e_nenhum_valor_sai_pelo_canal() -> N
         ]
     )
     await c.turno("quanto custa o iphone 16?")
-    resultado = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
+    resultado = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
     assert resultado["bloqueado"] is True
     assert c.etapa() is Etapa.NOVO_CONTATO
     assert all("R$" not in t for t in c.canal.textos)
@@ -197,7 +203,7 @@ async def test_sem_troca_presumido_e_recusado_e_depois_da_pergunta_vale() -> Non
         ]
     )
     await c.turno("o seminovo")
-    resultado = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
+    resultado = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
     assert "não presuma" in resultado["erro"]
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha.tem_troca is None
@@ -225,7 +231,7 @@ async def test_troca_presumida_e_recusada_e_a_resposta_marca_o_que_foi_perguntad
         ]
     )
     await c.turno("quero o cinza")
-    resultado = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
+    resultado = resultados_json(c.llm.chamadas[1].mensagens[-2])[0]
     assert "não presuma" in resultado["erro"]
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha.tem_troca is None
@@ -303,7 +309,8 @@ async def test_duas_mensagens_antes_do_processamento_viram_um_turno() -> None:
     c.cliente_diz("quero um iphone 16")
     await c.caso(c.conversa_id)
     msgs = c.llm.chamadas[0].mensagens
-    assert [m.papel for m in msgs] == ["user", "system"]
+    # a fala (as duas mensagens juntas), a linha do dia (1a mensagem da conversa) e o estado
+    assert [m.papel for m in msgs] == ["user", "system", "system"]
     assert [b.texto for b in msgs[0].blocos if isinstance(b, BlocoTexto)] == [
         "oi",
         "quero um iphone 16",
@@ -324,7 +331,7 @@ async def test_erro_inesperado_de_ferramenta_vira_tool_result_de_erro_e_segue() 
         catalogo=Quebrado(),
     )
     await c.turno("quero iphone 16")
-    bloco = c.llm.chamadas[1].mensagens[-1].blocos[0]
+    bloco = c.llm.chamadas[1].mensagens[-2].blocos[0]
     assert isinstance(bloco, ResultadoFerramenta) and bloco.erro
     assert "boom" not in bloco.conteudo
     assert c.canal.textos == ["Tive um probleminha, pode repetir?"]

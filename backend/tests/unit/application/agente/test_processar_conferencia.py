@@ -79,7 +79,7 @@ async def test_troca_presumida_na_cadeia_padrao_pede_reescrita_e_a_2a_versao_sai
     await c.turno("ola")
 
     assert len(c.llm.chamadas) == 2
-    nota = _texto(c.llm.chamadas[1].mensagens[-1])
+    nota = _texto(c.llm.chamadas[1].mensagens[-2])
     assert nota.startswith("[Sistema]") and "troca" in nota
     assert ("reescrita_pedida", {"faltas": ["troca_presumida"]}) in _eventos(c)
     assert c.canal.textos == [SEM_A_TROCA]
@@ -116,7 +116,7 @@ async def test_pergunta_repetida_pede_reescrita() -> None:
     await c.turno("passa a visão")
 
     assert ("reescrita_pedida", {"faltas": ["repeticao"]}) in _eventos(c)
-    nota = _texto(c.llm.chamadas[1].mensagens[-1])
+    nota = _texto(c.llm.chamadas[1].mensagens[-2])
     assert "capacidade" in nota
     assert c.canal.textos == [SEM_PERGUNTA_REPETIDA]
     assert "conferencia_nao_cumprida" not in c.tipos_de_evento()

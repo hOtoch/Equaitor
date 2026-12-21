@@ -229,6 +229,41 @@ def test_chamadas_ao_llm_com_tokens_cache_latencia_e_custo() -> None:
     assert Decimal(dados["custo_usd"]) == esperado
 
 
+def test_estado_lido_vai_em_cada_chamada() -> None:
+    """Spec 070: o texto do estado que a IA leu em cada chamada, na ordem; sem ele, None."""
+    chamadas = (
+        {"modelo": "m", "estado_lido": "ESTADO DO ATENDIMENTO\nprimeiro"},
+        {"modelo": "m", "estado_lido": "ESTADO DO ATENDIMENTO\nsegundo"},
+        {"modelo": "m"},
+    )
+    dados = montar_dados(_resumo(chamadas_llm=chamadas))
+    assert [c["estado_lido"] for c in dados["chamadas_llm"]] == [
+        "ESTADO DO ATENDIMENTO\nprimeiro",
+        "ESTADO DO ATENDIMENTO\nsegundo",
+        None,
+    ]
+
+
+def test_estado_lido_truncado() -> None:
+    """O estado lido e cortado pelo mesmo limite e no mesmo formato das ferramentas."""
+    grande = "ESTADO DO ATENDIMENTO\n" + "x" * 3000
+    dados = montar_dados(
+        _resumo(chamadas_llm=({"modelo": "m", "estado_lido": grande},)), limite_saida_bytes=1000
+    )
+    lido = dados["chamadas_llm"][0]["estado_lido"]
+    assert lido["truncado"] is True
+    assert lido["tamanho_bytes"] > 1000
+    assert "ESTADO DO ATENDIMENTO" in lido["previa"]
+    assert len(lido["previa"].encode()) <= 1000
+
+
+def test_estado_lido_nao_vaza_cartao() -> None:
+    dados = montar_dados(
+        _resumo(chamadas_llm=({"modelo": "m", "estado_lido": f"pagou com {CARTAO}"},))
+    )
+    assert "4111" not in dados["chamadas_llm"][0]["estado_lido"]
+
+
 def test_sem_modelo_com_preco_o_custo_da_rodada_e_nulo() -> None:
     assert montar_dados(_resumo())["custo_usd"] is None
 

@@ -1165,3 +1165,13 @@ def test_pergunta_da_data_vem_antes_da_troca_no_estado() -> None:
     )
     bloco = _bloco_objetivo(estado(ficha)).lower()
     assert "comprar" in bloco and "troca" not in bloco
+
+
+def test_linha_do_dia() -> None:
+    from datetime import date
+
+    from app.application.agente.prompt import linha_do_dia
+
+    assert linha_do_dia(date(2026, 12, 18)) == "Mensagens de 18/12 (sexta-feira)"
+    assert linha_do_dia(date(2026, 12, 19)) == "Mensagens de 19/12 (sábado)"
+    assert linha_do_dia(date(2027, 1, 3)) == "Mensagens de 03/01 (domingo)"

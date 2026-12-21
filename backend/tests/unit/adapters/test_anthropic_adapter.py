@@ -189,6 +189,24 @@ async def test_cache_incremental_no_ultimo_bloco_da_ultima_mensagem_do_usuario()
     assert msgs[3] == {"role": "system", "content": "estado do atendimento"}
 
 
+async def test_estado_no_fim_fora_do_cache() -> None:
+    """Spec 070: o estado do turno (system) e montado a cada chamada e vai depois de tudo. O
+    breakpoint continua na ultima fala (`user`), entao o prefixo gravado e identico entre
+    chamadas (mesmo com o estado diferente) e so o estado vai sem cache."""
+    api = ApiFalsa(resposta_ok(), resposta_ok())
+    historico = [usuario("oi"), MensagemLLM("assistant", [BlocoTexto("ola")]), usuario("tem o 16?")]
+    llm = montar(api)
+    await llm.responder(["s"], [*historico, MensagemLLM("system", [BlocoTexto("estado A")])], [])
+    await llm.responder(["s"], [*historico, MensagemLLM("system", [BlocoTexto("estado B")])], [])
+
+    primeiro, segundo = api.corpo(0)["messages"], api.corpo(1)["messages"]
+    assert primeiro[:-1] == segundo[:-1]  # o prefixo gravado nao muda com o estado
+    assert primeiro[-1] == {"role": "system", "content": "estado A"}
+    assert segundo[-1] == {"role": "system", "content": "estado B"}
+    assert primeiro[2]["content"][-1]["cache_control"] == {"type": "ephemeral"}
+    assert all("cache_control" not in str(m) for m in (primeiro[-1], segundo[-1]))
+
+
 async def test_cache_incremental_nao_altera_as_mensagens_de_entrada() -> None:
     api = ApiFalsa(resposta_ok(), resposta_ok())
     mensagens = [usuario("oi")]

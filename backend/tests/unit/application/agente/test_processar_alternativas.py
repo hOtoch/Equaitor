@@ -137,7 +137,7 @@ async def test_troca_antes_do_preco_pede_uma_reescrita() -> None:
     await c.turno("quero o iphone 16")
 
     assert len(c.llm.chamadas) == 2
-    nota = _texto(c.llm.chamadas[1].mensagens[-1])
+    nota = _texto(c.llm.chamadas[1].mensagens[-2])
     assert "sobre a troca" in nota and "ainda não é a hora" in nota
     assert ("reescrita_pedida", {"faltas": ["objetivo"]}) in _eventos(c)
     assert c.canal.textos == [PERGUNTA_DA_CAPACIDADE]
