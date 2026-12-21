@@ -185,7 +185,7 @@ async def test_o_resultado_da_ferramenta_na_avaliacao_aberta_nao_tem_texto_pront
     c = await _cenario()
     await c.turno("Um iphone 11")
     await c.turno("256gb")
-    ferramenta = resultados_json(c.llm.chamadas[3].mensagens[-1])[0]
+    ferramenta = resultados_json(c.llm.chamadas[3].mensagens[-2])[0]
     est = ferramenta["estimativa_troca"]
     assert est["maximo_sem_avarias"] == VALOR_TROCA
     assert "texto_pronto" not in est

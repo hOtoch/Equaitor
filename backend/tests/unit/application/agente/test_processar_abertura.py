@@ -122,7 +122,8 @@ async def test_primeira_mensagem_sem_nome_sai_so_a_abertura(ritmo: Ritmo) -> Non
     assert estado.nome_perguntado is True
     assert estado.ultima_resposta_ia == _SEM_NOME
     transcrito = await c.transcricao.listar(c.conversa_id)
-    assert [m.papel for m in transcrito] == ["user", "assistant"]
+    # a linha do dia (spec 070) entra depois da 1a fala da conversa
+    assert [m.papel for m in transcrito] == ["user", "system", "assistant"]
     assert _texto(transcrito[-1]) == _SEM_NOME
 
 

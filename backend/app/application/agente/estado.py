@@ -95,6 +95,9 @@ class EstadoAtendimento:
     retirada: dict[str, Any] | None = None
     fotos_enviadas: tuple[str, ...] = ()
     """SKUs cujas fotos ja foram enviadas ao cliente."""
+    dia_marcado: date | None = None
+    """Spec 070: o dia da ultima linha do dia gravada na transcricao (`prompt.linha_do_dia`);
+    None = nenhuma ainda (estado antigo): o proximo turno grava."""
     data_retorno: date | None = None
     motivo_retorno: str | None = None
     decisor: str | None = None
@@ -231,6 +234,7 @@ class EstadoAtendimento:
             "upgrade_oferecido": self.upgrade_oferecido,
             "retirada": self.retirada,
             "fotos_enviadas": list(self.fotos_enviadas),
+            "dia_marcado": None if self.dia_marcado is None else self.dia_marcado.isoformat(),
             "data_retorno": None if self.data_retorno is None else self.data_retorno.isoformat(),
             "motivo_retorno": self.motivo_retorno,
             "decisor": self.decisor,
@@ -307,6 +311,7 @@ class EstadoAtendimento:
             upgrade_oferecido=bool(dados.get("upgrade_oferecido", False)),
             retirada=dados.get("retirada"),
             fotos_enviadas=tuple(dados.get("fotos_enviadas") or ()),
+            dia_marcado=_data_de_str(dados.get("dia_marcado")),
             data_retorno=_data_de_str(dados.get("data_retorno")),
             motivo_retorno=dados.get("motivo_retorno"),
             decisor=dados.get("decisor"),

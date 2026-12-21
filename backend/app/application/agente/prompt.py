@@ -354,6 +354,12 @@ def _linhas_relogio(
     return linhas
 
 
+def linha_do_dia(dia: date) -> str:
+    """Spec 070: a linha curta que marca o dia na transcricao ("Mensagens de 19/12 (sexta-feira)").
+    O estado do turno nao e mais gravado, entao e ela que mostra a IA quando o dia mudou."""
+    return f"Mensagens de {dia:%d/%m} ({_DIAS_SEMANA[dia.weekday()]})"
+
+
 def mensagem_estado(
     ficha: Ficha,
     *,

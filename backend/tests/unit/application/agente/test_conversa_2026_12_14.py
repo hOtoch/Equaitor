@@ -59,7 +59,7 @@ REESCRITA_T1 = (
 
 def _chamadas(c: Cenario, rodada: int) -> list[dict[str, Any]]:
     """Resultados das ferramentas da `rodada` (indice da chamada ao LLM que as recebeu)."""
-    return resultados_json(c.llm.chamadas[rodada].mensagens[-1])
+    return resultados_json(c.llm.chamadas[rodada].mensagens[-2])  # [-1] e o estado do turno
 
 
 async def _cenario(roteiro: list[Roteiro]) -> Cenario:
@@ -109,7 +109,7 @@ async def _conversa() -> Cenario:
 
 
 def _texto_pronto(msgs: list[Any]) -> str:
-    achados = [frase_do_preco(r) for r in resultados_json(msgs[-1]) if r.get("status") == "preco"]
+    achados = [frase_do_preco(r) for r in resultados_json(msgs[-2]) if r.get("status") == "preco"]
     # spec 065: a IA escreve a frase do preco com os dados; a pergunta e a do objetivo
     return (
         "Beleza, compra prevista pra amanhã. "
@@ -182,7 +182,7 @@ async def test_resposta_errada_do_turno_1_com_duas_perguntas_pede_reescrita() ->
 
     assert len(c.llm.chamadas) == 2
     assert c.canal.textos == [REESCRITA_T1]
-    nota = c.llm.chamadas[1].mensagens[-1]
+    nota = c.llm.chamadas[1].mensagens[-2]
     assert nota.papel == "user"
     faltas = [e.payload["faltas"] for e in c.eventos.registrados if e.tipo == "reescrita_pedida"]
     assert any("uma_pergunta" in f for f in faltas), faltas

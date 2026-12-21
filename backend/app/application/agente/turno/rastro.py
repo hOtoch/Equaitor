@@ -123,7 +123,7 @@ def _mudancas_de_estado(
     ]
 
 
-def _chamada_llm(c: dict[str, Any]) -> tuple[dict[str, Any], Decimal | None]:
+def _chamada_llm(c: dict[str, Any], limite: int) -> tuple[dict[str, Any], Decimal | None]:
     custo = custo_usd(
         str(c.get("modelo")),
         int(c.get("entrada") or 0),
@@ -139,6 +139,10 @@ def _chamada_llm(c: dict[str, Any]) -> tuple[dict[str, Any], Decimal | None]:
         "cache_escrita": c.get("cache_escrita"),
         "latencia_ms": c.get("latencia_ms"),
         "custo_usd": None if custo is None else str(custo),
+        # spec 070: o estado que a IA leu nesta chamada (cortado como a saida das ferramentas)
+        "estado_lido": (
+            None if c.get("estado_lido") is None else _truncar(c["estado_lido"], limite)[0]
+        ),
     }
     return item, custo
 
@@ -164,7 +168,7 @@ def montar_dados(
     chamadas: list[dict[str, Any]] = []
     custos: list[Decimal] = []
     for c in resumo.chamadas_llm:
-        item, custo = _chamada_llm(c)
+        item, custo = _chamada_llm(c, limite_saida_bytes)
         chamadas.append(item)
         if custo is not None:
             custos.append(custo)

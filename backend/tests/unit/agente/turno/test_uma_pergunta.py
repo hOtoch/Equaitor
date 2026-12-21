@@ -147,9 +147,9 @@ async def test_turno_duas_perguntas_levam_a_uma_reescrita() -> None:
 
     assert len(c.llm.chamadas) == 2
     assert c.canal.textos == [UMA]
-    nota = c.llm.chamadas[1].mensagens[-1]
+    nota = c.llm.chamadas[1].mensagens[-2]
     assert nota.papel == "user" and _texto_da(nota).startswith("[Sistema]")
-    rascunho = c.llm.chamadas[1].mensagens[-2]
+    rascunho = c.llm.chamadas[1].mensagens[-3]
     assert rascunho.papel == "assistant" and _texto_da(rascunho) == DUAS  # inteiro, sem corte
     assert ("reescrita_pedida", {"faltas": ["uma_pergunta"]}) in _eventos(c)
     assert "uma_pergunta" not in _tipos_corrigidos(c)
