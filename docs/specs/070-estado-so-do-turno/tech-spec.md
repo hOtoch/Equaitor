@@ -35,7 +35,7 @@ dia_marcado: date | None = None   # o dia da última linha do dia gravada; para_
 
 **Rastro.** Cada item de `chamadas_llm` (o JSON de `turno/rastro.py::montar_dados`) ganha `"estado_lido": str | None`:
 - é o texto exato da mensagem de estado enviada naquela chamada;
-- é truncado pelo mesmo limite das ferramentas (`limite_saida_bytes`), com o mesmo formato de corte;
+- é cortado pelo mesmo limite das ferramentas (`limite_saida_bytes`), mas continua texto: o corte termina com `[... cortado: N bytes]` (o formato de dicionário das ferramentas quebraria o `str` do schema);
 - rastro antigo não tem a chave.
 
 **API.** `ChamadaLLMRastroSchema.estado_lido: str | None = None`. Este é o contrato do painel: a T2 o usa sem depender da T1, porque o valor ausente vira `None`.
@@ -100,6 +100,7 @@ dia_marcado: date | None = None   # o dia da última linha do dia gravada; para_
   - O `scripts/custos.py --relatorios` compara tokens de entrada, cache lido e escrito e custo por conversa. As conversas reais variam de tamanho, por isso a comparação é por turno.
 - **Estado montado a cada chamada** (e não uma vez por turno). Motivo: o objetivo em vigor já é recalculado depois de cada ferramenta (`self._objetivo`, spec 052), e o verificador do fim usa esse objetivo. Um estado fixo no fim, depois dos resultados das ferramentas, contradiria o objetivo novo que elas trazem.
   - As notas dos ganchos, a hora e a saudação continuam as do início do turno.
+  - O lembrete do elogio (`elogio_ja_feito`) também fica o do início do turno. O `confirmar_item` grava o elogio na hora, e a chamada seguinte diria "não elogie de novo" justo no turno em que a IA deve elogiar (spec 026).
   - A saudação continua `None` quando a abertura foi enviada.
 - **Conversas que já existiam.** Os estados antigos ficam no meio do histórico e o atual vai no fim. Não é preciso detectar o formato. O prefixo cacheado delas não muda, porque nada é removido.
 - **Linha do dia depois da 1ª fala.** Evita mandar `system` como 1ª mensagem à API. Hoje isso só pode acontecer na retomada de uma conversa vazia, e não está garantido pela API.
@@ -118,3 +119,4 @@ dia_marcado: date | None = None   # o dia da última linha do dia gravada; para_
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial |
+| 2026-12-21 | Ajustes da onda 1: o elogio fica o do início do turno (EQ-537); o `estado_lido` cortado continua texto (correção na integração) |

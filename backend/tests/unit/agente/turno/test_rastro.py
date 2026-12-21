@@ -245,16 +245,18 @@ def test_estado_lido_vai_em_cada_chamada() -> None:
 
 
 def test_estado_lido_truncado() -> None:
-    """O estado lido e cortado pelo mesmo limite e no mesmo formato das ferramentas."""
+    """O estado lido e cortado pelo mesmo limite das ferramentas, mas continua texto (o schema da
+    API e o painel leem `str`), com o tamanho original no fim."""
     grande = "ESTADO DO ATENDIMENTO\n" + "x" * 3000
     dados = montar_dados(
         _resumo(chamadas_llm=({"modelo": "m", "estado_lido": grande},)), limite_saida_bytes=1000
     )
     lido = dados["chamadas_llm"][0]["estado_lido"]
-    assert lido["truncado"] is True
-    assert lido["tamanho_bytes"] > 1000
-    assert "ESTADO DO ATENDIMENTO" in lido["previa"]
-    assert len(lido["previa"].encode()) <= 1000
+    assert isinstance(lido, str)
+    assert lido.startswith("ESTADO DO ATENDIMENTO")
+    corpo, rodape = lido.rsplit("\n", 1)
+    assert len(corpo.encode()) <= 1000
+    assert rodape == f"[... cortado: {len(grande.encode())} bytes]"
 
 
 def test_estado_lido_nao_vaza_cartao() -> None:
