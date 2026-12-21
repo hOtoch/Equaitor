@@ -31,7 +31,7 @@ O cliente final no WhatsApp e no webchat, que recebe respostas mais coerentes. O
 1. O cliente manda uma mensagem.
 2. A conversa gravada recebe só a fala do cliente, as ferramentas que a IA chamou, os resultados e a resposta. O estado do atendimento não é gravado.
 3. Toda vez que a IA é chamada, o estado vai no fim, montado na hora. Se no meio do turno uma ferramenta grava a cor, a chamada seguinte já mostra a ficha com a cor e o objetivo atualizado.
-4. Quando o dia muda (e na primeira mensagem da conversa), entra na conversa gravada uma linha curta com a data, antes da fala do cliente. Exemplo: "Mensagens de 19/12 (sexta-feira)". Assim a IA sabe em que dia o cliente disse "amanhã eu passo aí".
+4. Quando o dia muda (e na primeira mensagem da conversa), entra na conversa gravada uma linha curta com a data, antes da fala do cliente (na primeira mensagem da conversa, logo depois dela). Exemplo: "Mensagens de 19/12 (sexta-feira)". Assim a IA sabe em que dia o cliente disse "amanhã eu passo aí".
 5. As conversas que já existem continuam com os estados antigos que estão gravados. Daqui em diante, elas também não ganham estado novo gravado.
 6. As outras instruções do sistema continuam gravadas como hoje, porque valem para a conversa e não vencem a cada turno: a retomada depois do horário da IA e a volta da conversa do vendedor para a IA.
 7. Para investigar erros, o texto do estado que a IA leu em cada chamada fica guardado no rastro do turno, fora da conversa que ela lê, pelo mesmo prazo do rastro.
@@ -41,7 +41,7 @@ O cliente final no WhatsApp e no webchat, que recebe respostas mais coerentes. O
 |---|---|
 | Conversa nova com 10 mensagens do cliente | A IA lê um estado só, no fim. A conversa gravada não tem nenhum estado |
 | No mesmo turno, a IA grava a cor e depois chama outra ferramenta | Na chamada seguinte, o estado já mostra a cor na ficha e o objetivo novo |
-| A conversa começa na sexta, 19/12, e o cliente volta no sábado, 20/12 | A conversa gravada tem "Mensagens de 19/12 (sexta-feira)" antes da 1ª fala e "Mensagens de 20/12 (sábado)" antes da fala de sábado |
+| A conversa começa na sexta, 19/12, e o cliente volta no sábado, 20/12 | A conversa gravada tem "Mensagens de 19/12 (sexta-feira)" logo depois da 1ª fala (a primeira da conversa) e "Mensagens de 20/12 (sábado)" antes da fala de sábado |
 | Duas mensagens do cliente no mesmo dia | Só a primeira do dia ganha a linha da data |
 | Conversa que começou antes da publicação | Os estados antigos continuam onde estão. Os turnos novos não gravam estado, e o atual vai no fim |
 | A IA retoma depois do horário, ou o vendedor devolve a conversa | A instrução continua gravada, como hoje |
@@ -78,5 +78,6 @@ O cliente final no WhatsApp e no webchat, que recebe respostas mais coerentes. O
 ## Histórico de revisões
 | Data | Mudança |
 |---|---|
+| 2026-12-21 | Revisão 1 do PR #508: na 1ª mensagem da conversa a linha do dia vem logo depois da fala (a API não garante `system` como 1ª mensagem), como a tech-spec já dizia |
 | 2026-12-21 | Implementada (EQ-483, PR em revisão) |
 | 2026-12-21 | Rascunho inicial. Decisões do dono: só conversas novas ficam limpas; linha da data quando o dia muda; rodada paga antes do merge para comparar o custo. Depois da explicação do que se perde, o dono pediu o estado de cada chamada no rastro do turno, para investigar erros |
