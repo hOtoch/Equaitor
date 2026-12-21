@@ -1,6 +1,6 @@
 # Tech-spec 073 — Cliente que quer ver o aparelho e fechar na loja
 
-- **Status:** aprovado em 2026-12-21
+- **Status:** aprovado em 2026-12-21 · implementada em 2026-12-21
 - **PRD:** [prd.md](prd.md)
 - **Formato:** tarefa com subtarefas ([EQ-559](https://otochpower.atlassian.net/browse/EQ-559)), 3 ondas
 - **Branch:** `task/073-visita-na-loja`
@@ -23,7 +23,7 @@ O código passa a reconhecer o pedido de visita e conduz a conversa até ela fic
 |---|---|---|
 | domain | `Visita`, `PeriodoVisita`, `validar_visita`, `momento_do_lembrete`, `texto_do_lembrete`; `quer_ver_na_loja`; `Passo.HORARIO_VISITA` e a regra no decisor; equivalentes da mesma marca primeiro | `domain/visita.py` (novo), `domain/intencoes.py`, `domain/proximo_passo.py`, `domain/catalogo.py` |
 | application (agente) | campos do estado; ferramenta `marcar_visita`; fato do kanban; aviso ao vendedor; gancho de entrada; situação do decisor | `agente/estado.py`, `agente/ferramentas/visita.py` (novo), `application/handoff.py`, `application/notificar_vendedor.py`, `agente/turno/visita.py` (novo), `agente/turno/objetivo.py` |
-| application + adapters + infra | caso de uso do lembrete, porta e adaptador SQL, cron do worker | `application/lembrete_visita.py` (novo), `adapters/outbound/sql/lembretes_visita.py` (novo), `infra/worker.py`, montagem do container |
+| application + adapters + infra | caso de uso do lembrete, porta e adaptador SQL, cron do worker | `application/lembrete_visita.py` (novo), `adapters/outbound/db/lembretes_visita.py` (novo), `infra/worker.py`, montagem do container |
 | eval | caso de próximo turno da conversa de 2026-12-21 | `evals/passo/casos/visita_na_loja_t4.json` |
 
 Sem migration: a visita fica em `estado.visita`, dentro de `fichas.dados` (jsonb). O cron segue o padrão do recontato, que já lê o estado do lead.
@@ -133,3 +133,4 @@ Nenhuma migration. `estado.visita` vive em `fichas.dados` (jsonb versionado); es
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial |
+| 2026-12-21 | Implementação: o texto do aviso ao vendedor ficou em `handoff.py` (`texto_do_aviso_da_visita`; `notificar_vendedor.py` importa o `handoff.py`); a ferramenta marca `aviso_pendente` e o fim da rodada avisa (`_avisar_da_visita`), com nova tentativa na rodada seguinte se falhar; `marcar_enviado(loja_id, lead_id, visita) -> bool` só grava se a visita lida ainda é a mesma, e a visita é marcada como lembrada antes do envio; o adaptador ficou em `adapters/outbound/db/`; o candidato `HORARIO_VISITA` da ferramenta (`falta_hora`/`recusada`) vence na rodada e a pergunta da visita é obrigatória no turno do pedido. Correção de integração (`fix(agente): lacunas da visita à loja`): lembrete que já passou ou visita com hora a menos de 30 min não é agendado; `falta_hora` vale também para o período e grava o dia em `data_prevista_compra`; a resposta ao pedido da hora vale como prova e marca com o dia ou o período; desistir antes de marcar limpa o pedido; negação ("não vou poder ir aí") não é pedido de visita; visita passada vira `encerrada` e deixa de segurar o objetivo. Fora: barrar o lembrete de quem desistiu da compra (sem campo de desistência; EQ-564) |

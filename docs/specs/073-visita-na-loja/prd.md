@@ -100,3 +100,4 @@ Quando o cliente quer ver o aparelho ou fechar na loja, a IA tira as dúvidas, c
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial, com as respostas do dono: guiar para a loja sem qualificar; avisar o vendedor, lead em "com o vendedor" e lembrete 2h antes; o dia da visita vale como data da compra; aparelho de interesse = o último oferecido; pergunta a hora uma vez; equivalente da mesma marca primeiro |
+| 2026-12-21 | Implementada (EQ-560 a EQ-563 e a correção de integração). Lacuna: o lembrete não é barrado para quem desistiu da compra sem desmarcar a visita (o sistema não registra desistência; tarefa EQ-564) |
