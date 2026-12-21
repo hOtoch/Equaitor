@@ -557,3 +557,45 @@ def resposta_cobre(
             return bool(_RE_ENTREGA_NAO.search(n))
         case _:
             return False
+
+
+# --- visita a loja (spec 073, EQ-560) --------------------------------------------------------
+
+_RE_OLHADA = re.compile(r"\bolhad(?:a|inha)\b")
+_RE_SO_NA_TELA = re.compile(r"\b(fotos?|videos?|imagens?|catalogo|site|instagram|lista)\b")
+_RE_VER = re.compile(r"\b(ver|olhar|conhecer|examinar)\b")
+_RE_EM_PESSOA = re.compile(r"\b(pessoalmente|de perto|ao vivo|na loja)\b")
+_RE_IR_LA = re.compile(
+    r"\b(vou|vamos|ir|passar|passo|chegar)\s+(?:ate\s+)?(?:ai|la|na loja|a loja)\b"
+)
+_RE_FECHAR = re.compile(r"\b(fechar|fecho|comprar|compro|resolver|acertar)\b")
+_RE_FECHAR_LA = re.compile(r"\b(na loja|pessoalmente|ai|la)\b")
+_RE_PREFERE_PESSOAL = re.compile(
+    r"\b(prefiro|preferia|prefere|melhor|queria|quero|gostaria|gosto)\b.{0,25}\bpessoalmente\b"
+)
+_RE_POSSO_IR = re.compile(
+    r"\b(posso|consigo|da pra|queria|quero|gostaria|preciso|pra eu|para eu|vou)\b.{0,15}"
+    r"\b(ir|passar)\b.{0,12}\b(ai|la|na loja|ate a loja)\b"
+)
+_RE_RETIRADA = re.compile(r"\b(retirar|retirada|retiro|buscar|busco|pegar|pego|entrega|receber)\b")
+
+
+def quer_ver_na_loja(fala: str) -> bool:
+    """O cliente quer ver o aparelho pessoalmente ou fechar na loja ("dar uma olhada nele
+    pessoalmente", "posso ir ai ver", "prefiro fechar na loja")?
+
+    Nao pega a pergunta de horario ("que horas abre?", que e FAQ) nem a retirada do pedido ("vou
+    ai retirar"): ir a loja sem intencao de ver ou fechar nao e visita. Por regras, sem LLM.
+    """
+    n = _normalizar(fala)
+    if not n:
+        return False
+    if _RE_OLHADA.search(n):
+        return _RE_SO_NA_TELA.search(n) is None
+    if _RE_VER.search(n) and (_RE_EM_PESSOA.search(n) or _RE_IR_LA.search(n)):
+        return True
+    if _RE_FECHAR.search(n) and _RE_FECHAR_LA.search(n) and not _RE_RETIRADA.search(n):
+        return True
+    if _RE_PREFERE_PESSOAL.search(n):
+        return True
+    return _RE_POSSO_IR.search(n) is not None and _RE_RETIRADA.search(n) is None

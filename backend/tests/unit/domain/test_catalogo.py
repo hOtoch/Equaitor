@@ -309,7 +309,7 @@ def test_sem_aparelho_do_mesmo_nivel_nao_tem_equivalente() -> None:
     assert equivalentes(ModeloAparelho.de("Galaxy S24", "Samsung"), loja) == []
 
 
-def test_equivalentes_do_mesmo_nivel_vem_do_ano_mais_novo_para_o_mais_antigo() -> None:
+def test_equivalentes_do_mesmo_nivel_vem_da_marca_pedida_e_depois_do_ano_mais_novo() -> None:
     loja = [
         _item("iPhone 14 Pro"),  # 2022
         _item("Galaxy S23 Ultra", marca="Samsung"),  # 2023
@@ -319,9 +319,33 @@ def test_equivalentes_do_mesmo_nivel_vem_do_ano_mais_novo_para_o_mais_antigo() -
     ]
     pedido = ModeloAparelho.de("Galaxy S25 Ultra", "Samsung")
     nomes = [i.modelo.nome for i in equivalentes(pedido, loja)]
-    assert nomes[0] == "iPhone 16 Pro"
-    assert set(nomes[1:]) == {"iPhone 15 Pro", "Galaxy S23 Ultra"}
-    assert len(nomes) == 3
+    assert nomes == ["Galaxy S23 Ultra", "Galaxy S21 Ultra", "iPhone 16 Pro"]
+
+
+def test_equivalentes_mesma_marca_primeiro() -> None:
+    """Caso de 2026-12-21: sem o iPhone 18 Pro Max, a IA ofereceu Galaxy S25, Galaxy S25 Ultra e
+    iPhone 17 Pro (ano mais proximo e preco, sem olhar a marca). Quem pede iPhone quer iPhone."""
+    loja = [
+        _item("Galaxy S25", marca="Samsung"),  # 2025
+        _item("Galaxy S25 Ultra", marca="Samsung"),  # 2025
+        _item("iPhone 17 Pro"),  # 2025
+    ]
+    pedido = ModeloAparelho.de("iPhone 18 Pro Max")
+    nomes = [i.modelo.nome for i in equivalentes(pedido, loja)]
+    assert nomes[0] == "iPhone 17 Pro"
+    assert len(nomes) == 3  # as outras marcas ainda entram, depois
+
+
+def test_equivalentes_dentro_da_marca_mantem_ano_mais_proximo_e_depois_preco() -> None:
+    loja = [
+        _item("iPhone 15 Pro"),
+        _item("Galaxy S25 Ultra", marca="Samsung"),
+        _item("iPhone 16 Pro"),
+        _item("iPhone 14 Pro"),
+    ]
+    pedido = ModeloAparelho.de("iPhone 17 Pro")
+    nomes = [i.modelo.nome for i in equivalentes(pedido, loja)]
+    assert nomes == ["iPhone 16 Pro", "iPhone 15 Pro", "iPhone 14 Pro"]
 
 
 def test_modelo_sem_ano_conhecido_vai_por_ultimo() -> None:
@@ -343,15 +367,16 @@ def test_equivalente_ano_mais_proximo() -> None:
     """Rodada 4 (2026-12-09): para um S24 FE a IA ofereceu um lancamento bem mais novo.
 
     Mesmo nivel (intermediario), mas o de 2024 vem antes dos de 2025 e 2023, mesmo que mais novo.
+    Desde a spec 073 isso vale dentro da marca pedida (a marca do pedido vem primeiro).
     """
     loja = [
         _item("Galaxy S25 FE", marca="Samsung"),  # 2025
-        _item("iPhone 16"),  # 2024
+        _item("Galaxy A55", marca="Samsung"),  # 2024
         _item("Galaxy S23 FE", marca="Samsung"),  # 2023
     ]
     pedido = ModeloAparelho.de("Galaxy S24 FE", "Samsung")
     nomes = [i.modelo.nome.lower() for i in equivalentes(pedido, loja)]
-    assert nomes[0] == "iphone 16"
+    assert nomes[0] == "galaxy a55"
     assert set(nomes[1:]) == {"galaxy s25 fe", "galaxy s23 fe"}
 
 

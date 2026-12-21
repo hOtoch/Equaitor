@@ -438,9 +438,11 @@ def equivalentes(
 ) -> list[ItemEstoque]:
     """Ate `limite` itens (um por modelo) para oferecer no lugar do modelo que a loja nao tem.
 
-    So o mesmo nivel (entrada, intermediario ou topo), de qualquer marca, do ano de lancamento
-    mais proximo do ano do modelo pedido para o mais distante; empate pelo menor preco a vista
-    (ano desconhecido por ultimo). Pedido de ano desconhecido: do mais novo para o mais antigo.
+    So o mesmo nivel (entrada, intermediario ou topo), de qualquer marca, mas a marca do modelo
+    pedido vem primeiro (spec 073: quem pede iPhone nao ouve Galaxy antes do iPhone parecido); em
+    cada grupo, do ano de lancamento mais proximo do ano do modelo pedido para o mais distante;
+    empate pelo menor preco a vista (ano desconhecido por ultimo). Pedido de ano desconhecido: do
+    mais novo para o mais antigo.
     Nivel desconhecido = nenhum. Nunca devolve esgotado nem o proprio modelo.
     """
     faixa = faixa_do_modelo(modelo_pedido)
@@ -456,7 +458,9 @@ def equivalentes(
 
     ano_pedido = ano_lancamento(modelo_pedido)
 
-    def ordem(m: ModeloAparelho) -> tuple[bool, int, Dinheiro, str]:
+    marca_pedida = modelo_pedido.marca.casefold()
+
+    def ordem(m: ModeloAparelho) -> tuple[bool, bool, int, Dinheiro, str]:
         ano = ano_lancamento(m)
         if ano is None:
             distancia = 0
@@ -464,6 +468,7 @@ def equivalentes(
             distancia = -ano  # sem referencia: o mais novo primeiro
         else:
             distancia = abs(ano - ano_pedido)
-        return (ano is None, distancia, por_modelo[m].preco_pix, m.nome)
+        outra_marca = m.marca.casefold() != marca_pedida
+        return (outra_marca, ano is None, distancia, por_modelo[m].preco_pix, m.nome)
 
     return [por_modelo[m] for m in sorted(por_modelo, key=ordem)[:limite]]
