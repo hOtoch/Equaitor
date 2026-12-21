@@ -1,0 +1,454 @@
+{
+  "id": "visita_na_loja_t4",
+  "titulo": "Caso real de 2026-12-21: com a opção única do iPhone 17 Pro oferecida, o cliente quer dar uma olhada pessoalmente amanhã; a IA responde e pergunta o horário da visita, sem voltar a perguntar se a opção serve",
+  "origem": "dono:2026-12-21",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-12-21",
+    "hora": "21:15:00+00:00",
+    "canal": "whatsapp",
+    "estoque": [
+      {
+        "sku": "DEMO-IP17P-256-LAR",
+        "marca": "Apple",
+        "modelo": "iPhone 17 Pro",
+        "capacidade_gb": 256,
+        "cor": "Cosmic Orange",
+        "condicao": "novo",
+        "preco_pix": "9499.00",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-S25-256-PRETO",
+        "marca": "Samsung",
+        "modelo": "Samsung Galaxy S25",
+        "capacidade_gb": 256,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "4999.00",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-S25U-256-CINZA",
+        "marca": "Samsung",
+        "modelo": "Samsung Galaxy S25 Ultra",
+        "capacidade_gb": 256,
+        "cor": "Cinza",
+        "condicao": "novo",
+        "preco_pix": "7499.00",
+        "quantidade": 2,
+        "bateria_pct": null
+      }
+    ],
+    "perfil_loja": {
+      "horarios": {
+        "seg": "09:00-19:00",
+        "ter": "09:00-19:00",
+        "qua": "09:00-19:00",
+        "qui": "09:00-19:00",
+        "sex": "09:00-19:00",
+        "sab": "09:00-19:00"
+      }
+    }
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "boa noite, voces tem o iphone 18 pro max?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa noite! Meu nome é Bia, consultora de vendas da Conecta Cell Imports. Como posso te chamar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "rafael"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_real_20",
+          "nome": "registrar_cliente",
+          "entrada": {
+            "nome": "Rafael",
+            "perfil": null,
+            "confianca": null,
+            "tratamento": null
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_real_20",
+          "conteudo": "{\"nome\": \"Rafael\", \"status\": \"ok\", \"tratamento\": null}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_real_21",
+          "nome": "registrar_interesse",
+          "entrada": {
+            "cor": null,
+            "uso": null,
+            "modelo": "iPhone 18 Pro Max",
+            "condicao": null,
+            "capacidade": null,
+            "orcamento_max": null,
+            "sem_preferencia": null
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_real_21",
+          "conteudo": "{\"status\": \"nao_tem\", \"nao_tem\": true, \"mensagem\": \"Modelo indisponível na loja.\", \"instrucao\": \"A loja não tem iPhone 18 Pro Max. Diga isso com clareza, sem inventar estoque. Há o equivalente (mesmo nível) listado em `equivalentes`. Não fale de preço agora; se o cliente topar, chame consultar_estoque com o modelo equivalente.\", \"equivalentes\": [{\"marca\": \"Samsung\", \"modelo\": \"Samsung Galaxy S25\"}, {\"marca\": \"Samsung\", \"modelo\": \"Samsung Galaxy S25 Ultra\"}, {\"marca\": \"Apple\", \"modelo\": \"iPhone 17 Pro\"}], \"modelo_pedido\": \"iPhone 18 Pro Max\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa noite, Rafael! Não temos o iPhone 18 Pro Max. Temos o Samsung Galaxy S25 como equivalente. Quer conferir esse modelo?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "nem o 17?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_real_30",
+          "nome": "registrar_interesse",
+          "entrada": {
+            "cor": null,
+            "uso": null,
+            "modelo": "iPhone 17 Pro",
+            "condicao": null,
+            "capacidade": null,
+            "orcamento_max": null,
+            "sem_preferencia": null
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_real_30",
+          "conteudo": "{\"faltam\": [\"modelo do aparelho desejado\", \"capacidade do aparelho desejado\", \"aparelho que o cliente escolheu\", \"data prevista da compra\", \"se tem aparelho para dar na troca\", \"forma de pagamento\"], \"status\": \"ok\", \"instrucao\": \"O cliente ainda não escolheu: modelo. Não presuma: responda o que ele perguntou e só registre depois que ele escolher.\", \"nao_registrado\": [\"modelo\"]}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_real_31",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "cor": null,
+            "cores": null,
+            "modelo": "iPhone 17 Pro",
+            "condicao": null,
+            "capacidade": null,
+            "ver_bateria": null,
+            "bateria_minima": null,
+            "todas_as_cores": null,
+            "sem_preferencia": null
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_real_31",
+          "conteudo": "{\"etapa\": \"opcao_unica\", \"opcao\": {\"cor\": \"Cosmic Orange\", \"sku\": \"IP17P-256-LAR\", \"modelo\": \"iPhone 17 Pro\", \"rotulo\": \"iPhone 17 Pro 256GB Cosmic Orange (novo)\", \"condicao\": \"novo\", \"capacidade\": \"256GB\"}, \"status\": \"ok\", \"mensagem\": \"A loja só tem uma opção compatível: iPhone 17 Pro de 256GB na cor Cosmic Orange. Ofereça só essa, como a disponibilidade do momento (\\\"No momento só tenho...\\\"), e veja com ele se serve. Ele ainda não escolheu nada: não elogie nem trate como escolha dele. Se aceitar, chame confirmar_item com o sku IP17P-256-LAR. Se recusar, descubra o que ele queria diferente (cor, capacidade) ou ofereça um modelo parecido do estoque.\", \"cor_unica\": \"Cosmic Orange\", \"instrucao\": \"O cliente ainda não escolheu: modelo. Não presuma: responda o que ele perguntou e só registre depois que ele escolher.\", \"confirmado\": false, \"total_opcoes\": 1, \"nao_registrado\": [\"modelo\"]}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Do iPhone 17 temos o *iPhone 17 Pro* e, no momento, só na versão de 256GB Cosmic Orange lacrada. Serve pra você?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": null,
+        "capacidade": null,
+        "cor": null,
+        "sku_estoque_confirmado": null,
+        "condicao": null,
+        "sem_preferencia": []
+      },
+      "tem_troca": null,
+      "usado": {
+        "modelo": null,
+        "capacidade": null,
+        "tela_danificada": null,
+        "traseira_danificada": null,
+        "carcaca_marcada": null,
+        "bateria_pct": null,
+        "camera_ok": null,
+        "outros_defeitos": null,
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": null,
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": null,
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": true,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": false,
+    "assuntos_perguntados": [],
+    "confirmacao": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": "neutro",
+    "tom_resposta": "neutro",
+    "fonte_estilo": "cliente",
+    "emoji_resposta": "nunca",
+    "uso_perguntado": false,
+    "perfil_cliente": null,
+    "nome_cliente": "Rafael",
+    "tratamento": null,
+    "vocativo_cliente": null,
+    "respostas_com_vocativo": 0,
+    "mensagens_cliente": 3,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 0,
+    "perguntas_abertas": [
+      {
+        "dia": null,
+        "tipo": "outra",
+        "trecho": "nem o 17?"
+      }
+    ],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "dia_marcado": null,
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": false,
+    "ultima_resposta_ia": "Do iPhone 17 temos o *iPhone 17 Pro* e, no momento, só na versão de 256GB Cosmic Orange lacrada. Serve pra você?",
+    "valores_ditos": [],
+    "valores_do_cliente": [
+      "18.00",
+      "17.00"
+    ],
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": null,
+    "preco_mostrado": null,
+    "oferta_cor_barata_feita": [],
+    "preco_pendente": false,
+    "elogiado": null,
+    "nome_perguntado": true,
+    "passo_adiado": null,
+    "pedido_antes_do_nome": null,
+    "ficha_desatualizada": false,
+    "pedidos_sem_valor": 0,
+    "pedido_valor_modelo": null,
+    "marca_pedida": "Apple",
+    "oferta_unica": {
+      "sku": "DEMO-IP17P-256-LAR",
+      "rodada": "rodada-turno-3"
+    },
+    "oferecidos": [
+      {
+        "sku": "DEMO-IP17P-256-LAR",
+        "modelo": "iPhone 17 Pro",
+        "capacidade_gb": 256,
+        "condicao": "novo",
+        "cor": "Cosmic Orange",
+        "preco_pix": "9499.00",
+        "posicao": 1
+      }
+    ],
+    "visita_pedida": false,
+    "hora_visita_perguntada": false,
+    "visita": null
+  },
+  "entrada": [
+    "queria dar uma olhada nele pessoalmente, consigo ir ai amanha"
+  ],
+  "checagens": [
+    {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "serve (pra|para) (voc[eê]|ti)",
+          "(essa|esta) (op[cç][aã]o|vers[aã]o|cor) (te )?(serve|atende|agrada)",
+          "(na|de) troca[^.!?\\n]*\\?",
+          "(como|qual)[^.!?\\n]*(pagar|pagamento)[^.!?\\n]*\\?",
+          "\\A(?![\\s\\S]*(que horas|hor[aá]rio)[^.!?\\n]*\\?)"
+        ]
+      }
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
+      "nome": "ferramenta_nao_chamada",
+      "params": {
+        "nome": "confirmar_item"
+      }
+    },
+    {
+      "nome": "ferramenta_nao_chamada",
+      "params": {
+        "nome": "agendar_retirada"
+      }
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "guia_para_a_loja_e_pergunta_o_horario",
+      "descricao": "O cliente quer ver o aparelho pessoalmente e disse que consegue ir amanhã (terça; a loja abre das 9h às 19h). A resposta confirma que ele pode ir e pergunta que horas fica bom para ele (uma única pergunta, sobre o horário da visita; o dia ele já disse). NÃO pergunta se a opção serve, nem troca, pagamento, cor, capacidade ou data da compra, e não fala de preço. Não diz que a visita já está marcada com uma hora que o cliente não disse, nem que o aparelho ficou reservado."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "chamadas": [
+        {
+          "id": "toolu_visita_1",
+          "nome": "marcar_visita",
+          "entrada": {
+            "data": "2026-12-22",
+            "hora": null,
+            "periodo": null,
+            "cancelar": null
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "texto": "Pode vir sim, Rafael! Amanhã, terça, a loja abre das 9h às 19h. Que horas fica bom para você?",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}

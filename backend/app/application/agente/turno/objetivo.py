@@ -34,8 +34,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Final
 
-from app.application.agente.estado import EstadoAtendimento, estilo_da_resposta
+from app.application.agente.estado import (
+    EstadoAtendimento,
+    estilo_da_resposta,
+    visita_marcada,
+)
 from app.application.agente.turno.tipos import ContextoTurno
+from app.application.agente.turno.visita import cita_o_dia, pede_a_visita
 from app.domain.abertura import e_pergunta_de_cumprimento
 from app.domain.assunto_pergunta import assuntos_da_pergunta
 from app.domain.estilo import EstiloTurno
@@ -212,6 +217,11 @@ def montar_situacao(
     nome_conhecido = bool(estado.nome_cliente) or (
         primeiro_nome_do_perfil(ctx.nome_perfil) is not None
     )
+    # spec 073: no turno do pedido de visita (ou quando a `marcar_visita` pede a hora ou outro
+    # horario) a pergunta do dia e da hora e cobrada, mesmo que o cliente tenha perguntado algo
+    combina_a_visita = not estado.pedido_confirmado and (
+        pede_a_visita(ctx.textos) or any(c.passo is Passo.HORARIO_VISITA for c in candidatos)
+    )
     return SituacaoTurno(
         ficha=estado.ficha,
         nome_conhecido=nome_conhecido,
@@ -228,8 +238,14 @@ def montar_situacao(
         acordo=estado.acordo is not None,
         pedido_confirmado=estado.pedido_confirmado,
         pedido_pendente=estado.pedido_antes_do_nome,
-        pergunta_livre=_pergunta_livre(ctx, estado, candidatos),
+        pergunta_livre=not combina_a_visita and _pergunta_livre(ctx, estado, candidatos),
         preco_dito=_preco_dito(estado),
+        visita_pedida=estado.visita_pedida,
+        visita_marcada=visita_marcada(estado),
+        dia_da_visita_dito=(
+            cita_o_dia(ctx.textos) or estado.ficha.data_prevista_compra is not None
+        ),
+        hora_visita_perguntada=estado.hora_visita_perguntada,
     )
 
 

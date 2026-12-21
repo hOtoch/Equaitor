@@ -107,6 +107,7 @@ FALAS = [
     "posso pagar com o cartão da minha mãe?",
     "salve mano, qnt ta o 16 pro max? 😎",
     "valeu, tchau",
+    "posso passar ai pra ver?",
 ]
 
 
@@ -139,6 +140,7 @@ def _estados_dos_ganchos() -> list[EstadoAtendimento]:
         ),
         replace(com_aparelho, preco_mostrado=mostrado),
         com_aparelho,
+        replace(base, visita_pedida=True),
     ]
     estados += [replace(base, perguntas_anteriores=(a.value,)) for a in AssuntoPergunta]
     return estados
