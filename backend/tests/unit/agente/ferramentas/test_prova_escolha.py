@@ -110,6 +110,19 @@ def test_pergunta_que_cita_um_modelo_prova_o_modelo() -> None:
     assert p.capacidade == Capacidade(256)
 
 
+def test_modelo_de_outra_marca_com_sufixo_de_rede_prova_pelo_nome_curto() -> None:
+    """Revisao 2 do PR 507: "quero o poco x5" prova o "POCO X5 5G" (ninguem diz o 5G)."""
+    poco = ModeloAparelho.de("POCO X5 5G")
+    p = provar_interesse(poco, None, None, None, EstadoAtendimento(), _ctx("quero o poco x5"))
+    assert p.modelo == poco
+    assert p.nao_registrado == ()
+    sem_prova = provar_interesse(
+        poco, None, None, None, EstadoAtendimento(), _ctx("voces tem algum 5g?")
+    )
+    assert sem_prova.modelo is None
+    assert sem_prova.nao_registrado == ("modelo",)
+
+
 def test_valor_citado_na_fala_passa_e_o_resto_fica_de_fora() -> None:
     """A IA manda a cor "Branco" e o cliente so falou o modelo (sem aparelho oferecido)."""
     p = provar_interesse(

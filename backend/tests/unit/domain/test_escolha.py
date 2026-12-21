@@ -133,6 +133,49 @@ def test_cita_modelo_de_outra_marca_sem_a_linha(fala: str, modelo: str, esperado
     assert cita_modelo(fala, modelo) is esperado
 
 
+@pytest.mark.parametrize(
+    ("fala", "modelo", "esperado"),
+    [
+        # o sufixo de rede (4G/5G) do cadastro e opcional na fala
+        ("quero o poco x5", "POCO X5 5G", True),
+        ("quero o x5", "POCO X5 5G", True),
+        ("quero o poco x5 5g", "POCO X5 5G", True),
+        ("quero o a07", "Galaxy A07 4G", True),
+        ("quero o a07 4g", "Galaxy A07 4G", True),
+        ("quero o a07 5g", "Galaxy A07 5G", True),
+        # sufixo de rede DIFERENTE do cadastro com sufixo e outro item
+        ("quero o a07 5g", "Galaxy A07 4G", False),
+        ("quero o a07 4g", "Galaxy A07 5G", False),
+        # cadastro sem sufixo aceita a fala com ele (muita loja cadastra sem o 5G)
+        ("quero o a15 5g", "Galaxy A15", True),
+        # sufixo de rede ou variante sozinhos nao citam modelo
+        ("voces tem algum 5g?", "POCO X5 5G", False),
+        ("quero o 4g", "Galaxy A07 4G", False),
+        ("quero o pro 5g", "Redmi Note 13 Pro 5G", False),
+        ("quero o a15 5g", "POCO X5 5G", False),
+        ("quero o iphone 13 pro", "Redmi Note 13 Pro", False),
+        ("quero o 13 pro", "Redmi Note 13 Pro", False),
+        # o token principal com a palavra que vem antes, e a variante que vem depois
+        ("quero o note 13 pro", "Redmi Note 13 Pro", True),
+        ("quero o note 13", "Redmi Note 13 Pro", False),
+        ("quero o x5 pro", "POCO X5 5G", False),
+    ],
+)
+def test_cita_modelo_de_outra_marca_com_sufixo_de_rede(
+    fala: str, modelo: str, esperado: bool
+) -> None:
+    """Revisao 2 do PR 507: "poco x5" e "a07" citam "POCO X5 5G" e "Galaxy A07 4G" (ninguem diz o
+    sufixo de rede), e "5g" ou "13 pro" sozinhos nao citam modelo nenhum."""
+    assert cita_modelo(fala, modelo) is esperado
+
+
+def test_a15_5g_escolhe_so_o_a15_5g() -> None:
+    a15 = Oferecido("SS-A15", "Galaxy A15 5G", 128, Condicao.NOVO, "Preto", Decimal("1200"), 1)
+    g84 = Oferecido("MO-G84", "Moto G84 5G", 256, Condicao.NOVO, "Azul", Decimal("1500"), 2)
+    assert ler_escolha("quero o a15 5g", [a15, g84]) == Escolheu(a15)
+    assert ler_escolha("quero o g84", [a15, g84]) == Escolheu(g84)
+
+
 def test_escolha_de_modelo_de_outra_marca_pelo_nome_curto() -> None:
     s24 = Oferecido("SS-S24", "Galaxy S24", 128, Condicao.NOVO, "Preto", Decimal("3000"), 1)
     a07 = Oferecido("SS-A07", "Galaxy A07 4G", 128, Condicao.NOVO, "Preto", Decimal("900"), 2)

@@ -141,16 +141,21 @@ _NAO_E_MODELO_ANTES: Final = r"(?<!dia )(?<!r\$ )(?<!r\$)"
 _VARIANTES_DE_OUTRA_MARCA: Final = r"(?!\s*(?:ultra|plus|pro|max|mini|fe|lite|edge|neo)\b)(?!\s*\+)"
 
 
+_REDES: Final = ("4g", "5g")
+
+
 def _nomes_de_outra_marca(tokens: list[str]) -> list[list[str]]:
-    """Como o cliente diz o modelo: o nome inteiro ou o nome sem as primeiras palavras (linha e
-    marca: "Galaxy S24" -> "s24", "Redmi Note 13" -> "note 13"), desde que o resto traga um digito
-    e uma letra ("8" sozinho nao cita o "Pixel 8")."""
+    """Como o cliente diz o modelo (sem o sufixo de rede, que o chamador trata): o nome inteiro ou
+    o nome sem as primeiras palavras (linha e marca: "Galaxy S24" -> "s24", "Redmi Note 13" ->
+    "note 13"), sempre com o token principal (o primeiro com digito: "s24", "a07", "g84", "13").
+    Token principal so de digitos ("13") leva a palavra de antes ("note 13"): "8" ou "13 pro"
+    sozinhos nao citam o "Pixel 8" nem o "Redmi Note 13 Pro"."""
     achados = [tokens]
-    for i in range(1, len(tokens)):
-        resto = tokens[i:]
-        texto = "".join(resto)
-        if any(c.isdigit() for c in texto) and any(c.isalpha() for c in texto):
-            achados.append(resto)
+    principal = next((i for i, t in enumerate(tokens) if any(c.isdigit() for c in t)), None)
+    if principal is None:
+        return achados
+    ultimo_inicio = principal - 1 if tokens[principal].isdigit() else principal
+    achados.extend(tokens[i:] for i in range(1, ultimo_inicio + 1))
     return achados
 
 
@@ -162,11 +167,21 @@ def _padrao_do_modelo(modelo: str) -> re.Pattern[str]:
     e_iphone = nome.startswith("iphone")
     tokens = re.findall(r"[a-z0-9]+", nome.removeprefix("iphone") if e_iphone else nome)
     if not e_iphone:
+        rede = tokens.pop() if len(tokens) > 1 and tokens[-1] in _REDES else None
         corpos = "|".join(
             r"\s*".join(re.escape(t) for t in variante)
             for variante in _nomes_de_outra_marca(tokens)
         )
-        return re.compile(rf"(?<![a-z0-9])(?:{corpos})(?![a-z0-9]){_VARIANTES_DE_OUTRA_MARCA}")
+        # O sufixo de rede do cadastro e opcional na fala; um sufixo diferente e outro item
+        # ("a07 5g" nao cita o "Galaxy A07 4G"). Cadastro sem sufixo aceita a fala com ele (muita
+        # loja cadastra "Galaxy A15" e o cliente diz "a15 5g").
+        opcional = rf"(?:\s*{rede})?" if rede else ""
+        outras = "|".join(r for r in _REDES if r != rede) if rede else ""
+        diferente = rf"(?!\s*(?:{outras})(?![a-z0-9]))" if rede else ""
+        return re.compile(
+            rf"(?<![a-z0-9])(?:{corpos}){opcional}(?![a-z0-9]){_VARIANTES_DE_OUTRA_MARCA}"
+            rf"{diferente}"
+        )
     corpo = r"\s*".join(re.escape(t) for t in tokens)
     prefixo = ""
     if tokens and tokens[0] == "x":
