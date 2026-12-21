@@ -8,7 +8,8 @@ vezes: o cliente nao respondeu e a IA perguntou de novo. O codigo decide e garan
   com o que o cliente escreveu neste turno (`domain/repeticao.ignoradas`). Para cada assunto
   ignorado a nota do turno e um fato ("o cliente nao respondeu; a loja assumiu Y", spec 052: o
   assunto ignorado entra em `pular` pela situacao do turno e o decisor escolhe o passo, sem ordem
-  de pergunta nem de tamanho aqui). Com a capacidade ignorada
+  de pergunta nem de tamanho aqui; spec 071: troca, data e forma de pagamento que a ficha ja tem
+  nao geram nota). Com a capacidade ignorada
   grava `capacidade_ignorada` (so registro: desde a spec 023 a faixa "a partir de" acabou e o
   preco continua travado na capacidade); a marca cai quando a capacidade entra na ficha.
 - `falta` (verificador, spec 054): se o texto repete a pergunta de um assunto ignorado
@@ -134,6 +135,20 @@ def _marcar_sem_preferencia(
     return replace(estado, ficha=ficha)
 
 
+def _ja_na_ficha(estado: EstadoAtendimento, assunto: AssuntoPergunta) -> bool:
+    """Spec 071: o assunto cuja informacao a ficha ja tem nao vira nota "nao respondeu" (caso de
+    2026-12-21: troca na ficha e a nota dizia que a loja seguia sem saber dela). So troca, data e
+    forma de pagamento; os outros assuntos seguem como antes."""
+    ficha = estado.ficha
+    if assunto is AssuntoPergunta.TROCA:
+        return ficha.tem_troca is not None
+    if assunto is AssuntoPergunta.DATA:
+        return ficha.data_prevista_compra is not None
+    if assunto is AssuntoPergunta.PAGAMENTO:
+        return ficha.pagamento.tipo is not None
+    return False
+
+
 async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntrada:
     ignorados = _ignorados(ctx, estado)
     if estado.ficha.interesse.capacidade is not None:
@@ -144,7 +159,9 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
         estado = replace(estado, capacidade_ignorada=marca)
     estado = _marcar_sem_preferencia(estado, ignorados)
     notas = tuple(
-        f"O cliente não respondeu à pergunta {_ROTULO[a]}; {_ASSUMIDO[a]}." for a in ignorados
+        f"O cliente não respondeu à pergunta {_ROTULO[a]}; {_ASSUMIDO[a]}."
+        for a in ignorados
+        if not _ja_na_ficha(estado, a)
     )
     return ResultadoEntrada(estado=estado, notas=notas)
 
