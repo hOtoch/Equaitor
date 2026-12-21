@@ -101,6 +101,10 @@ async def test_transcricao_sql_ordem_cursor_e_ida_e_volta(session: AsyncSession)
     assert sorted(e["seq"] for e in eventos) == [1, 2, 3, 4]
 
 
+def _texto(m: MensagemLLM) -> str:
+    return " ".join(b.texto for b in m.blocos if isinstance(b, BlocoTexto))
+
+
 async def test_fluxo_com_banco_real_e_fake_llm(db_url: str, session: AsyncSession) -> None:
     await semear(db_url)
     lead_id, conversa = await _conversa(session, LOJA_DEMO_ID)
@@ -132,8 +136,11 @@ async def test_fluxo_com_banco_real_e_fake_llm(db_url: str, session: AsyncSessio
     assert msg["texto"] == "Temos sim! Pra quando você pensa em comprar?"
     # as duas entradas viraram UM turno user
     primeiro = llm.chamadas[0].mensagens
-    assert [m.papel for m in primeiro] == ["user", "system"]
+    # spec 070: 1a mensagem da conversa -> a linha do dia vem depois da fala; o estado, no fim
+    assert [m.papel for m in primeiro] == ["user", "system", "system"]
     assert len(primeiro[0].blocos) == 2
+    assert _texto(primeiro[1]).startswith("Mensagens de ")
+    assert _texto(primeiro[2]).startswith("ESTADO DO ATENDIMENTO")
 
     etapa = (await session.execute(select(Lead.etapa).where(Lead.id == lead_id))).scalar_one()
     assert etapa == "interesse_identificado"
@@ -166,8 +173,10 @@ async def test_fluxo_com_banco_real_e_fake_llm(db_url: str, session: AsyncSessio
     await caso(conversa)
     anterior = llm.chamadas[1].mensagens
     ultimo = llm.chamadas[2].mensagens
-    assert ultimo[: len(anterior)] == anterior
-    assert len([m for m in ultimo if m.papel == "system"]) == 2
+    # spec 070: o gravado (tudo menos o estado do fim) e reproduzido exato; um estado so, no fim
+    assert ultimo[: len(anterior) - 1] == anterior[:-1]
+    estados = [m for m in ultimo if _texto(m).startswith("ESTADO DO ATENDIMENTO")]
+    assert estados == [ultimo[-1]]
 
 
 async def test_primeira_mensagem_sem_nome_sai_a_abertura_sem_llm_com_banco_real(
