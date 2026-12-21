@@ -1,6 +1,6 @@
 # Domínio (regras de negócio)
 
-> Código: `backend/app/domain/` (69 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (78 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
+> Código: `backend/app/domain/` (70 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, `escolha.py`, da spec 069, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (79 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
 
 ## Visão geral (para quem não é técnico)
 
@@ -1178,6 +1178,44 @@ flowchart TD
 
 Quem usa: `application/agente/turno/objetivo.py` (monta `preco_dito`, confere o conjunto e reconhece o assunto escolhido) e `processar_conversa.py` (guarda o preferido como adiado quando a IA pergunta uma alternativa). Ver [agente.md](agente.md), seção "Passos permitidos: preferido e alternativas (spec 067)". Sem migration, sem dependência nova. `assunto_pergunta.py` é puro (só `re`, `unicodedata` e `Passo`).
 
+### 49. Escolha do cliente entre os aparelhos oferecidos (`escolha.py`, `repeticao.py`, spec 069)
+
+**Visão leiga:** quando a IA recomenda dois ou três aparelhos, o cliente pode perguntar, comparar ou escolher. Só a escolha vale para a ficha. Este arquivo é o "leitor de escolha" da loja: olha a frase do cliente e diz se ele **escolheu um** dos aparelhos oferecidos ("pode ser o 16e", "o primeiro", "o mais barato"), se citou um modelo **parecido** com o oferecido ("iPhone 16" quando o oferecido era o "iPhone 16e") ou se **não escolheu** (perguntou, comparou, citou dois). Uma pergunta como "qual dos 2 é melhor?" nunca é escolha. Na dúvida, não é escolha: é melhor perguntar de novo do que gravar o aparelho errado. Quem usa o resultado é o filtro de prova das ferramentas (ver [agente.md](agente.md), "Só grava a escolha que o cliente fez (spec 069)").
+
+**Como funciona (técnico).** Tudo puro, sem IO e sem LLM (`re`, `unicodedata` e o próprio domínio).
+
+| Item | O que faz |
+|---|---|
+| `Oferecido` | `sku`, `modelo` (nome canônico), `capacidade_gb`, `condicao`, `cor`, `preco_pix` (`Decimal`), `posicao` (1 = primeiro da lista); `para_dict`/`de_dict` (o `preco_pix` vai em texto) para o estado |
+| `Escolheu(oferecido)`, `Parecido(citado, oferecido)`, `NaoEscolheu`, `Escolha` | O resultado de `ler_escolha` |
+| `e_pergunta(fala)` | Verdadeiro quando há "?" ou palavra de pergunta (quanto, qual, quais, tem, melhor, diferença, "me fala", foto...) **e não há aceite** ("pode ser", "quero", "prefiro", "vou de/no", "fico com", "levo", "gostei", "bora", "manda"). Com aceite a fala é escolha mesmo com "?" ("pode ser o 16e?"). "Quero saber/ver/comparar..." não conta como aceite; "manda foto/preço" também não |
+| `cita_modelo(fala, modelo)` | Palavra inteira: "16e" cita o iPhone 16e; "16" cita o iPhone 16 e **não** o 16e, 16 Pro, 16 Plus (sufixo pro/plus/max/mini ou "e" colado). "15 dias", "12 vezes", "R$ 16" e "16gb" não citam modelo. "SE" só casa o iPhone SE |
+| `modelos_citados(fala)` | Os iPhones (`MODELOS_IPHONE`) que a fala cita |
+| `capacidades_citadas`, `cita_capacidade` | "256gb", "256 giga", "1tb" (= 1024) e o número solto só se for capacidade comum (64, 128, 256, 512, 1024) |
+| `cita_condicao` | "novo/lacrado" ou "seminovo/usado", sem "não/nunca/nem/sem/nada" nas 3 palavras antes |
+| `cita_cor(fala, cor, modelo)` | Pela família ("preto" para "Black"/"Space Black", via `cores.py`) ou pelo nome do cadastro (`chave_cor`), sem a cor recusada ("nada de preto") |
+| `ler_escolha(fala, oferecidos)` | Pergunta, fala vazia ou sem oferecidos: `NaoEscolheu`. Senão junta os achados: um só modelo citado entre os oferecidos (refinado por capacidade, condição e cor ditas), posição ("o primeiro", "a segunda", "o último", "opção 2") e "o mais barato / mais em conta / menor preço". Se todos apontam o mesmo SKU: `Escolheu`; se apontam SKUs diferentes ou o cliente cita mais de um modelo oferecido: `NaoEscolheu`. Sem achado: `Parecido` quando cita um iPhone que é só o começo do nome de um oferecido e não é oferecido ("16" x "16e", `_bases_do_modelo`); com **um** só oferecido, aceite curto (até 5 palavras) escolhe esse; senão `NaoEscolheu` |
+| `ignoradas` (`repeticao.py`) | Ganhou a exceção das opções: `_perguntou_das_opcoes` ("quais tem disponível?", "quais cores tem?", "tem de quanto?", "que capacidades...") isenta a cor e a capacidade da lista de perguntas ignoradas (a condição já tinha a sua). Evita que o gancho `repeticao` grave "tanto faz" sem o cliente dizer (caso de 2026-12-19) |
+
+```mermaid
+flowchart TD
+    A["fala do cliente + aparelhos oferecidos"] --> B{"vazia, sem oferecidos<br/>ou e_pergunta?"}
+    B -- sim --> N["NaoEscolheu"]
+    B -- nao --> C["modelo citado, posicao, mais barato"]
+    C --> D{"achou?"}
+    D -- "todos no mesmo SKU" --> E["Escolheu"]
+    D -- "SKUs diferentes" --> N
+    D -- nao --> F{"cita modelo oferecido<br/>(mais de um)?"}
+    F -- sim --> N
+    F -- nao --> G{"iPhone que e so o comeco<br/>do nome de um oferecido?"}
+    G -- sim --> P["Parecido"]
+    G -- nao --> H{"um oferecido so<br/>e aceite curto?"}
+    H -- sim --> E
+    H -- nao --> N
+```
+
+Sem migration, sem dependência nova. `escolha.py` importa só `aparelho`, `catalogo`, `cores`, `estoque` e (dentro de `cita_cor`) `valores`.
+
 ## Fluxos principais (com diagramas)
 
 ### Como as funções de domínio se encadeiam até a proposta
@@ -1328,6 +1366,7 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 | `test_relogio_turno.py`, `test_garantia.py`, `test_pagamento.py`, `test_troca.py`, `test_recomendacao.py`, `test_preco_aparelho.py`, `test_onboarding.py`, `test_transferencia.py` | Spec 029: `situacao_loja` (aberta, antes de abrir, depois de fechar, dia sem faixa, sem cadastro), `saudacao` e `precisa_saudar` (limite de 6 h); `garantia_divergente` (1 ano = 12 meses, número por extenso, prazo longe da palavra passa, sem cadastro diverge), `garantia_cadastrada` e `frase_da_garantia`; `valor_negociado` (à vista, parcela, troca que cobre); `limitar_troca` com o preço do desejado; `marca_desejada` com frases reais (`MarcaAmbigua`) e `aparelhos_do_cliente`; `perguntar_cor`; pendência "Garantia"; `MOTIVOS_DA_IA` |
 | `test_ficha.py` | pendências em ordem, sem troca, usado na loja, campos por tipo de pagamento (a bandeira não é pendência), atualização imutável, JSON ida e volta, propriedades |
 | `test_repeticao.py` | assuntos da resposta (só frases com `?`), `respondeu` por assunto, `ignoradas` (o `padrao` saiu na spec 052); M27: `frases_repetidas` (valor igual em formatos diferentes, aviso de pré-análise, pergunta nunca entra, anterior vazia; spec 056: `ditos` — valor dito numa resposta mais antiga, valor novo que mantém a frase) e `sem_frases` (devolve a original se não sobra texto) |
+| `test_escolha.py` | Spec 069: pergunta x aceite (`e_pergunta`), `cita_modelo` (16 x 16e x 16 Pro, "15 dias"), capacidade, cor recusada, `ler_escolha` (modelo, posição, mais barato, parecido, aceite curto com um só oferecido, dois citados) e ida e volta de `Oferecido`; `test_repeticao.py` ganhou `test_pergunta_das_opcoes_nao_e_ignorada` |
 | `test_pergunta_pendente.py` | M28: toda pendência perguntável tem frase com uma pergunta, a bandeira nunca, bateria pergunta antes da dica, frases neutras (sem "senhor" nem gíria) e reconhecidas pelo assunto da pendência (`assuntos_da_resposta`), pagamento com as formas aceitas (várias, uma, nenhuma), `proxima_pergunta` na ordem, com `pular` e com ficha completa, `e_despedida` e `nao_e_despedida` parametrizados; spec 052: sem `proxima_pergunta` nem `proxima_pendencia` |
 | `test_mensagem_partes.py`, `test_foto.py` | M27: `quebrar_mensagem` (cabe = inteira, parágrafo/linha/frase, lista e valor inteiros, excedente na última, pergunta na última, sem parte vazia) e `escolher_foto` com `exigir_cor` |
 | `test_formas_pagamento.py` | formas aceitas e regra de entrada + crédito |
@@ -1458,6 +1497,10 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - **`assunto_da_pergunta` é lista de palavras, não entende frase (spec 067).** "Cor" casa com "Qual a cor do seu aparelho atual?" (a troca) e "novo" com "o seu aparelho novo"; mais de um assunto na pergunta: vence o primeiro da ordem natural (capacidade, condição, cor, data, troca, pagamento, uso, nome). Por isso o verificador só age com o preferido livre e deixa passar o assunto `None`. Acrescentar a palavra na lista de `_ORDEM` e o caso em `test_assunto_pergunta.py`. Desde a spec 068 o uso casa só `usar|uso` ("pra que"/"para que" saíram da lista).
 - **`preco_dito` olha o estado, não a resposta (spec 067).** Vale `preco_mostrado` (gravado pelo `consultar_preco` quando o valor exato vai ao cliente) ou `proposta_apresentada`; um preço citado só pela IA fora dessas ferramentas não libera troca e pagamento como alternativas.
 - **Expressão neutra nova entra em `_NEUTRAS` (spec 068).** A lista é curta de propósito ("dia a dia", "de novo", "bom dia") e cresce por caso real; "hoje em dia" e "no mesmo dia" ainda casam data. Com a pergunta de dois assuntos o verificador passa se um é permitido: "qual capacidade e já tem aparelho pra troca?" antes do preço não é reescrita (decisão do dono; a regra de uma pergunta só pega a maioria dos casos com dois pontos de interrogação). `assunto_da_pergunta` continua existindo, mas o verificador e o eval usam `assuntos_da_pergunta`.
+- **A leitura da escolha é lista de palavras (spec 069).** `e_pergunta` e `ler_escolha` não entendem frase: "esse" com dois oferecidos, apelidos e "o de 256" não escolhem (`NaoEscolheu`), e uma palavra como "tem" ou "melhor" numa fala sem aceite a faz pergunta mesmo quando ela é escolha ("o 16e tem que ser branco"). O custo é uma pergunta a mais da IA, de propósito.
+- **O número solto só vale como capacidade se for comum (spec 069).** `capacidades_citadas` aceita "256" sem unidade (64, 128, 256, 512, 1024), mas não "300"; um "128" dito por outro motivo também conta como capacidade (`capacidades_citadas("128")` devolve `{128}`). O modelo "16"/"15"/"12" é recusado quando vem seguido de "dias", "vezes", "x", "reais", "gb", "%" ou precedido de "dia"/"R$".
+- **"Parecido" só olha o começo do nome (spec 069).** `_bases_do_modelo` compara a chave sem espaços ("16" é começo de "16e" e de "16pro"); iPhone SE fica de fora. Um modelo que não é começo de nenhum oferecido e não foi oferecido (ex.: o cliente cita o 14 quando foram oferecidos o 16e e o 15) não é `Parecido` nem `Escolheu`: cai em `NaoEscolheu` e a prova segue pela citação na fala.
+- **`escolha.py` importa `valores` dentro de `cita_cor` (spec 069).** O comentário do código diz "evita puxar o aparelho para o topo do módulo"; não conferi se mover o import para o topo quebra a carga (`escolha.py` já importa `aparelho` no topo), então trate como cuidado, não como regra comprovada.
 
 ## Specs relacionadas
 
@@ -1505,3 +1548,4 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - [066-objetivo-como-intencao](../specs/066-objetivo-como-intencao/prd.md): `e_pergunta_do_cliente`, `SituacaoTurno.pergunta_livre`, `Objetivo.pergunta_opcional`, `PERGUNTA_OPCIONAL`, `opcao_padrao` e `capacidade_pelo_uso` no lugar de `opcao_mais_cara`, `decidir_preco(usos=)` (seção 47) ([tech-spec](../specs/066-objetivo-como-intencao/tech-spec.md)).
 - [067-passos-permitidos](../specs/067-passos-permitidos/prd.md): `PASSOS_LIVRES`, `Alternativa`, `Objetivo.alternativas`, `SituacaoTurno.preco_dito`, `alternativas_do_turno` e `domain/assunto_pergunta.py` (`assunto_da_pergunta`; seção 48) (tarefa EQ-482, subtarefa EQ-521) ([tech-spec](../specs/067-passos-permitidos/tech-spec.md)).
 - [068-assunto-da-pergunta](../specs/068-assunto-da-pergunta/prd.md): `assuntos_da_pergunta` e as expressões neutras em `domain/assunto_pergunta.py` (seção 48) (tarefa EQ-525) ([tech-spec](../specs/068-assunto-da-pergunta/tech-spec.md)).
+- [069-escolha-do-cliente](../specs/069-escolha-do-cliente/prd.md): `domain/escolha.py` (`ler_escolha`, `cita_modelo`, `e_pergunta`, `Oferecido`) e a exceção das opções em `ignoradas` (`domain/repeticao.py`; seção 49) (tarefa EQ-520, subtarefa EQ-528 e EQ-529) ([tech-spec](../specs/069-escolha-do-cliente/tech-spec.md)).
