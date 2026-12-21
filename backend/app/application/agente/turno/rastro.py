@@ -101,6 +101,14 @@ def _truncar(valor: Any, limite: int) -> tuple[Any, bool]:
     }, True
 
 
+def _texto_cortado(valor: str, limite: int) -> str:
+    """Como `_truncar`, mas o resultado continua texto (o schema e o painel leem `str`)."""
+    bruto = _limpar_texto(valor).encode()
+    if len(bruto) <= limite:
+        return bruto.decode()
+    return bruto[:limite].decode(errors="ignore") + f"\n[... cortado: {len(bruto)} bytes]"
+
+
 def _achatar(dados: dict[str, Any], prefixo: str = "") -> dict[str, Any]:
     achatado: dict[str, Any] = {}
     for chave, valor in dados.items():
@@ -139,9 +147,9 @@ def _chamada_llm(c: dict[str, Any], limite: int) -> tuple[dict[str, Any], Decima
         "cache_escrita": c.get("cache_escrita"),
         "latencia_ms": c.get("latencia_ms"),
         "custo_usd": None if custo is None else str(custo),
-        # spec 070: o estado que a IA leu nesta chamada (cortado como a saida das ferramentas)
+        # spec 070: o estado que a IA leu nesta chamada (cortado pelo limite das ferramentas)
         "estado_lido": (
-            None if c.get("estado_lido") is None else _truncar(c["estado_lido"], limite)[0]
+            None if c.get("estado_lido") is None else _texto_cortado(c["estado_lido"], limite)
         ),
     }
     return item, custo
