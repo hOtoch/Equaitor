@@ -154,8 +154,9 @@ def _so_o_que_o_cliente_disse(
 
     Caso real de 2026-12-21: o cliente disse "ja disse preto" e a IA gravou "tela sem danos". Uma
     parte vale se o cliente a citou, se a IA acabou de perguntar dela, ou, para tela, traseira e
-    carcaca sem danos, se ele disse que o aparelho esta "perfeito"/"sem nada". Fora da conversa
-    (`fala_do_cliente` None), tudo vale.
+    carcaca sem danos, se ele disse que o aparelho esta "perfeito"/"sem nada". Parte sem prova com o
+    mesmo valor que a ficha ja tem sai em silencio (nao entra em `nao_registrado`, EQ-550). Fora
+    da conversa (`fala_do_cliente` None), tudo vale.
     """
     fala = ctx.fala_do_cliente
     if fala is None:
@@ -169,8 +170,10 @@ def _so_o_que_o_cliente_disse(
             continue
         if sem_nada and parte in _SEM_AVARIAS_VALE and campos[campo] is False:
             continue
-        del campos[campo]
-        tiradas.append(parte.value)
+        igual_a_ficha = getattr(estado.ficha.usado, campo) == campos.pop(campo)
+        if not igual_a_ficha:
+            # valor igual ao que a ficha ja tem: nada muda e nao ha o que avisar (EQ-550)
+            tiradas.append(parte.value)
     return tiradas
 
 

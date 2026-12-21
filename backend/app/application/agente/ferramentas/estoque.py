@@ -711,7 +711,8 @@ async def _consultar_estoque(
         # varias cores pedidas (ainda nao ha uma escolhida) ou cor da ficha que o cliente recusou
         ficha = ficha.com_interesse(cor=None)
     confirmado = ficha.interesse.sku_estoque_confirmado
-    if confirmado is not None and confirmado not in {i.sku for i in itens}:
+    if not aviso_condicao and confirmado is not None and confirmado not in {i.sku for i in itens}:
+        # no aviso da condicao a ficha e a de antes, e os itens sao de outro aparelho (EQ-551)
         ficha = ficha.com_interesse(sku_estoque_confirmado=None)
 
     etapa: dict[str, Any]
@@ -827,7 +828,8 @@ async def _consultar_estoque(
     conteudo: dict[str, Any] = {
         "status": "ok",
         "total_opcoes": len(itens),
-        "confirmado": (modelo_provado or confirmou_aceite)
+        "confirmado": not aviso_condicao
+        and (modelo_provado or confirmou_aceite)
         and ficha.interesse.sku_estoque_confirmado is not None,
         **etapa,
     }

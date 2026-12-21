@@ -115,3 +115,41 @@ async def test_seminovo_que_nao_existe_na_abertura_grava_o_modelo_pedido() -> No
     assert interesse.modelo == ModeloAparelho.de("iPhone 17")
     assert interesse.condicao is None
     assert interesse.sku_estoque_confirmado is None
+
+
+async def test_outro_modelo_sem_a_condicao_mantem_o_confirmado() -> None:
+    """Revisao do PR 509 (EQ-551): o 17 256GB Black esta confirmado e o cliente pergunta "e o 15
+    seminovo, tem?" sem seminovo do 15. Pergunta sobre outro modelo nao e escolha: a ficha fica
+    no 17 com o SKU confirmado, e a consulta nao confirma nada (`confirmado` False)."""
+    amb = await criar_ambiente([*ITENS_17, item("N15-128-BLACK", "iPhone 15", 128, "Black", 4199)])
+    estado = _estado(
+        "iPhone 17",
+        capacidade=Capacidade(256),
+        cor="Black",
+        sku_estoque_confirmado="IP17-256-PRE",
+    )
+    r = await _consultar(
+        amb, estado, "e o 15 seminovo, tem?", modelo="iPhone 15", condicao="seminovo"
+    )
+    assert "Não há seminovo" in r.conteudo["mensagem"]
+    assert r.conteudo["confirmado"] is False
+    interesse = r.estado.ficha.interesse
+    assert interesse.modelo == ModeloAparelho.de("iPhone 17")
+    assert interesse.capacidade == Capacidade(256)
+    assert interesse.cor == "Black"
+    assert interesse.sku_estoque_confirmado == "IP17-256-PRE"
+
+
+async def test_outro_modelo_sem_a_condicao_mantem_a_ficha_em_outro_aparelho() -> None:
+    """EQ-555: com o iPhone 16 escolhido (sem confirmar), "tem o 17 seminovo?" sem seminovo do 17
+    deixa a ficha no 16 como estava."""
+    amb = await criar_ambiente([*ITENS_17, item("N16-128-BLACK", "iPhone 16", 128, "Black", 5000)])
+    estado = _estado("iPhone 16", capacidade=Capacidade(128), cor="Black")
+    r = await _consultar(amb, estado, "tem o 17 seminovo?", modelo="iPhone 17", condicao="seminovo")
+    assert "Não há seminovo" in r.conteudo["mensagem"]
+    assert r.conteudo["confirmado"] is False
+    interesse = r.estado.ficha.interesse
+    assert interesse.modelo == ModeloAparelho.de("iPhone 16")
+    assert interesse.capacidade == Capacidade(128)
+    assert interesse.cor == "Black"
+    assert interesse.sku_estoque_confirmado is None
