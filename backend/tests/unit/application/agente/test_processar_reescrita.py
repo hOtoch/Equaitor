@@ -201,7 +201,8 @@ async def test_reescrita_vazia_usa_rascunho() -> None:
 
 async def test_reescrita_pode_chamar_ferramenta() -> None:
     c = await _preco(
-        RespostaRoteirizada(chamadas=[chamada("t2", "consultar_preco", PRECO)]),
+        # entrada diferente da 1a chamada: a igual, com o estado igual, seria repetida (spec 071)
+        RespostaRoteirizada(chamadas=[chamada("t2", "consultar_preco", {**PRECO, "parcelas": 12})]),
         _com_o_valor,
     )
     await c.turno(PEDIDO)

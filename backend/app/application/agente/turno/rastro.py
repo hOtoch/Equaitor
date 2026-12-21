@@ -163,16 +163,17 @@ def montar_dados(
     for f in resumo.ferramentas:
         entrada, cortada_e = _truncar(f.get("entrada"), limite_saida_bytes)
         saida, cortada_s = _truncar(f.get("saida"), limite_saida_bytes)
-        ferramentas.append(
-            {
-                "nome": f.get("nome"),
-                "entrada": entrada,
-                "saida": saida,
-                "erro": bool(f.get("erro")),
-                "latencia_ms": f.get("latencia_ms"),
-                "truncada": cortada_e or cortada_s,
-            }
-        )
+        item: dict[str, Any] = {
+            "nome": f.get("nome"),
+            "entrada": entrada,
+            "saida": saida,
+            "erro": bool(f.get("erro")),
+            "latencia_ms": f.get("latencia_ms"),
+            "truncada": cortada_e or cortada_s,
+        }
+        if f.get("repetida"):
+            item["repetida"] = True  # spec 071: a chamada nao rodou de novo
+        ferramentas.append(item)
     chamadas: list[dict[str, Any]] = []
     custos: list[Decimal] = []
     for c in resumo.chamadas_llm:

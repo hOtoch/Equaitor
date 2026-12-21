@@ -118,6 +118,11 @@ from app.domain.valores import Dinheiro
 
 log = logging.getLogger(__name__)
 
+_MENSAGEM_REPETIDA = (
+    "Esta chamada já foi feita neste turno com os mesmos dados e o resultado está acima. "
+    "Não chame de novo: responda ao cliente."
+)
+
 # Voltas de ferramenta por turno antes da resposta segura. Com as ferramentas do M13 (comparar dois
 # modelos, foto, registro do cliente) 6 ficou curto; vale para o caso de uso e para a composicao.
 MAX_ITERACOES_PADRAO = 10
@@ -399,6 +404,8 @@ class _Turno:
         self._textos: tuple[str, ...] = ()
         self._estado_antes: EstadoAtendimento | None = None
         self._ferramentas: list[dict[str, Any]] = []
+        self._feitas: dict[tuple[str, str], EstadoAtendimento] = {}
+        """Chamadas sem erro do turno (nome e entrada) com o estado de depois delas (spec 071)."""
         self._detalhe_llm: list[dict[str, Any]] = []
         self._eventos_rodada: list[tuple[str, dict[str, Any]]] = []
         self._texto_final: str | None = None
@@ -1286,6 +1293,9 @@ class _Turno:
         self, id_: str, nome: str, entrada: dict[str, Any], ctx: ContextoFerramentas
     ) -> ResultadoFerramenta:
         c = self._c
+        chave = (nome, json.dumps(entrada, sort_keys=True, ensure_ascii=False, default=str))
+        if self._feitas.get(chave) == self._estado:
+            return self._chamada_repetida(id_, nome, entrada, chave)
         inicio = c._relogio.agora() if c._relogio else None
         try:
             res = await c._catalogo.executar(nome, entrada, self._estado, ctx)
@@ -1339,7 +1349,22 @@ class _Turno:
             {k: v for k, v in res.conteudo.items() if k != "proxima_pergunta"}
         )
         conteudo["objetivo"] = texto_do_objetivo(self._decidir())
+        if not res.erro:
+            self._feitas[chave] = self._estado
         return ResultadoFerramenta(id_, json.dumps(conteudo, ensure_ascii=False), res.erro)
+
+    def _chamada_repetida(
+        self, id_: str, nome: str, entrada: dict[str, Any], chave: tuple[str, str]
+    ) -> ResultadoFerramenta:
+        """Mesma ferramenta, mesma entrada e estado igual ao de depois da execucao anterior: nao
+        roda de novo (spec 071, EQ-548). Nao e erro: a IA ja tem o resultado acima."""
+        conteudo = {
+            "status": "repetida",
+            "mensagem": _MENSAGEM_REPETIDA,
+            "objetivo": texto_do_objetivo(self._decidir()),
+        }
+        self._anotar_ferramenta(nome, entrada, conteudo, False, None, repetida=True)
+        return ResultadoFerramenta(id_, json.dumps(conteudo, ensure_ascii=False), False)
 
     def _anotar_ferramenta(
         self,
@@ -1348,18 +1373,21 @@ class _Turno:
         saida: dict[str, Any],
         erro: bool,
         inicio: float | None,
+        *,
+        repetida: bool = False,
     ) -> None:
         relogio = self._c._relogio
         gasto = relogio.agora() - inicio if relogio is not None and inicio is not None else None
-        self._ferramentas.append(
-            {
-                "nome": nome,
-                "entrada": entrada,
-                "saida": saida,
-                "erro": erro,
-                "latencia_ms": None if gasto is None else _ms(gasto),
-            }
-        )
+        anotacao: dict[str, Any] = {
+            "nome": nome,
+            "entrada": entrada,
+            "saida": saida,
+            "erro": erro,
+            "latencia_ms": None if gasto is None else _ms(gasto),
+        }
+        if repetida:
+            anotacao["repetida"] = True
+        self._ferramentas.append(anotacao)
 
     async def _recalcular_etapa(self) -> None:
         nova, mudou = atualizar_etapa(self._etapa, fatos_do_lead(self._estado), Ator.IA)
