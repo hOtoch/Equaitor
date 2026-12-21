@@ -106,6 +106,40 @@ def test_16_nao_cita_o_16e() -> None:
     assert not cita_modelo("quero o 12 mini", "iPhone 12")
 
 
+@pytest.mark.parametrize(
+    ("fala", "modelo", "esperado"),
+    [
+        ("quero o s24 preto", "Galaxy S24", True),
+        ("samsung s24", "Galaxy S24", True),
+        ("quero o galaxy s24", "Galaxy S24", True),
+        ("pode ser o g84", "Moto G84", True),
+        ("quero o note 13", "Redmi Note 13", True),
+        ("quero o redmi note 13", "Redmi Note 13", True),
+        ("quero o s24 ultra", "Galaxy S24 Ultra", True),
+        # nao e o modelo: sufixo de outro modelo, palavra colada, ou so numero
+        ("quero o s24 ultra", "Galaxy S24", False),
+        ("quero o s24 plus", "Galaxy S24", False),
+        ("quero o s24+", "Galaxy S24", False),
+        ("quero o s24", "Galaxy S24 Ultra", False),
+        ("quero o s240", "Galaxy S24", False),
+        ("quero o g840", "Moto G84", False),
+        ("quero o 8", "Pixel 8", False),
+        ("em 13 vezes", "Redmi Note 13", False),
+    ],
+)
+def test_cita_modelo_de_outra_marca_sem_a_linha(fala: str, modelo: str, esperado: bool) -> None:
+    """Revisao 1 do PR 507: "quero o s24 preto" cita o "Galaxy S24" (o nome sem a primeira palavra
+    traz um digito), com a mesma protecao de sufixo do iPhone."""
+    assert cita_modelo(fala, modelo) is esperado
+
+
+def test_escolha_de_modelo_de_outra_marca_pelo_nome_curto() -> None:
+    s24 = Oferecido("SS-S24", "Galaxy S24", 128, Condicao.NOVO, "Preto", Decimal("3000"), 1)
+    a07 = Oferecido("SS-A07", "Galaxy A07 4G", 128, Condicao.NOVO, "Preto", Decimal("900"), 2)
+    assert ler_escolha("pode ser o s24", [s24, a07]) == Escolheu(s24)
+    assert ler_escolha("quero o a07 4g", [s24, a07]) == Escolheu(a07)
+
+
 def test_numero_de_outra_coisa_nao_cita_modelo() -> None:
     assert not cita_modelo("em 12 vezes", "iPhone 12")
     assert not cita_modelo("compro dia 15", "iPhone 15")

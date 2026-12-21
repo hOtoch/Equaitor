@@ -11,6 +11,8 @@ from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+
 from app.application.agente.contexto import ContextoFerramentas
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.ferramentas.prova_escolha import (
@@ -222,6 +224,23 @@ def test_item_do_oferecido_escolhido_passa() -> None:
 def test_item_de_outro_oferecido_nao_passa() -> None:
     outro = _item("IP15-128-PRE-SN", "iPhone 15", 128, "Preto", Condicao.SEMINOVO)
     assert not provar_item(outro, _estado(), _ctx("pode ser o 16e"), [outro])
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "quero o 16e preto",
+        "pode ser o 16e, mas na cor preta",
+        "gostei do primeiro, mas em preto",
+    ],
+)
+def test_item_do_modelo_oferecido_em_outra_cor_passa_pelos_atributos(fala: str) -> None:
+    """Revisao 1 do PR 507: o cliente escolhe o 16e oferecido (branco) mas pede o preto; o sku do
+    preto e de outro item do MESMO modelo e vale pela conferencia dos atributos (modelo e cor
+    ditos; capacidade e condicao vem do oferecido escolhido)."""
+    preto = _item("IP16E-128-PRE", "iPhone 16e", 128, "Preto")
+    branco = _item("IP16E-128-BRA", "iPhone 16e", 128, "Branco")
+    assert provar_item(preto, _estado(), _ctx(fala), [preto, branco])
 
 
 def test_item_pelo_aceite_da_oferta_unica() -> None:

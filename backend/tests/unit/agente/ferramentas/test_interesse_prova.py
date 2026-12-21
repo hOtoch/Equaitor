@@ -11,8 +11,11 @@ from __future__ import annotations
 from dataclasses import replace
 from decimal import Decimal
 
+import pytest
+
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.ferramentas.prova_escolha import instrucao_nao_registrado
+from app.application.config.modelos import LinhaEstoqueLocal
 from app.domain.escolha import Oferecido
 from app.domain.estoque import Condicao, ItemEstoque
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
@@ -116,6 +119,57 @@ async def test_modelo_parecido_pergunta_qual_dos_dois_com_os_precos() -> None:
     assert r.estado == estado
 
 
+_RESPOSTA_QUAL_DOS_DOIS = (
+    "O iPhone 16e custa R$ 3.609,05 no Pix e o iPhone 16 custa R$ 4.899,00 no Pix. "
+    "Qual dos dois você quer?"
+)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    ["iphone 16", "o iphone 16 mesmo", "o iphone 16, mesmo sendo mais caro"],
+)
+async def test_resposta_a_pergunta_qual_dos_dois_grava_o_iphone_16(fala: str) -> None:
+    """Revisao 1 do PR 507: a recusa do modelo parecido vale uma vez. Depois que a IA perguntou
+    "qual dos dois" (a resposta anterior cita o 16 e o 16e), a resposta do cliente grava."""
+    amb = await _amb(fala)
+    estado = _estado(ultima_resposta_ia=_RESPOSTA_QUAL_DOS_DOIS)
+
+    r = await amb.rodar("registrar_interesse", {"modelo": "iPhone 16"}, estado)
+
+    assert not r.erro, r.conteudo
+    assert r.estado.ficha.interesse.modelo == ModeloAparelho.de("iPhone 16")
+
+
+async def test_modelo_parecido_ainda_recusa_se_a_ia_nao_perguntou_qual_dos_dois() -> None:
+    amb = await _amb("pode ser o iphone 16 então")
+    estado = _estado(ultima_resposta_ia="Recomendo o iPhone 16e e o iPhone 15. Algum te agrada?")
+
+    r = await amb.rodar("registrar_interesse", {"modelo": "iPhone 16"}, estado)
+
+    assert r.erro and r.conteudo.get("recusa") is True
+
+
+async def test_cliente_fica_com_o_16_depois_do_upgrade_para_o_16_pro() -> None:
+    """Revisao 1 do PR 507: ficha com o iPhone 16 confirmado e o 16 Pro oferecido (upgrade); "vou
+    ficar com o 16 mesmo" e o modelo da ficha: nao e parecido a recusar."""
+    pro = Oferecido(
+        "IP16PRO-128-PRE", "iPhone 16 Pro", 128, Condicao.NOVO, "Preto", Decimal("6000"), 1
+    )
+    m16 = ModeloAparelho.de("iPhone 16")
+    amb = await _amb("não, vou ficar com o 16 mesmo")
+    estado = replace(
+        VAZIO,
+        oferecidos=(pro.para_dict(),),
+        ficha=VAZIO.ficha.com_interesse(modelo=m16, capacidade=Capacidade(128)),
+    )
+
+    r = await amb.rodar("registrar_interesse", {"modelo": "iPhone 16"}, estado)
+
+    assert not r.erro, r.conteudo
+    assert r.estado.ficha.interesse.modelo == m16
+
+
 async def test_modelo_parecido_que_a_loja_nao_tem() -> None:
     amb = await _amb("pode ser o iphone 16 então", [i for i in ITENS if i.sku != "IP16-128-PRE"])
 
@@ -211,4 +265,36 @@ async def test_sem_fala_tudo_passa_como_antes() -> None:
     assert not r.erro
     assert r.estado.ficha.interesse.modelo == M16E
     assert r.estado.ficha.interesse.capacidade == Capacidade(128)
+    assert "nao_registrado" not in r.conteudo
+
+
+async def test_modelo_de_outra_marca_pelo_nome_curto_grava_modelo_e_cor() -> None:
+    """Revisao 1 do PR 507: "quero o s24 preto" (sem o "Galaxy") cita o Galaxy S24 do estoque;
+    antes da correcao a citacao exigia o nome inteiro e nada era gravado."""
+    itens = [
+        ItemEstoque(
+            sku="SS-S24-PRE",
+            modelo=ModeloAparelho.de("Galaxy S24", "Samsung"),
+            capacidade=Capacidade(256),
+            cor="Preto",
+            condicao=Condicao.NOVO,
+            preco_pix=Dinheiro(Decimal("3200")),
+            quantidade=1,
+        ),
+        *ITENS,
+    ]
+    amb = await _amb("quero o s24 preto", itens)
+    linhas = [  # o catalogo de modelos da loja vem do estoque local
+        LinhaEstoqueLocal(
+            i.sku, i.modelo, i.capacidade, i.cor or "", i.condicao, i.preco_pix, i.quantidade, None
+        )
+        for i in itens
+    ]
+    await amb.casos.estoque.substituir(amb.loja_id, linhas)
+
+    r = await amb.rodar("registrar_interesse", {"modelo": "Galaxy S24", "cor": "Preto"}, VAZIO)
+
+    assert not r.erro, r.conteudo
+    assert r.estado.ficha.interesse.modelo == ModeloAparelho.de("Galaxy S24", "Samsung")
+    assert r.estado.ficha.interesse.cor == "Preto"
     assert "nao_registrado" not in r.conteudo
