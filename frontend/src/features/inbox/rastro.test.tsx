@@ -100,6 +100,32 @@ describe("VerRastro", () => {
     expect(saida.textContent).toMatch(/…$/)
   })
 
+  it("mostra o estado que a IA leu, recolhido até o usuário abrir", async () => {
+    montar(() => json(RASTRO))
+    await abrir()
+
+    const primeiro = (await screen.findAllByRole("article"))[0]
+    const bloco = within(primeiro).getByText("Estado que a IA leu")
+    expect(within(primeiro).getByTestId("estado-lido")).not.toBeVisible()
+
+    await userEvent.click(bloco)
+
+    expect(within(primeiro).getByTestId("estado-lido")).toBeVisible()
+    expect(within(primeiro).getByTestId("estado-lido")).toHaveTextContent("Etapa: qualificando")
+    expect(within(primeiro).getByTestId("estado-lido")).toHaveTextContent("Interesse: iPhone 13")
+  })
+
+  it("sem estado lido, sem bloco", async () => {
+    const antigo: RastroLead = structuredClone(RASTRO)
+    delete antigo.turnos[0].chamadas_llm[0].estado_lido
+    montar(() => json(antigo))
+    await abrir()
+
+    const primeiro = (await screen.findAllByRole("article"))[0]
+    expect(within(primeiro).getByText("claude-sonnet-5-5")).toBeInTheDocument()
+    expect(within(primeiro).queryByText("Estado que a IA leu")).not.toBeInTheDocument()
+  })
+
   it("sem rastro: estado vazio", async () => {
     montar(() => json(RASTRO_VAZIO))
     await abrir()
