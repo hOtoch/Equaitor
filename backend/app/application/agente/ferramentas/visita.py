@@ -23,9 +23,7 @@ from typing import Any
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta, RecusaDeNegocio
 from app.application.agente.estado import EstadoAtendimento
 from app.application.config.modelos import PerfilLoja
-from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
-from app.domain.estoque import Condicao
 from app.domain.evidencia import Assunto, fala_cita
 from app.domain.horario_loja import GradeLoja, texto_do_horario
 from app.domain.proximo_passo import Candidato, Passo
@@ -47,7 +45,7 @@ from ._comum import (
     _texto_opcional,
     _txt,
 )
-from .estoque import _informada
+from .estoque import rotulo_do_aparelho
 from .retirada import _agora_local, _data, _dia_da_retirada, _hora, _hora_curta
 
 _MOTIVOS_DA_RECUSA = {
@@ -117,61 +115,21 @@ def _responde_a_hora(entrada: dict[str, Any], estado: EstadoAtendimento, fala: s
 # --- o aparelho de interesse -----------------------------------------------------------------
 
 
-def _rotulo(modelo: str, capacidade_gb: int | None, cor: str | None) -> str:
-    """`iPhone 16 128GB Preto`."""
-    partes = [modelo]
-    if capacidade_gb is not None:
-        partes.append(f"{capacidade_gb}GB")
-    if cor:
-        partes.append(cor)
-    return " ".join(partes)
-
-
 def _gb(capacidade: Capacidade | None) -> int | None:
     return None if capacidade is None else int(capacidade)
 
 
-async def _da_opcao_unica(
-    estado: EstadoAtendimento, ctx: ContextoFerramentas
-) -> tuple[str, str] | None:
-    """`(rotulo, sku)` da opcao unica que o `consultar_estoque` ofereceu; None se nao ha, se o item
-    sumiu ou se o estoque nao responde (a visita e marcada assim mesmo)."""
-    if estado.oferta_unica is None:
-        return None
-    try:
-        achado = await ctx.estoque.obter(ctx.loja_id, str(estado.oferta_unica["sku"]))
-    except EstoqueIndisponivel:
-        return None
-    if achado is None:
-        return None
-    cor = achado.cor if _informada(achado) else None
-    rotulo = _rotulo(achado.modelo.nome, int(achado.capacidade), cor)
-    if achado.condicao is Condicao.SEMINOVO:
-        rotulo += " (seminovo)"
-    return rotulo, achado.sku
-
-
-async def _aparelho_de_interesse(
-    estado: EstadoAtendimento, ctx: ContextoFerramentas
-) -> tuple[str | None, str | None]:
-    """`(rotulo, sku)`: o aparelho confirmado no estoque; senao a opcao unica oferecida; senao o
-    principal da recomendacao; senao o modelo que a ficha nomeou; senao nenhum."""
+def _aparelho_de_interesse(estado: EstadoAtendimento) -> tuple[str | None, str | None]:
+    """`(rotulo, sku)`: o aparelho confirmado no estoque; senao o ultimo que uma ferramenta mostrou
+    ao cliente (sem contar como escolha); senao o modelo que a ficha nomeou; senao nenhum."""
     i = estado.ficha.interesse
     if i.sku_estoque_confirmado is not None and i.modelo is not None:
-        rotulo = _rotulo(i.modelo.nome, _gb(i.capacidade), i.cor)
-        if i.condicao is Condicao.SEMINOVO:
-            rotulo += " (seminovo)"
+        rotulo = rotulo_do_aparelho(i.modelo.nome, _gb(i.capacidade), i.cor, i.condicao)
         return rotulo, i.sku_estoque_confirmado
-    if unica := await _da_opcao_unica(estado, ctx):
-        return unica
-    if estado.oferecidos:
-        o = estado.oferecidos[0]  # a lista e principal, acima, abaixo
-        rotulo = _rotulo(str(o["modelo"]), int(o["capacidade_gb"]), o.get("cor"))
-        if o.get("condicao") == Condicao.SEMINOVO.value:
-            rotulo += " (seminovo)"
-        return rotulo, str(o["sku"])
+    if estado.ultimo_mostrado is not None:
+        return str(estado.ultimo_mostrado["rotulo"]), estado.ultimo_mostrado.get("sku")
     if i.modelo is not None:
-        return _rotulo(i.modelo.nome, _gb(i.capacidade), i.cor), None
+        return rotulo_do_aparelho(i.modelo.nome, _gb(i.capacidade), i.cor), None
     return None, None
 
 
@@ -313,7 +271,7 @@ async def _marcar_visita(
     periodo = None if hora is not None else _periodo(entrada)
 
     perfil = await ctx.config.obter_perfil(ctx.loja_id)
-    aparelho, sku = await _aparelho_de_interesse(estado, ctx)
+    aparelho, sku = _aparelho_de_interesse(estado)
     visita = Visita(data, hora, periodo, aparelho, sku)
     valida = validar_visita(visita, _agora_local(ctx), _grade(perfil))
     if isinstance(valida, RecusaVisita):

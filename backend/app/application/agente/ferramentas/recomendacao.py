@@ -55,7 +55,7 @@ from ._comum import (
     _objeto,
     _Saida,
 )
-from .estoque import com_preco_a_vista, itens_da_loja
+from .estoque import aparelho_mostrado, com_preco_a_vista, itens_da_loja
 from .interesse import com_orcamento_e_uso, orcamento_esquema, uso_esquema
 
 _INSTRUCAO = (
@@ -330,8 +330,11 @@ async def _recomendar_aparelho(
             sugestao, passo_da_sugestao = _sugestao_de_entrada(itens, condicao, marca, pediu_barato)
             if "opcoes" in sugestao:
                 por_sku = {i.sku: i for i in itens}
+                opcoes = [por_sku[o["sku"]] for o in sugestao["opcoes"]]
                 novo = replace(
-                    novo, oferecidos=_oferecidos([por_sku[o["sku"]] for o in sugestao["opcoes"]])
+                    novo,
+                    oferecidos=_oferecidos(opcoes),
+                    ultimo_mostrado=aparelho_mostrado(opcoes[0]),
                 )
             return _Saida(sugestao, novo, passo_da_sugestao)
         return _Saida(
@@ -350,7 +353,9 @@ async def _recomendar_aparelho(
         return _Saida(_SEM_ESTOQUE, novo)
     lista = [rec.principal]
     lista.extend(a.item for a in (rec.acima, rec.abaixo) if a is not None)
-    novo = replace(novo, oferecidos=_oferecidos(lista))
+    novo = replace(
+        novo, oferecidos=_oferecidos(lista), ultimo_mostrado=aparelho_mostrado(rec.principal)
+    )
     return _Saida(_conteudo(rec, orcamento), novo, _passo_da_recomendacao(rec))
 
 
@@ -442,7 +447,12 @@ async def _sugerir_upgrade(
     return _Saida(
         conteudo,
         # o upgrade e o unico aparelho oferecido: o aceite ("quero esse") o escolhe (spec 069)
-        replace(estado, upgrade_oferecido=True, oferecidos=_oferecidos([item])),
+        replace(
+            estado,
+            upgrade_oferecido=True,
+            oferecidos=_oferecidos([item]),
+            ultimo_mostrado=aparelho_mostrado(item),
+        ),
         Candidato(Passo.VER_UPGRADE, "upgrade"),
     )
 

@@ -428,6 +428,8 @@ async def test_upgrade_depois_da_ficha_devolve_a_diferenca_calculada_pelo_codigo
     assert up["diferenca"] == f"+{dif} por parcela em 12x"
     assert up["motivo"]
     assert r.estado.upgrade_oferecido is True
+    mostrado = r.estado.ultimo_mostrado  # o upgrade e o ultimo aparelho mostrado (spec 073)
+    assert mostrado is not None and mostrado["sku"] == "IP13-256"
 
 
 async def test_upgrade_nao_mexe_na_ficha_nem_na_confirmacao() -> None:

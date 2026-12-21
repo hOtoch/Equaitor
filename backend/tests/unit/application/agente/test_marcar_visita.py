@@ -20,9 +20,9 @@ from app.application.handoff import (
     montar_resumo_estruturado,
     texto_do_aviso_da_visita,
 )
-from app.domain.estoque import Condicao
 from app.domain.horario_ia import FaixaIa, HorarioIa
 from app.domain.kanban import Etapa, calcular_etapa
+from app.domain.repeticao import AssuntoPergunta
 from app.domain.valores import Capacidade, ModeloAparelho
 from tests.unit.application.agente.apoio_ferramentas import (
     ITENS_PADRAO,
@@ -30,6 +30,7 @@ from tests.unit.application.agente.apoio_ferramentas import (
     EstoqueFora,
     criar_ambiente,
     item,
+    na_rodada,
 )
 from tests.unit.application.agente.apoio_processar import (
     RespostaRoteirizada,
@@ -45,17 +46,8 @@ DOMINGO = "2026-12-27"
 FALA_DO_CASO = "eu vou dar uma olhada amanha as 15 ok"
 APARELHO = "iPhone 17 Pro 256GB Cosmic Orange"
 
-OFERECIDO = {
-    "sku": "IP17P-256-LAR",
-    "modelo": "iPhone 17 Pro",
-    "capacidade_gb": 256,
-    "condicao": "novo",
-    "cor": "Cosmic Orange",
-    "preco_pix": "9000.00",
-    "posicao": 1,
-}
 ITEM_17_PRO = item("IP17P-256-LAR", "iPhone 17 Pro", 256, "Cosmic Orange", 9000)
-OFERTA_UNICA = {"sku": "IP17P-256-LAR", "rodada": "turno-3"}
+MOSTRADO = {"rotulo": APARELHO, "sku": "IP17P-256-LAR"}
 
 
 def _visita(**kw: Any) -> dict[str, Any]:
@@ -76,9 +68,9 @@ async def _amb(fala: str | None = FALA_DO_CASO, horario_ia: HorarioIa | None = N
 
 
 def _estado_do_caso() -> EstadoAtendimento:
-    """O estado do turno 5: o 17 Pro saiu do `consultar_estoque` como opcao unica (e nao de uma
-    recomendacao), e a ficha nao tem o aparelho."""
-    return EstadoAtendimento(oferta_unica=OFERTA_UNICA)
+    """O estado do turno 5: o 17 Pro foi o ultimo aparelho mostrado (opcao unica do
+    `consultar_estoque`), e a ficha nao tem o aparelho."""
+    return EstadoAtendimento(ultimo_mostrado=MOSTRADO)
 
 
 # --- o caso de 2026-12-21 ----------------------------------------------------------------------
@@ -112,7 +104,7 @@ async def test_o_dia_da_visita_vira_a_data_da_compra() -> None:
     assert r.estado.ficha.data_prevista_compra == date(2026, 12, 22)
 
 
-async def test_aparelho_confirmado_na_ficha_vale_mais_que_o_oferecido() -> None:
+async def test_aparelho_confirmado_na_ficha_vale_mais_que_o_mostrado() -> None:
     amb = await _amb()
     ficha = EstadoAtendimento().ficha.com_interesse(
         modelo=ModeloAparelho.de("iPhone 16"),
@@ -127,7 +119,7 @@ async def test_aparelho_confirmado_na_ficha_vale_mais_que_o_oferecido() -> None:
     assert r.estado.visita["sku"] == "IP16-128-PRETO"
 
 
-async def test_sem_oferecido_usa_o_modelo_da_ficha_e_sem_nada_fica_sem_aparelho() -> None:
+async def test_sem_mostrado_usa_o_modelo_da_ficha_e_sem_nada_fica_sem_aparelho() -> None:
     amb = await _amb()
     ficha = EstadoAtendimento().ficha.com_interesse(modelo=ModeloAparelho.de("iPhone 15"))
     r = await amb.rodar("marcar_visita", _visita(), EstadoAtendimento(ficha=ficha))
@@ -136,65 +128,93 @@ async def test_sem_oferecido_usa_o_modelo_da_ficha_e_sem_nada_fica_sem_aparelho(
     assert vazio.estado.visita is not None and vazio.estado.visita["aparelho"] is None
 
 
-async def test_seminovo_oferecido_leva_o_rotulo_de_seminovo() -> None:
-    amb = await _amb()
-    oferecido = {**OFERECIDO, "condicao": Condicao.SEMINOVO.value}
-    r = await amb.rodar("marcar_visita", _visita(), EstadoAtendimento(oferecidos=(oferecido,)))
-    assert r.estado.visita is not None
-    assert r.estado.visita["aparelho"] == f"{APARELHO} (seminovo)"
+# --- o aparelho de interesse: o ultimo mostrado (EQ-559) ---------------------------------------
 
 
-# --- o aparelho de interesse (EQ-559) ----------------------------------------------------------
+async def test_caso_2026_12_21_nem_o_17_sem_prova_do_modelo_chega_ao_aviso() -> None:
+    """2026-12-21 (turnos 3 e 5, anonimizado): "nem o 17?" e a IA consultou o "iPhone 17 Pro",
+    mostrando a opcao unica. A fala nao prova o modelo, a oferta nao ia para o estado e o aviso ao
+    vendedor saia com "aparelho ainda nao definido" quando o cliente marcou a visita."""
+    amb = await criar_ambiente([ITEM_17_PRO], hoje=HOJE)
+    consulta = na_rodada(amb, "turno-3", "nem o 17?")
+    c = await consulta.rodar("consultar_estoque", {"modelo": "iPhone 17 Pro"}, EstadoAtendimento())
+    assert c.conteudo["etapa"] == "opcao_unica", c.conteudo
 
-
-async def test_caso_2026_12_21_o_vendedor_recebe_o_aparelho_da_opcao_unica() -> None:
-    """2026-12-21: o iPhone 17 Pro 256GB Cosmic Orange foi oferecido como opcao unica pelo
-    `consultar_estoque` e o aviso ao vendedor saia sem ele."""
-    amb = await _amb()
-    r = await amb.rodar("marcar_visita", _visita(), _estado_do_caso())
+    turno5 = replace(amb.ctx, agora=lambda: AGORA_UTC, fala_do_cliente=FALA_DO_CASO)
+    r = await replace(amb, ctx=turno5).rodar("marcar_visita", _visita(), c.estado)
 
     visita = r.estado.visita
-    assert visita is not None
+    assert visita is not None, r.conteudo
     assert visita["aparelho"] == APARELHO and visita["sku"] == "IP17P-256-LAR"
     assert APARELHO in texto_do_aviso_da_visita(visita)
+    # mostrar nao e escolher: a ficha segue sem aparelho (spec 069)
+    assert r.estado.ficha.interesse.modelo is None
+    assert r.estado.ficha.interesse.sku_estoque_confirmado is None
 
 
-async def test_a_opcao_unica_vale_mais_que_a_lista_recomendada() -> None:
+async def test_recomendacao_depois_da_opcao_unica_vale_o_principal() -> None:
+    """A opcao unica antiga ganhava da lista mais nova: a recomendacao nao limpava a oferta."""
     amb = await _amb()
-    antigo = {**OFERECIDO, "sku": "IP16-128-PRETO", "modelo": "iPhone 16", "cor": "Preto"}
-    estado = replace(_estado_do_caso(), oferecidos=(antigo,))
-    r = await amb.rodar("marcar_visita", _visita(), estado)
-    assert r.estado.visita is not None and r.estado.visita["sku"] == "IP17P-256-LAR"
-
-
-async def test_da_lista_recomendada_vale_o_principal() -> None:
-    """A lista e principal, acima, abaixo: o interesse e o principal, nao o ultimo dela."""
-    amb = await _amb()
-    acima = {**OFERECIDO, "sku": "IP16-256-BRANCO", "modelo": "iPhone 16", "cor": "Branco"}
-    estado = EstadoAtendimento(oferecidos=(OFERECIDO, {**acima, "posicao": 2}))
-    r = await amb.rodar("marcar_visita", _visita(), estado)
-    assert r.estado.visita is not None
-    assert r.estado.visita["aparelho"] == APARELHO and r.estado.visita["sku"] == "IP17P-256-LAR"
-
-
-async def test_opcao_unica_seminova_leva_o_rotulo_de_seminovo() -> None:
-    amb = await _amb()
-    estado = EstadoAtendimento(oferta_unica={"sku": "IP13-128-AZUL", "rodada": "turno-3"})
-    r = await amb.rodar("marcar_visita", _visita(), estado)
-    assert r.estado.visita is not None
-    assert r.estado.visita["aparelho"] == "iPhone 13 128GB Azul (seminovo)"
-
-
-@pytest.mark.parametrize("fora", ["sku_sumiu", "estoque_fora"])
-async def test_sem_achar_o_item_da_opcao_unica_a_visita_e_marcada_assim_mesmo(fora: str) -> None:
-    amb = await _amb()
-    if fora == "estoque_fora":
-        amb = replace(amb, ctx=replace(amb.ctx, estoque=EstoqueFora()))
-    estado = EstadoAtendimento(
-        oferta_unica={"sku": "NAO-EXISTE", "rodada": "turno-3"}, oferecidos=(OFERECIDO,)
+    c = await na_rodada(amb, "turno-3", "tem o 17 pro?").rodar(
+        "consultar_estoque", {"modelo": "iPhone 17 Pro"}, EstadoAtendimento()
     )
-    r = await amb.rodar("marcar_visita", _visita(), estado)
-    assert r.conteudo["status"] == "marcada", r.conteudo
+    assert c.estado.ultimo_mostrado == MOSTRADO
+    rec = await na_rodada(amb, "turno-4", "tenho 4 mil reais").rodar(
+        "recomendar_aparelho", {"orcamento_max": "4 mil reais"}, c.estado
+    )
+    principal = rec.conteudo["principal"]
+    assert principal["sku"] != "IP17P-256-LAR"
+
+    r = await amb.rodar("marcar_visita", _visita(), rec.estado)
+
+    assert r.estado.visita is not None
+    assert r.estado.visita["sku"] == principal["sku"]
+    assert r.estado.visita["aparelho"].startswith(principal["modelo"])
+
+
+async def test_sugestao_de_entrada_mostra_o_primeiro_da_lista() -> None:
+    amb = await _amb()
+    estado = EstadoAtendimento(perguntas_anteriores=(AssuntoPergunta.ORCAMENTO.value,))
+    r = await amb.rodar("recomendar_aparelho", {}, estado)
+    assert r.conteudo["status"] == "sugestao_de_entrada", r.conteudo
+    assert r.estado.ultimo_mostrado is not None
+    assert r.estado.ultimo_mostrado["sku"] == r.conteudo["opcoes"][0]["sku"]
+
+
+async def test_confirmar_item_vira_o_ultimo_mostrado() -> None:
+    amb = await _amb("quero o iPhone 13 azul de 128 seminovo")
+    estado = EstadoAtendimento(ultimo_mostrado=MOSTRADO)
+    r = await amb.rodar("confirmar_item", {"sku": "IP13-128-AZUL"}, estado)
+    assert not r.erro, r.conteudo
+    assert r.estado.ultimo_mostrado == {
+        "rotulo": "iPhone 13 128GB Azul (seminovo)",
+        "sku": "IP13-128-AZUL",
+    }
+
+
+async def test_opcao_confirmada_na_consulta_vira_o_ultimo_mostrado() -> None:
+    amb = await _amb("quero o iPhone 17 Pro de 256 Cosmic Orange")
+    r = await amb.rodar(
+        "consultar_estoque",
+        {"modelo": "iPhone 17 Pro", "capacidade": "256GB", "cor": "Cosmic Orange"},
+        EstadoAtendimento(),
+    )
+    assert r.conteudo["sku_confirmado"] == "IP17P-256-LAR", r.conteudo
+    assert r.estado.ultimo_mostrado == MOSTRADO
+
+
+async def test_consulta_que_so_lista_etapas_mantem_o_ultimo_mostrado() -> None:
+    amb = await _amb("e o 16?")
+    estado = EstadoAtendimento(ultimo_mostrado=MOSTRADO)
+    r = await amb.rodar("consultar_estoque", {"modelo": "iPhone 16"}, estado)
+    assert r.conteudo["etapa"] == "capacidades", r.conteudo
+    assert r.estado.ultimo_mostrado == MOSTRADO
+
+
+async def test_a_visita_nao_depende_do_estoque_no_ar() -> None:
+    amb = await _amb()
+    amb = replace(amb, ctx=replace(amb.ctx, estoque=EstoqueFora()))
+    r = await amb.rodar("marcar_visita", _visita(), _estado_do_caso())
     assert r.estado.visita is not None and r.estado.visita["aparelho"] == APARELHO
 
 
@@ -592,7 +612,7 @@ async def test_sem_data_e_erro_de_entrada() -> None:
 
 def test_estado_antigo_sem_as_chaves_le_igual() -> None:
     estado = EstadoAtendimento.de_dict({})
-    assert estado.visita is None
+    assert estado.visita is None and estado.ultimo_mostrado is None
     assert estado.visita_pedida is False and estado.hora_visita_perguntada is False
     assert not fatos_do_lead(estado).handoff_realizado
 
@@ -609,7 +629,12 @@ def test_estado_com_visita_vai_e_volta_pelo_dict() -> None:
         "cancelada": False,
         "aviso_pendente": True,
     }
-    estado = EstadoAtendimento(visita=visita, visita_pedida=True, hora_visita_perguntada=True)
+    estado = EstadoAtendimento(
+        visita=visita,
+        visita_pedida=True,
+        hora_visita_perguntada=True,
+        ultimo_mostrado=MOSTRADO,
+    )
     assert EstadoAtendimento.de_dict(estado.para_dict()) == estado
 
 
