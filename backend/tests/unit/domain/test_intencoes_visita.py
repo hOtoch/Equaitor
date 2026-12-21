@@ -37,6 +37,14 @@ from app.domain.intencoes import quer_ver_na_loja
         "vou dar uma passada aí pra dar uma olhada",
         "queria dar uma olhadinha nele de perto",
         "vou passar aí pra dar uma olhada se tem o 15",
+        "prefiro fechar pessoalmente",
+        "quero comprar aí na loja",
+        "fecho aí na loja amanhã",
+        "vou fechar a compra na loja",
+        "quero comprar o iPhone 15 na loja",
+        "na loja eu fecho",
+        "vou aí fechar",
+        "passo aí amanhã pra comprar",
     ],
 )
 def test_reconhece_quem_quer_ver_ou_fechar_na_loja(fala: str) -> None:
@@ -58,6 +66,14 @@ def test_reconhece_quem_quer_ver_ou_fechar_na_loja(fala: str) -> None:
         "quanto custa o iPhone 17 Pro?",
         "vou pensar e te falo",
         "",
+        # revisao 1 do PR #511: "comprar/fechar" com um "ai/la" solto virava pedido de visita e
+        # mandava para a loja quem queria fechar pelo WhatsApp
+        "aí sim, quero comprar",
+        "quero comprar o 15, aí você me passa o pix?",
+        "consigo resolver aí pelo whatsapp mesmo?",
+        "dá pra fechar aí por 5 mil?",
+        "quero fechar, manda o pix aí",
+        "lá no Mercado Livre eu compro mais barato",
     ],
 )
 def test_nao_pega_horario_retirada_nem_conversa_comum(fala: str) -> None:

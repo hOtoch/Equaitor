@@ -574,8 +574,23 @@ _RE_EM_PESSOA = re.compile(r"\b(pessoalmente|de perto|ao vivo|na loja)\b")
 _RE_IR_LA = re.compile(
     r"\b(vou|vamos|ir|passar|passo|chegar)\s+(?:ate\s+)?(?:ai|la|na loja|a loja)\b"
 )
-_RE_FECHAR = re.compile(r"\b(fechar|fecho|comprar|compro|resolver|acertar)\b")
-_RE_FECHAR_LA = re.compile(r"\b(na loja|pessoalmente|ai|la)\b")
+_VERBO_FECHAR = r"(?:fechar|fecho|comprar|compro|resolver|acertar)"
+_EM_PRESENCA = r"(?:na loja|pessoalmente)"
+_ENTRE_IDA_E_FECHAR = (
+    r"(?:hoje|hj|amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo|de manha|de tarde|a tarde|"
+    r"de noite|a noite|as \d{1,2} ?h?|mesmo|so|ja|logo|e|pra|para)"
+)
+_RE_FECHAR_LA = re.compile(
+    # "fechar (a compra / o 15 / ai) na loja", na mesma oracao e sem "sem", "ou" ou "pelo" no meio
+    rf"\b{_VERBO_FECHAR}\b(?:(?!\b(?:sem|nao|ou|pelo|pela)\b)[^,.;!?]){{0,30}}?\b{_EM_PRESENCA}\b"
+    # "na loja eu fecho"
+    rf"|\b{_EM_PRESENCA} (?:(?:eu|a gente|mesmo|ja|vou) )*{_VERBO_FECHAR}\b"
+    # "vou ai amanha pra fechar": o "ai"/"la" so conta preso a ida, nunca solto
+    rf"|\b(?:vou|vamos|ir|passar|passo|chegar) (?:ate )?(?:ai|la) "
+    rf"(?:{_ENTRE_IDA_E_FECHAR} )*{_VERBO_FECHAR}\b"
+)
+"""Fechar ou comprar so e visita com o lugar ou a presenca ligados ao verbo (revisao 1 do PR #511):
+"ai sim, quero comprar" e "da pra fechar ai por 5 mil?" sao compra pela conversa."""
 _RE_PREFERE_PESSOAL = re.compile(
     r"\b(prefiro|preferia|prefere|melhor|queria|quero|gostaria|gosto)\b.{0,25}\bpessoalmente\b"
 )
@@ -618,7 +633,7 @@ def quer_ver_na_loja(fala: str) -> bool:
             return True
     if _RE_VER.search(n) and (_RE_EM_PESSOA.search(n) or _RE_IR_LA.search(n)):
         return True
-    if _RE_FECHAR.search(n) and _RE_FECHAR_LA.search(n) and not _RE_RETIRADA.search(n):
+    if _RE_FECHAR_LA.search(n) and not _RE_RETIRADA.search(n):
         return True
     if _RE_PREFERE_PESSOAL.search(n):
         return True

@@ -13,8 +13,10 @@ Quem reconhece o pedido e o codigo (`domain/intencoes.quer_ver_na_loja`):
 - a visita que ja passou e encerrada (EQ-559): deixa de contar como marcada, e o pedido dela nao
   segue nos turnos seguintes;
 - com a hora ja perguntada, a nota manda marcar so com o dia (ou o periodo), sem repetir a pergunta;
-- o pedido que nao vira visita nao prende a conversa (EQ-559): no segundo turno seguido sem o
-  cliente falar de visita, dia ou hora, o pedido e desligado e o objetivo volta ao normal. O turno
+- o pedido que nao vira visita nao prende a conversa (EQ-559): no segundo turno seguido em que o
+  cliente muda de assunto sem perguntar nada (nem falar de visita, dia ou hora), o pedido e
+  desligado e o objetivo volta ao normal. Pergunta de preco, parcelas, pagamento, troca ou estoque
+  nao conta: a IA responde e volta a combinar a visita (PRD 073; revisao 1 do PR #511). O turno
   que responde ao "que horas?" e sempre o primeiro, entao nunca desliga.
 
 `objetivo.montar_situacao` usa `pede_a_visita` e `cita_o_dia` daqui.
@@ -63,6 +65,14 @@ _VISITA_NA_FALA = re.compile(
     r"|\b\d{1,2} ?(h|hs|hrs?)\b|\b\d{1,2}:\d{2}\b|\bas \d{1,2}\b"
     r"|\b(vou|vamos|ir|passar|passo|chegar) (ate )?(ai|la)\b"
 )
+# pergunta do cliente, com ou sem "?" ("e em 12x", "tem o azul", "o valor no debito")
+_PERGUNTA_NA_FALA = re.compile(
+    r"\?"
+    r"|\b(quanto|quanta|quantos|quantas|qual|quais|como|quando|onde|tem|da pra|aceit\w+|"
+    r"parcel\w+)\b"
+    r"|\b(precos?|valor(es)?|pix|cartao|debito|credito|troca|estoque|garantia)\b"
+    r"|\b\d{1,2} ?x\b"
+)
 _TURNOS_SEM_FALAR_DA_VISITA: Final = 2
 
 
@@ -100,12 +110,15 @@ def _encerrar_a_passada(estado: EstadoAtendimento, hoje: date) -> EstadoAtendime
 def _contar_o_silencio(
     estado: EstadoAtendimento, textos: Sequence[str], hoje: date
 ) -> EstadoAtendimento:
-    """Conta os turnos seguidos, com a visita pedida e nao marcada, sem o cliente falar de visita,
-    dia ou hora; no segundo desliga o pedido (e a hora perguntada). Fora disso a contagem e zero."""
+    """Conta os turnos seguidos, com a visita pedida e nao marcada, em que o cliente muda de
+    assunto: sem falar de visita, dia ou hora e sem perguntar nada; no segundo desliga o pedido (e
+    a hora perguntada). Fora disso a contagem e zero."""
+    fala = _sem_acento(textos)
     falou = (
         pede_a_visita(textos)
         or cita_o_dia(textos)
-        or _VISITA_NA_FALA.search(_sem_acento(textos)) is not None
+        or _VISITA_NA_FALA.search(fala) is not None
+        or _PERGUNTA_NA_FALA.search(fala) is not None
     )
     pendente = estado.visita_pedida and not visita_em_aberto(estado.visita, hoje)
     turnos = estado.turnos_sem_falar_da_visita + 1 if pendente and not falou else 0

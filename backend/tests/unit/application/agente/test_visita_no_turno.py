@@ -424,18 +424,76 @@ def test_so_a_visita_de_hoje_em_diante_conta_como_marcada() -> None:
 # --- o pedido que nao vira visita (EQ-559) -----------------------------------------------------
 
 
+FORA_DO_ASSUNTO = "na verdade quero comprar pelo whatsapp e receber em casa"
+OUTRO_ASSUNTO = "meu irmao tambem esta precisando de um celular"
+
+
 async def test_dois_turnos_sem_falar_da_visita_desligam_o_pedido() -> None:
     """Um pedido que nao vira visita (ou um falso positivo) prendia o objetivo no horario da visita
     em todos os turnos seguintes."""
     estado = EstadoAtendimento(visita_pedida=True, hora_visita_perguntada=True)
 
-    um = await gancho_visita.processar(_ctx("quanto custa o iphone 16?"), estado)
+    um = await gancho_visita.processar(_ctx(FORA_DO_ASSUNTO), estado)
     assert um.estado.visita_pedida and um.notas
 
-    dois = await gancho_visita.processar(_ctx("aceita pix?"), um.estado)
+    dois = await gancho_visita.processar(_ctx(OUTRO_ASSUNTO), um.estado)
     assert not dois.estado.visita_pedida and not dois.estado.hora_visita_perguntada
     assert not dois.notas
     assert dois.estado.turnos_sem_falar_da_visita == 0
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "quanto fica no pix?",
+        "e em 12x?",
+        "e em 12x",
+        "quanto custa o iphone 16",
+        "qual a garantia",
+        "quais cores voces tem",
+        "como funciona a troca",
+        "tem o azul",
+        "da pra parcelar",
+        "aceita cartao",
+        "parcela em quantas vezes",
+        "e o valor no debito",
+        "esse e lacrado?",
+    ],
+)
+async def test_pergunta_do_cliente_mantem_o_pedido_de_visita(fala: str) -> None:
+    """Revisao 1 do PR #511: a IA responde o que o cliente perguntar e volta a combinar a visita
+    (PRD, "Como deve funcionar", 2); a pergunta nao conta para desligar o pedido."""
+    estado = EstadoAtendimento(visita_pedida=True, turnos_sem_falar_da_visita=1)
+
+    r = await gancho_visita.processar(_ctx(fala), estado)
+
+    assert r.estado.visita_pedida and r.estado.turnos_sem_falar_da_visita == 0
+    assert r.notas == (gancho_visita.NOTA_VISITA_PENDENTE,)
+
+
+async def test_perguntas_de_preco_e_parcela_nao_derrubam_o_pedido_de_visita() -> None:
+    """Revisao 1 do PR #511: depois de "consigo ir ai amanha", "quanto fica no pix?" e "e em 12x?"
+    desligavam o pedido e o objetivo voltava para a qualificacao da venda."""
+    resumos: list[ResumoRodada] = []
+
+    async def observar(ctx: ContextoTurno, resumo: ResumoRodada) -> None:
+        resumos.append(resumo)
+
+    c = await criar_cenario(
+        [
+            texto("Pode sim! Que horas fica bom para você?"),
+            texto("No pix fica R$ 4.830,00. Que horas fica bom para você?"),
+            texto("Parcelamos sim. Que horas fica bom para você?"),
+        ],
+        ganchos=replace(ganchos_sem_troca_presumida(), observador=observar),
+    )
+    await c.atendimento.salvar(c.loja_id, c.lead_id, _estado_do_turno_3())
+
+    for fala in (FALA_DO_CASO, "quanto fica no pix?", "e em 12x?"):
+        await c.turno(fala)
+        assert (await _estado(c)).visita_pedida, fala
+        objetivo = next(p for t, p in resumos[-1].eventos if t == "objetivo_do_turno")
+        assert objetivo["passo"] == Passo.HORARIO_VISITA.value, fala
 
 
 @pytest.mark.parametrize(
@@ -483,14 +541,14 @@ async def test_pela_conversa_o_objetivo_volta_ao_normal_no_segundo_turno() -> No
         resumos.append(resumo)
 
     c = await criar_cenario(
-        [texto("No pix sai por esse valor."), texto("Aceitamos pix sim.")],
+        [texto("Entendi, vamos ver isso."), texto("Que bom, fico feliz em ajudar.")],
         ganchos=replace(ganchos_sem_troca_presumida(), observador=observar),
     )
     await c.atendimento.salvar(c.loja_id, c.lead_id, _estado_do_turno_3(visita_pedida=True))
 
-    await c.turno("quanto fica?")
+    await c.turno(FORA_DO_ASSUNTO)
     assert (await _estado(c)).turnos_sem_falar_da_visita == 1
-    await c.turno("aceita pix?")
+    await c.turno(OUTRO_ASSUNTO)
 
     assert not (await _estado(c)).visita_pedida
     objetivo = next(p for t, p in resumos[-1].eventos if t == "objetivo_do_turno")
