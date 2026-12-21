@@ -129,10 +129,12 @@ async def test_fluxo_completo_etapas_canal_e_transcricao_por_acrescimo() -> None
     assert final[: len(ultimo)] == ultimo
     assert final[-1].papel == "assistant"
 
-    # spec 070: o estado do turno nao e gravado; cada chamada recebe um so, logo depois da fala
+    # spec 070: o estado do turno nao e gravado; EQ-537: so a 1a chamada do turno o recebe
+    # (logo depois da fala); as chamadas depois das ferramentas sao o historico puro
     assert _estado_msg(final) == []
-    for recebida in c.llm.chamadas:
-        assert len(_estado_msg(recebida.mensagens)) == 1
+    por_chamada = [len(_estado_msg(r.mensagens)) for r in c.llm.chamadas]
+    assert por_chamada[0] == 1 and max(por_chamada) == 1
+    assert sum(por_chamada) < len(por_chamada)  # ha chamadas sem estado (depois de ferramenta)
     assert "ESTADO DO ATENDIMENTO" in c.llm.chamadas[0].mensagens[-1].blocos[0].texto  # type: ignore[union-attr]
     assert c.llm.chamadas[0].mensagens[-1].papel == "system"
     # a ficha foi gravada

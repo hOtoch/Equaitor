@@ -2,9 +2,14 @@
 
 Antes, o estado era gravado na transcricao a cada turno e, numa conversa longa, a IA lia dezenas
 de estados vencidos. Agora o estado e montado UMA vez por turno e vai logo depois da fala do
-cliente (e da linha do dia e da abertura, se houver), na mesma posicao em todas as chamadas do
-turno; nada dele e gravado. Quando o dia muda, uma linha curta do dia entra na transcricao. O
-texto do estado lido por cada chamada vai para o rastro.
+cliente (e da linha do dia e da abertura, se houver); nada dele e gravado. Quando o dia muda, uma
+linha curta do dia entra na transcricao.
+
+EQ-537 (2a correcao do PR #508): o estado vai so na 1a chamada do turno e na reescrita. Medido na
+OpenAI real em 2026-12-21: o cache so reaproveita o comeco de um envio a partir de onde um envio
+ANTERIOR terminou; com o estado no meio de todos os envios do turno, nenhum envio anterior era
+prefixo do turno seguinte (81% do comeco igual, mas so o prompt fixo foi descontado). O texto do
+estado lido vai para o rastro so onde ele foi enviado.
 """
 
 from __future__ import annotations
@@ -77,9 +82,9 @@ async def test_tres_turnos_um_estado_logo_depois_da_fala_e_nada_gravado() -> Non
     assert _estados(gravada) == []
 
 
-async def test_o_mesmo_estado_em_todas_as_chamadas_do_turno_e_o_resultado_por_ultimo() -> None:
-    """O estado nao e remontado depois da ferramenta: o que muda chega pelo `objetivo` do
-    resultado. Ordem do turno, como na `main`: fala, ESTADO, chamada, resultado."""
+async def test_estado_so_na_primeira_chamada_do_turno_com_ferramenta() -> None:
+    """1a chamada: [fala, linha do dia, ESTADO]; depois da ferramenta, o envio e so o historico
+    (chamada da IA e resultado), sem estado."""
     c = await criar_cenario(
         [
             _chama("t1", "registrar_interesse", INTERESSE_16),
@@ -89,12 +94,37 @@ async def test_o_mesmo_estado_em_todas_as_chamadas_do_turno_e_o_resultado_por_ul
     await c.turno("quero o 16 preto de 128")
 
     primeira, segunda = (x.mensagens for x in c.llm.chamadas)
-    assert _txt(_estados(primeira)[0]) == _txt(_estados(segunda)[0])
-    assert len(_estados(segunda)) == 1
+    assert len(_estados(primeira)) == 1
     assert _e_estado(primeira[-1]) and primeira[0].papel == "user"
-    # [fala, linha do dia, ESTADO, chamada da IA, resultado]
-    assert [m.papel for m in segunda[-3:]] == ["system", "assistant", "user"]
-    assert _e_estado(segunda[-3])
+    assert _estados(segunda) == []
+    # [fala, linha do dia, chamada da IA, resultado]: a 1a chamada sem o estado e prefixo da 2a
+    sem_estado = [m for m in primeira if not _e_estado(m)]
+    assert segunda[: len(sem_estado)] == sem_estado
+    assert [m.papel for m in segunda[-2:]] == ["assistant", "user"]
+
+
+async def test_cache_entre_turnos_ultimo_envio_e_prefixo_do_turno_seguinte() -> None:
+    """Medicao de 2026-12-21 (fumaca real, OpenAI, gpt-6-luna): o cache so reaproveita o comeco de
+    um envio a partir do fim de um envio ANTERIOR. Com o estado do turno N no meio de todos os
+    envios do turno N, e sem ele no turno N+1, nenhum envio anterior era prefixo do novo: a 1a
+    chamada de cada turno descontou so o prompt fixo (14.280 tokens) e cobrou a conversa inteira,
+    mesmo com 81% do comeco igual. O envio da ultima chamada de um turno com ferramenta tem de ser
+    prefixo exato da 1a chamada do turno seguinte, descontado o estado do turno seguinte."""
+    c = await criar_cenario(
+        [
+            _chama("t1", "registrar_interesse", INTERESSE_16),
+            texto("Anotado!"),
+            texto("Qual cor?"),
+        ]
+    )
+    await c.turno("quero o 16 preto de 128")
+    await c.turno("pode ser")
+
+    ultima_do_turno_1 = c.llm.chamadas[1].mensagens
+    primeira_do_turno_2 = c.llm.chamadas[2].mensagens
+    assert len(_estados(primeira_do_turno_2)) == 1
+    sem_estado = [m for m in primeira_do_turno_2 if not _e_estado(m)]
+    assert sem_estado[: len(ultima_do_turno_1)] == ultima_do_turno_1
 
 
 async def test_regressao_estado_nunca_e_a_ultima_mensagem_depois_do_resultado() -> None:
@@ -118,10 +148,12 @@ async def test_regressao_estado_nunca_e_a_ultima_mensagem_depois_do_resultado() 
         assert ultima.papel == "user"
         assert any(isinstance(b, ResultadoFerramenta) for b in ultima.blocos)
         assert not _e_estado(ultima)
-        assert len(_estados(chamada_llm.mensagens)) == 1
+        assert _estados(chamada_llm.mensagens) == []
 
 
-async def test_reescrita_mantem_o_estado_no_mesmo_lugar() -> None:
+async def test_reescrita_leva_o_estado_na_mesma_posicao() -> None:
+    """A reescrita e a escrita final: o envio dela nao vira comeco de nada, entao o estado vai
+    de novo, na posicao `k` (logo depois da fala), antes do rascunho e da nota."""
     c = await criar_cenario(
         [
             texto("Boa tarde! Seja bem-vindo à Loja Demo."),
@@ -235,7 +267,7 @@ async def test_instrucoes_do_sistema_continuam() -> None:
     assert instrucao in gravada
 
 
-async def test_rastro_com_o_estado_lido() -> None:
+async def test_rastro_com_o_estado_lido_so_onde_foi_enviado() -> None:
     obs = _Observador()
     base = ganchos_sem_troca_presumida()
     c = await criar_cenario(
@@ -246,10 +278,26 @@ async def test_rastro_com_o_estado_lido() -> None:
 
     (resumo,) = obs.resumos
     lidos = [x["estado_lido"] for x in resumo.chamadas_llm]
-    assert lidos == [_txt(_estados(x.mensagens)[-1]) for x in c.llm.chamadas]
-    assert lidos[0] == lidos[1]  # o estado e o mesmo em todas as chamadas do turno
+    assert lidos == [_txt(_estados(c.llm.chamadas[0].mensagens)[0]), None]
     dados = montar_dados(resumo)
     assert [x["estado_lido"] for x in dados["chamadas_llm"]] == lidos
+
+
+async def test_rastro_da_reescrita_tem_o_estado() -> None:
+    obs = _Observador()
+    base = ganchos_sem_troca_presumida(reescrita=True)
+    c = await criar_cenario(
+        [
+            texto("Boa tarde! Seja bem-vindo à Loja Demo."),
+            texto("Boa tarde! Seja bem-vindo à Loja Demo. Qual aparelho você procura?"),
+        ],
+        ganchos=replace(base, observador=obs),
+    )
+    await c.turno("oi, boa tarde")
+
+    (resumo,) = obs.resumos
+    lidos = [x["estado_lido"] for x in resumo.chamadas_llm]
+    assert lidos == [_txt(_estados(x.mensagens)[0]) for x in c.llm.chamadas]
 
 
 def _chama(id_: str, nome: str, entrada: dict[str, Any]) -> Any:

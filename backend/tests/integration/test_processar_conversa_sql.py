@@ -176,13 +176,15 @@ async def test_fluxo_com_banco_real_e_fake_llm(db_url: str, session: AsyncSessio
     ultimo = llm.chamadas[2].mensagens
 
     # spec 070: tirando o estado do turno de cada chamada, a seguinte reproduz o que ja estava
-    # gravado; e cada chamada leva um estado so (logo depois da fala), nada dele no banco
+    # gravado; nada do estado vai para o banco
     def sem_estado(msgs: list[MensagemLLM]) -> list[MensagemLLM]:
         return [m for m in msgs if not _texto(m).startswith("ESTADO DO ATENDIMENTO")]
 
     assert sem_estado(ultimo)[: len(sem_estado(anterior))] == sem_estado(anterior)
-    for chamada_llm in llm.chamadas:
-        assert len(chamada_llm.mensagens) - len(sem_estado(chamada_llm.mensagens)) == 1
+    # EQ-537: o estado vai so na 1a chamada do turno e na reescrita
+    por_chamada = [len(c.mensagens) - len(sem_estado(c.mensagens)) for c in llm.chamadas]
+    # chamadas: 1a do turno 1, depois da ferramenta, 1a do turno 2 e a reescrita do turno 2
+    assert por_chamada == [1, 0, 1, 1]
     gravada = await RepositorioTranscricaoSql(session).listar(conversa)
     assert gravada == sem_estado(gravada)
 
