@@ -24,7 +24,13 @@ from app.domain.estoque import Condicao
 from app.domain.horario_ia import FaixaIa, HorarioIa
 from app.domain.kanban import Etapa, calcular_etapa
 from app.domain.valores import Capacidade, ModeloAparelho
-from tests.unit.application.agente.apoio_ferramentas import Ambiente, criar_ambiente
+from tests.unit.application.agente.apoio_ferramentas import (
+    ITENS_PADRAO,
+    Ambiente,
+    EstoqueFora,
+    criar_ambiente,
+    item,
+)
 from tests.unit.application.agente.apoio_processar import (
     RespostaRoteirizada,
     chamada,
@@ -48,6 +54,8 @@ OFERECIDO = {
     "preco_pix": "9000.00",
     "posicao": 1,
 }
+ITEM_17_PRO = item("IP17P-256-LAR", "iPhone 17 Pro", 256, "Cosmic Orange", 9000)
+OFERTA_UNICA = {"sku": "IP17P-256-LAR", "rodada": "turno-3"}
 
 
 def _visita(**kw: Any) -> dict[str, Any]:
@@ -56,7 +64,7 @@ def _visita(**kw: Any) -> dict[str, Any]:
 
 
 async def _amb(fala: str | None = FALA_DO_CASO, horario_ia: HorarioIa | None = None) -> Ambiente:
-    amb = await criar_ambiente(hoje=HOJE)
+    amb = await criar_ambiente([*ITENS_PADRAO, ITEM_17_PRO], hoje=HOJE)
 
     async def _horario() -> HorarioIa | None:
         return horario_ia
@@ -68,8 +76,9 @@ async def _amb(fala: str | None = FALA_DO_CASO, horario_ia: HorarioIa | None = N
 
 
 def _estado_do_caso() -> EstadoAtendimento:
-    """O estado do turno 5: o 17 Pro foi oferecido, a ficha nao tem o aparelho."""
-    return EstadoAtendimento(oferecidos=(OFERECIDO,))
+    """O estado do turno 5: o 17 Pro saiu do `consultar_estoque` como opcao unica (e nao de uma
+    recomendacao), e a ficha nao tem o aparelho."""
+    return EstadoAtendimento(oferta_unica=OFERTA_UNICA)
 
 
 # --- o caso de 2026-12-21 ----------------------------------------------------------------------
@@ -133,6 +142,60 @@ async def test_seminovo_oferecido_leva_o_rotulo_de_seminovo() -> None:
     r = await amb.rodar("marcar_visita", _visita(), EstadoAtendimento(oferecidos=(oferecido,)))
     assert r.estado.visita is not None
     assert r.estado.visita["aparelho"] == f"{APARELHO} (seminovo)"
+
+
+# --- o aparelho de interesse (EQ-559) ----------------------------------------------------------
+
+
+async def test_caso_2026_12_21_o_vendedor_recebe_o_aparelho_da_opcao_unica() -> None:
+    """2026-12-21: o iPhone 17 Pro 256GB Cosmic Orange foi oferecido como opcao unica pelo
+    `consultar_estoque` e o aviso ao vendedor saia sem ele."""
+    amb = await _amb()
+    r = await amb.rodar("marcar_visita", _visita(), _estado_do_caso())
+
+    visita = r.estado.visita
+    assert visita is not None
+    assert visita["aparelho"] == APARELHO and visita["sku"] == "IP17P-256-LAR"
+    assert APARELHO in texto_do_aviso_da_visita(visita)
+
+
+async def test_a_opcao_unica_vale_mais_que_a_lista_recomendada() -> None:
+    amb = await _amb()
+    antigo = {**OFERECIDO, "sku": "IP16-128-PRETO", "modelo": "iPhone 16", "cor": "Preto"}
+    estado = replace(_estado_do_caso(), oferecidos=(antigo,))
+    r = await amb.rodar("marcar_visita", _visita(), estado)
+    assert r.estado.visita is not None and r.estado.visita["sku"] == "IP17P-256-LAR"
+
+
+async def test_da_lista_recomendada_vale_o_principal() -> None:
+    """A lista e principal, acima, abaixo: o interesse e o principal, nao o ultimo dela."""
+    amb = await _amb()
+    acima = {**OFERECIDO, "sku": "IP16-256-BRANCO", "modelo": "iPhone 16", "cor": "Branco"}
+    estado = EstadoAtendimento(oferecidos=(OFERECIDO, {**acima, "posicao": 2}))
+    r = await amb.rodar("marcar_visita", _visita(), estado)
+    assert r.estado.visita is not None
+    assert r.estado.visita["aparelho"] == APARELHO and r.estado.visita["sku"] == "IP17P-256-LAR"
+
+
+async def test_opcao_unica_seminova_leva_o_rotulo_de_seminovo() -> None:
+    amb = await _amb()
+    estado = EstadoAtendimento(oferta_unica={"sku": "IP13-128-AZUL", "rodada": "turno-3"})
+    r = await amb.rodar("marcar_visita", _visita(), estado)
+    assert r.estado.visita is not None
+    assert r.estado.visita["aparelho"] == "iPhone 13 128GB Azul (seminovo)"
+
+
+@pytest.mark.parametrize("fora", ["sku_sumiu", "estoque_fora"])
+async def test_sem_achar_o_item_da_opcao_unica_a_visita_e_marcada_assim_mesmo(fora: str) -> None:
+    amb = await _amb()
+    if fora == "estoque_fora":
+        amb = replace(amb, ctx=replace(amb.ctx, estoque=EstoqueFora()))
+    estado = EstadoAtendimento(
+        oferta_unica={"sku": "NAO-EXISTE", "rodada": "turno-3"}, oferecidos=(OFERECIDO,)
+    )
+    r = await amb.rodar("marcar_visita", _visita(), estado)
+    assert r.conteudo["status"] == "marcada", r.conteudo
+    assert r.estado.visita is not None and r.estado.visita["aparelho"] == APARELHO
 
 
 # --- validacao pela grade da loja --------------------------------------------------------------
@@ -323,6 +386,57 @@ async def test_cancelar_antes_de_marcar_tira_o_pedido_de_visita(fala: str) -> No
     assert r.conteudo["status"] == "sem_visita"
     assert r.estado.visita_pedida is False and r.estado.hora_visita_perguntada is False
     assert r.estado.visita is None
+
+
+# --- as palavras da desistencia (EQ-559) -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "desisti de ir",
+        "Desisti.",
+        "nao quero mais",
+        "não quero mais ir",
+        "nao quero mais, obrigado",
+        "não vou mais",
+        "nao vou poder ir",
+        "não vou conseguir ir",
+        "CANCELA por favor",
+        "desmarca",
+    ],
+)
+async def test_desistencia_desmarca_a_visita(fala: str) -> None:
+    """ "desisti de ir" e "nao quero mais" nao eram reconhecidos: a ferramenta recusava o
+    cancelamento e o lembrete saia."""
+    amb = await _amb()
+    marcada = await amb.rodar("marcar_visita", _visita(), _estado_do_caso())
+    desistiu = await _amb(fala)
+    r = await desistiu.rodar(
+        "marcar_visita", _visita(data=None, hora=None, cancelar=True), marcada.estado
+    )
+    assert not r.erro, r.conteudo
+    assert r.conteudo["status"] == "cancelada"
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "nao quero mais nada alem do aparelho",
+        "não quero mais nada, só o 17 mesmo",
+        "não quero mais o preto, prefiro o laranja",
+        "nao desisti nao, vou sim",
+    ],
+)
+async def test_frase_parecida_nao_desmarca_a_visita(fala: str) -> None:
+    amb = await _amb()
+    marcada = await amb.rodar("marcar_visita", _visita(), _estado_do_caso())
+    outro = await _amb(fala)
+    r = await outro.rodar(
+        "marcar_visita", _visita(data=None, hora=None, cancelar=True), marcada.estado
+    )
+    assert r.erro and r.conteudo.get("recusa") is True
+    assert r.estado.visita == marcada.estado.visita
 
 
 # --- visita que ja passou (EQ-559) -------------------------------------------------------------

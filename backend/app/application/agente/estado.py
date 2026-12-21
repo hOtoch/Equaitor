@@ -206,6 +206,9 @@ class EstadoAtendimento:
     hora_visita_perguntada: bool = False
     """A hora da visita ja foi perguntada uma vez (`falta_hora`, sem hora com ou sem periodo): a
     resposta seguinte marca com o dia ou o periodo. Marcar ou desmarcar a visita desliga."""
+    turnos_sem_falar_da_visita: int = 0
+    """Turnos seguidos, com a visita pedida e nao marcada, sem o cliente falar de visita, dia ou
+    hora: no segundo o gancho desliga o pedido (EQ-559)."""
     visita: dict[str, Any] | None = None
     """A visita marcada: `{"data": ISO, "hora": "HH:MM"|None, "periodo": str|None, "aparelho": str|
     None, "sku": str|None, "lembrete_em": ISO datetime|None, "lembrete_enviado": bool, "cancelada":
@@ -285,6 +288,7 @@ class EstadoAtendimento:
             "oferecidos": [dict(o) for o in self.oferecidos],
             "visita_pedida": self.visita_pedida,
             "hora_visita_perguntada": self.hora_visita_perguntada,
+            "turnos_sem_falar_da_visita": self.turnos_sem_falar_da_visita,
             "visita": self.visita,
         }
 
@@ -365,6 +369,7 @@ class EstadoAtendimento:
             oferecidos=tuple(dict(o) for o in dados.get("oferecidos") or ()),
             visita_pedida=bool(dados.get("visita_pedida", False)),
             hora_visita_perguntada=bool(dados.get("hora_visita_perguntada", False)),
+            turnos_sem_falar_da_visita=int(dados.get("turnos_sem_falar_da_visita", 0)),
             visita=dados.get("visita") or None,
         )
 

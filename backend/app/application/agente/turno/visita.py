@@ -12,7 +12,10 @@ Quem reconhece o pedido e o codigo (`domain/intencoes.quer_ver_na_loja`):
 - com o pedido confirmado nada muda: ir a loja e a retirada (`agendar_retirada`);
 - a visita que ja passou e encerrada (EQ-559): deixa de contar como marcada, e o pedido dela nao
   segue nos turnos seguintes;
-- com a hora ja perguntada, a nota manda marcar so com o dia (ou o periodo), sem repetir a pergunta.
+- com a hora ja perguntada, a nota manda marcar so com o dia (ou o periodo), sem repetir a pergunta;
+- o pedido que nao vira visita nao prende a conversa (EQ-559): no segundo turno seguido sem o
+  cliente falar de visita, dia ou hora, o pedido e desligado e o objetivo volta ao normal. O turno
+  que responde ao "que horas?" e sempre o primeiro, entao nunca desliga.
 
 `objetivo.montar_situacao` usa `pede_a_visita` e `cita_o_dia` daqui.
 """
@@ -53,12 +56,24 @@ _DIA_NA_FALA = re.compile(
     r"final de semana|dia \d{1,2}|\d{1,2}/\d{1,2})\b"
 )
 
+# o que ainda e assunto de visita num turno sem as palavras do pedido ("qualquer hora", "as 15")
+_VISITA_NA_FALA = re.compile(
+    r"\b(manha|tarde|noite|semana|horas?|horarios?|meio[- ]?dia)\b"
+    r"|\b(visita\w*|loja|endereco|onde fica)\b"
+    r"|\b\d{1,2} ?(h|hs|hrs?)\b|\b\d{1,2}:\d{2}\b|\bas \d{1,2}\b"
+    r"|\b(vou|vamos|ir|passar|passo|chegar) (ate )?(ai|la)\b"
+)
+_TURNOS_SEM_FALAR_DA_VISITA: Final = 2
+
+
+def _sem_acento(textos: Sequence[str]) -> str:
+    base = unicodedata.normalize("NFKD", " ".join(textos).lower())
+    return "".join(c for c in base if not unicodedata.combining(c))
+
 
 def cita_o_dia(textos: Sequence[str]) -> bool:
     """Alguma fala do turno diz o dia da ida a loja ("amanha", "sabado", "dia 23")."""
-    base = unicodedata.normalize("NFKD", " ".join(textos).lower())
-    sem_acento = "".join(c for c in base if not unicodedata.combining(c))
-    return _DIA_NA_FALA.search(sem_acento) is not None
+    return _DIA_NA_FALA.search(_sem_acento(textos)) is not None
 
 
 def pede_a_visita(textos: Sequence[str]) -> bool:
@@ -82,10 +97,32 @@ def _encerrar_a_passada(estado: EstadoAtendimento, hoje: date) -> EstadoAtendime
     )
 
 
+def _contar_o_silencio(
+    estado: EstadoAtendimento, textos: Sequence[str], hoje: date
+) -> EstadoAtendimento:
+    """Conta os turnos seguidos, com a visita pedida e nao marcada, sem o cliente falar de visita,
+    dia ou hora; no segundo desliga o pedido (e a hora perguntada). Fora disso a contagem e zero."""
+    falou = (
+        pede_a_visita(textos)
+        or cita_o_dia(textos)
+        or _VISITA_NA_FALA.search(_sem_acento(textos)) is not None
+    )
+    pendente = estado.visita_pedida and not visita_em_aberto(estado.visita, hoje)
+    turnos = estado.turnos_sem_falar_da_visita + 1 if pendente and not falou else 0
+    if turnos < _TURNOS_SEM_FALAR_DA_VISITA:
+        return replace(estado, turnos_sem_falar_da_visita=turnos)
+    return replace(
+        estado,
+        visita_pedida=False,
+        hora_visita_perguntada=False,
+        turnos_sem_falar_da_visita=0,
+    )
+
+
 async def processar(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntrada:
     if estado.pedido_confirmado:
         return ResultadoEntrada(estado=estado)
-    estado = _encerrar_a_passada(estado, ctx.hoje)
+    estado = _contar_o_silencio(_encerrar_a_passada(estado, ctx.hoje), ctx.textos, ctx.hoje)
     pede = pede_a_visita(ctx.textos)
     if visita_em_aberto(estado.visita, ctx.hoje) or not (pede or estado.visita_pedida):
         return ResultadoEntrada(estado=estado)
