@@ -73,6 +73,7 @@ Quando o cliente quer ver o aparelho ou fechar na loja, a IA tira as dúvidas, c
 - **Sem aparelho de interesse.** O cliente ainda não falou de aparelho nenhum ("quero ir aí ver uns celulares"). A visita é marcada sem aparelho, e o aviso diz "aparelho ainda não definido".
 - **Lembrete depois da desistência.** O cliente desistiu da compra ou pediu para não receber mensagens depois de marcar: o lembrete não sai.
 - **Sem vendedor cadastrado.** O aviso segue a mesma regra dos avisos de hoje: quem recebe é o dono da loja ou o vendedor da vez.
+- **Pedido de visita esquecido.** Se o cliente segue dois turnos falando de outra coisa, sem perguntas, o pedido de visita se desfaz e a conversa volta ao normal (proteção contra uma frase mal entendida como pedido de visita).
 
 ## Fora do escopo
 - **Reserva do aparelho.** O estoque não é separado para o cliente.
@@ -101,3 +102,4 @@ Quando o cliente quer ver o aparelho ou fechar na loja, a IA tira as dúvidas, c
 |---|---|
 | 2026-12-21 | Rascunho inicial, com as respostas do dono: guiar para a loja sem qualificar; avisar o vendedor, lead em "com o vendedor" e lembrete 2h antes; o dia da visita vale como data da compra; aparelho de interesse = o último oferecido; pergunta a hora uma vez; equivalente da mesma marca primeiro |
 | 2026-12-21 | Implementada (EQ-560 a EQ-563 e a correção de integração). Lacuna: o lembrete não é barrado para quem desistiu da compra sem desmarcar a visita (o sistema não registra desistência; tarefa EQ-564) |
+| 2026-12-21 | Revisão 1 do PR #511: o pedido de visita se desfaz depois de dois turnos sem perguntas e sem falar da visita |
