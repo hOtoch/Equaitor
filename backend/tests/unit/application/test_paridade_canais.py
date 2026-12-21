@@ -56,7 +56,8 @@ CLIENTE_INSTAGRAM = "1234567890123456"
 
 FALAS = [
     "oi, quero um iphone 16 128 preto",
-    "tenho um iphone 16 128 com a tela trincada, bateria 79",
+    "tenho um iphone 16 128 com a tela trincada, traseira e carcaça sem nada, bateria 79, "
+    "câmera ok e nenhuma peça trocada",
     "compro hoje, 12x no mastercard",
     "e quanto fica?",
 ]

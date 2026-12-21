@@ -578,7 +578,12 @@ async def test_registrar_usado_estimativa_sem_pergunta_e_passo_da_proxima_penden
         "peca_trocada": None,
     }
     saida = await _rodar(
-        amb, usado, "registrar_usado", entrada, estado, fala="tenho um iphone 11 de troca"
+        amb,
+        usado,
+        "registrar_usado",
+        entrada,
+        estado,
+        fala="tenho um iphone 11 de troca, tela, traseira e carcaça ok e bateria 90%",
     )
     estimativa = saida.conteudo["estimativa_troca"]
     assert estimativa["tipo"] == "estimado"

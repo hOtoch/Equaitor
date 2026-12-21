@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -14,7 +15,14 @@ from app.application.agente.troca_limite import limitar_ao_preco_de_venda
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
 from app.domain.estoque import ItemEstoque, filtrar
-from app.domain.evidencia import Assunto, afirma_troca, fala_cita
+from app.domain.evidencia import (
+    Assunto,
+    ParteUsado,
+    afirma_sem_avarias,
+    afirma_troca,
+    fala_cita,
+    partes_citadas,
+)
 from app.domain.ficha import Ficha, UsadoInformado
 from app.domain.pagamento import AvisoProposta, PixDinheiro, calcular_pagamento, parcela_ate
 from app.domain.proximo_passo import Candidato, Passo, candidato_da_ficha
@@ -121,6 +129,51 @@ def _exigir_que_o_cliente_disse_que_tem_troca(
     raise _nao_presuma_a_troca()
 
 
+_PARTE_DO_CAMPO: dict[str, ParteUsado] = {
+    "tela_danificada": ParteUsado.TELA,
+    "traseira_danificada": ParteUsado.TRASEIRA,
+    "carcaca_marcada": ParteUsado.CARCACA,
+    "bateria_pct": ParteUsado.BATERIA,
+    "camera_ok": ParteUsado.CAMERA,
+    "peca_trocada": ParteUsado.PECA,
+}
+_SEM_AVARIAS_VALE = frozenset({ParteUsado.TELA, ParteUsado.TRASEIRA, ParteUsado.CARCACA})
+_FRASE_COM_PERGUNTA = re.compile(r"[^.!?\n]*\?")
+
+
+def _partes_perguntadas(estado: EstadoAtendimento) -> frozenset[ParteUsado]:
+    """As partes do usado de que a IA perguntou na ultima resposta (frases com "?")."""
+    perguntas = " ".join(_FRASE_COM_PERGUNTA.findall(estado.ultima_resposta_ia or ""))
+    return partes_citadas(perguntas)
+
+
+def _so_o_que_o_cliente_disse(
+    campos: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
+) -> list[str]:
+    """Tira de `campos` a parte do usado sem prova e devolve o nome das tiradas (spec 071).
+
+    Caso real de 2026-12-21: o cliente disse "ja disse preto" e a IA gravou "tela sem danos". Uma
+    parte vale se o cliente a citou, se a IA acabou de perguntar dela, ou, para tela, traseira e
+    carcaca sem danos, se ele disse que o aparelho esta "perfeito"/"sem nada". Fora da conversa
+    (`fala_do_cliente` None), tudo vale.
+    """
+    fala = ctx.fala_do_cliente
+    if fala is None:
+        return []
+    citadas = partes_citadas(fala)
+    perguntadas = _partes_perguntadas(estado)
+    sem_nada = afirma_sem_avarias(fala)
+    tiradas: list[str] = []
+    for campo, parte in _PARTE_DO_CAMPO.items():
+        if campo not in campos or parte in citadas or parte in perguntadas:
+            continue
+        if sem_nada and parte in _SEM_AVARIAS_VALE and campos[campo] is False:
+            continue
+        del campos[campo]
+        tiradas.append(parte.value)
+    return tiradas
+
+
 async def _registrar_usado(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
@@ -163,6 +216,7 @@ async def _registrar_usado(
             raise ErroFerramenta("O campo 'outros_defeitos' deve ser uma lista de textos.")
         campos["outros_defeitos"] = tuple(d.strip() for d in defeitos if d.strip())
 
+    nao_registrado = _so_o_que_o_cliente_disse(campos, estado, ctx)
     ficha = estado.ficha.com(tem_troca=True).com_usado(**campos)
     tabela = await ctx.config.obter_troca(ctx.loja_id)
     motivo = _fora_da_tabela(ficha, tabela)
@@ -171,6 +225,12 @@ async def _registrar_usado(
     ficha = ficha.com_usado(avaliacao_na_loja=False)
     novo = replace(estado, ficha=ficha)
     conteudo: dict[str, Any] = {"status": "ok", **faltas_da_ficha(ficha)}
+    if nao_registrado:
+        conteudo["nao_registrado"] = nao_registrado
+        conteudo["mensagem"] = (
+            f"O cliente não falou de {', '.join(nao_registrado)}: isso não foi gravado. Não diga "
+            "nada sobre essas partes: perguntar delas é do objetivo do turno."
+        )
     estimativa = await _estimativa_troca(novo, tabela, ctx)
     passo = None
     if estimativa is not None:

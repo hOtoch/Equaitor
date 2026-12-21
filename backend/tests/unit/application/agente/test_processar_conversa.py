@@ -37,6 +37,10 @@ from .apoio_processar import (
     texto,
 )
 
+DETALHES_DO_USADO = (
+    "tela trincada, traseira e carcaça sem nada, bateria 79, câmera ok e nenhuma peça trocada"
+)
+
 
 def _roteiro_completo() -> list[Any]:
     return [
@@ -94,7 +98,7 @@ async def test_fluxo_completo_etapas_canal_e_transcricao_por_acrescimo() -> None
     assert c.canal.enviadas[0].destinatario == "sessao-1"
     assert c.canal.enviadas[0].loja_id == c.loja_id
 
-    await c.turno("tenho um iphone 16 128 com a tela trincada, bateria 79")
+    await c.turno(f"tenho um iphone 16 128 com a {DETALHES_DO_USADO}")
     assert c.etapa() is Etapa.INTERESSE_IDENTIFICADO
 
     await c.turno("compro hoje, 12x no mastercard")
@@ -492,7 +496,8 @@ async def test_acordo_fechado_avisa_o_vendedor_sem_transferir_e_a_ia_segue() -> 
         ]
     )
     await c.turno(
-        "quero o iphone 16 preto de 128, tenho um 13 pra troca, 12x no master, compro hoje"
+        "quero o iphone 16 preto de 128, tenho um 13 pra troca "
+        f"({DETALHES_DO_USADO}), 12x no master, compro hoje"
     )
     # o codigo manda a ficha de confirmacao, nao o texto do modelo
     assert len(c.canal.textos) == 1
@@ -600,7 +605,8 @@ async def test_estado_do_turno_lembra_de_fechar_o_acordo_depois_da_proposta() ->
         ]
     )
     await c.turno(
-        "quero o 16 preto de 128, tenho um 16 pra dar na troca, compro hoje em 12x no mastercard"
+        "quero o 16 preto de 128, tenho um 16 pra dar na troca "
+        f"({DETALHES_DO_USADO}), compro hoje em 12x no mastercard"
     )
     await c.turno("pode ser")
     ultima = c.llm.chamadas[-1].mensagens
