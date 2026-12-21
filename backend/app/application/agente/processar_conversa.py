@@ -1083,10 +1083,19 @@ class _Turno:
         estado_msg = self._estado_do_turno
         assert estado_msg is not None
         k = self._posicao_do_estado
+        # O estado vai so na 1a chamada do turno (nada veio depois das mensagens que o turno gravou
+        # antes do LLM) e na reescrita (a escrita final, que nao vira comeco de nada). Nas outras
+        # o envio e o historico puro: assim a ultima chamada de um turno com ferramenta e
+        # exatamente o comeco do turno seguinte e o cache da OpenAI, que so reaproveita a partir
+        # do fim de um envio anterior, volta a valer (EQ-537).
+        com_estado = len(self._historico) == k or self._rascunho is not None
+        enviadas = (
+            [*self._historico[:k], estado_msg, *self._historico[k:]]
+            if com_estado
+            else list(self._historico)
+        )
         try:
-            resposta = await self._c._llm.responder(
-                sistema, [*self._historico[:k], estado_msg, *self._historico[k:]], definicoes
-            )
+            resposta = await self._c._llm.responder(sistema, enviadas, definicoes)
         finally:
             if relogio is not None and inicio is not None:
                 gasto = relogio.agora() - inicio
@@ -1100,8 +1109,10 @@ class _Turno:
                 "cache_leitura": uso.cache_leitura,
                 "cache_escrita": uso.cache_escrita,
                 "latencia_ms": None if gasto is None else _ms(gasto),
-                "estado_lido": "\n\n".join(
-                    b.texto for b in estado_msg.blocos if isinstance(b, BlocoTexto)
+                "estado_lido": (
+                    "\n\n".join(b.texto for b in estado_msg.blocos if isinstance(b, BlocoTexto))
+                    if com_estado
+                    else None
                 ),
             }
         )
