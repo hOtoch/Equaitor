@@ -1,6 +1,6 @@
 # Tech-spec 072 — Usado e escolha sem contradição
 
-- **Status:** aprovado em 2026-12-21
+- **Status:** aprovado em 2026-12-21 · implementada em 2026-12-21
 - **PRD:** [prd.md](prd.md)
 - **Formato:** tarefa simples ([EQ-550](https://otochpower.atlassian.net/browse/EQ-550); a EQ-551 e a EQ-555 fecham junto)
 - **Branch:** `task/072-usado-e-escolha-sem-contradicao`
