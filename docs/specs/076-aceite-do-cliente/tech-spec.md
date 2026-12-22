@@ -52,6 +52,8 @@ def valores_aceitos(fala: str, ultima_resposta: str | None, modelo: str | None) 
 
 `provar_interesse` aceita `capacidade`, `condicao` e `cor` iguais aos `ValoresAceitos` quando o modelo da entrada é o da ficha. O modelo em si continua exigindo a prova de hoje. `provar_item` e `consultar_estoque` herdam a regra, porque chamam `provar_interesse`.
 
+`sim_a_outro_assunto(fala, ultima_resposta)` (mesmo módulo): com um só aparelho oferecido, um "sim" à pergunta da troca, da data ou do pagamento não escolhe o aparelho (`escolha_do_turno`).
+
 **Uso do vocabulário:**
 | Regra | Antes | Depois |
 |---|---|---|
@@ -106,3 +108,4 @@ Caminhos a partir de `backend/`.
 |---|---|
 | 2026-12-22 | Rascunho inicial |
 | 2026-12-22 | Implementação: pergunta direta sobre o valor também prova; mais assuntos excluídos; teste `test_pedidos_preco.py` ajustado; a frase do gancho nas conversas modelo (spec 063) passa a dizer "quando cabe, diz por quê" |
+| 2026-12-22 | Doc-sync apontou que o "sim" à troca ainda escolhia o único oferecido (caminho da spec 069): entra `sim_a_outro_assunto`. Implementada (EQ-600 a EQ-602) |

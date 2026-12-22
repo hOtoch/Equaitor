@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from app.application.agente.aceite import parece_aceite
 from app.application.agente.contexto import ContextoFerramentas
 from app.application.agente.estado import EstadoAtendimento
-from app.domain.aceite_da_pergunta import ValoresAceitos, valores_aceitos
+from app.domain.aceite_da_pergunta import ValoresAceitos, sim_a_outro_assunto, valores_aceitos
 from app.domain.catalogo import chave_cor
 from app.domain.cores import cores_da_fala
 from app.domain.escolha import (
@@ -60,8 +60,11 @@ def oferecidos_do_estado(estado: EstadoAtendimento) -> tuple[Oferecido, ...]:
 
 
 def escolha_do_turno(estado: EstadoAtendimento, ctx: ContextoFerramentas) -> Escolha:
-    """O que a fala deste turno escolhe entre os oferecidos; `NaoEscolheu` fora da conversa."""
-    if ctx.fala_do_cliente is None:
+    """O que a fala deste turno escolhe entre os oferecidos; `NaoEscolheu` fora da conversa e
+    quando ela e so um "sim" a uma pergunta de outro assunto ("tem aparelho para a troca?")."""
+    if ctx.fala_do_cliente is None or sim_a_outro_assunto(
+        ctx.fala_do_cliente, estado.ultima_resposta_ia
+    ):
         return NaoEscolheu()
     return ler_escolha(ctx.fala_do_cliente, oferecidos_do_estado(estado))
 
