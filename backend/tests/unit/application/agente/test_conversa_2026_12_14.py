@@ -17,6 +17,8 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+import pytest
+
 from app.adapters.outbound.llm.fake import RespostaRoteirizada, Roteiro
 from app.domain.estoque import Condicao
 
@@ -118,6 +120,7 @@ def _texto_pronto(msgs: list[Any]) -> str:
     )
 
 
+@pytest.mark.conversa
 async def test_conversa_ponta_a_ponta_caso_2026_12_14() -> None:
     c = await _conversa()
 

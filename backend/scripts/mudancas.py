@@ -27,12 +27,17 @@ JOBS = ("backend", "frontend", "erp-mock", "infra")
 CAMINHOS_JOB: dict[str, tuple[str, ...]] = {
     # backend/ e os arquivos de fora que so os testes do backend conferem: tudo de infra/prod
     # (receptor, deploy, Caddyfile, backup, restauracao, IPs da Cloudflare e units), o cd.yml
-    # (test_workflow_cd.py), o openapi do painel (test_openapi.py) e os dados do ERP simulado
-    # (test_parser_sku.py).
+    # (test_workflow_cd.py), o openapi do painel (test_openapi.py), os dados do ERP simulado
+    # (test_parser_sku.py), as travas do Claude Code (test_travas*.py) e o prova.yml
+    # (test_workflow_prova.py) e o docs/retro.md (test_retro.py).
     "backend": (
         "backend/",
         "infra/prod/",
         ".github/workflows/cd.yml",
+        ".github/workflows/prova.yml",
+        ".claude/hooks/",
+        ".claude/settings.json",
+        "docs/retro.md",
         "frontend/src/lib/api/openapi.json",
         "services/erp-mock/app/dados/",
     ),
@@ -43,6 +48,9 @@ CAMINHOS_JOB: dict[str, tuple[str, ...]] = {
 
 # Mudou um destes: o proprio CI ou a logica que decide o CI mudou, entao todos os jobs rodam.
 CAMINHOS_TUDO: tuple[str, ...] = (".github/workflows/ci.yml", "backend/scripts/mudancas.py")
+
+# .md que um teste le de verdade: nao e texto solto para o CI (segue sem implantar).
+MD_TESTADO: tuple[str, ...] = ("docs/retro.md",)
 
 # "Conversa da IA" (lista versionada; pastas inteiras): mexer aqui pode mudar o que o agente diz.
 CAMINHOS_CONVERSA: tuple[str, ...] = (
@@ -99,7 +107,8 @@ def jobs_ci(arquivos: Sequence[str] | None) -> set[str]:
     for caminho in arquivos:
         if caminho in CAMINHOS_TUDO:
             return set(JOBS)
-        if caminho.endswith(".md") and not caminho.startswith(CODIGO_COM_MD):
+        md_solto = caminho.endswith(".md") and caminho not in MD_TESTADO
+        if md_solto and not caminho.startswith(CODIGO_COM_MD):
             continue  # texto solto (README, docs): nenhum job testa isso
         for job, prefixos in CAMINHOS_JOB.items():
             if caminho.startswith(prefixos):
