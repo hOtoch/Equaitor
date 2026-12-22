@@ -75,6 +75,7 @@ ficha_mostrada: bool = False
 - Textos: sai a linha "Desconto:" da ficha e do fechamento, "Consegui um desconto de", "Consigo R$ X de desconto", "Tudo já com o desconto de" e "você ganha R$ X de desconto". Entram "Consigo melhorar pra você: ..." e "você ganha uma condição especial, que já entra no valor final".
 - Resultados: um filtro no mesmo ponto do `sem_frase_reserva` tira da cópia que vai à IA as chaves do desconto (`desconto`, `desconto_total`, `desconto_liberado_agora`, `desconto_aplicado`, `desconto_oportunidade.valor`). O rastro e a tela "Qualidade da IA" continuam com o resultado inteiro.
 - Estado do turno: "Desconto já liberado: R$ 50,00" vira "Já há desconto no valor; não diga de quanto".
+- Eval: `desconto_dentro_do_teto` lê o bloco `desconto` na cópia que vai à IA e ficaria sem conferir nada. O eval passa a ler o resultado inteiro das ferramentas (T4).
 - Conferência de valores: o desconto deixa de ser origem permitida. Se a IA escrever o número, a resposta é corrigida.
 
 - Endpoints, tela do painel e banco: nada muda.
@@ -103,7 +104,7 @@ Caminhos a partir de `backend/`.
 | T1 | Aceite da oferta, forma perguntada e decisor | 1 | — | `domain/aceite_da_oferta.py`, `domain/proximo_passo.py`, `domain/assunto_pergunta.py`, `application/agente/aceite.py` e os testes deles | [EQ-609](https://otochpower.atlassian.net/browse/EQ-609) |
 | T2 | Tamanho do desconto fora dos textos e do que a IA lê | 1 | — | `acordo.py`, `ferramentas/preco.py`, `ferramentas/compra.py`, `prompt.py`, `processar_conversa.py`, `turno/valores.py`, testes e snapshots deles, `test_desconto_sem_tamanho.py` | [EQ-610](https://otochpower.atlassian.net/browse/EQ-610) |
 | T3 | Oferta antes da ficha e desconto na forma perguntada | 2 | T1, T2 | `estado.py`, `ferramentas/_comum.py`, `negociacao.py`, `concorrente.py`, `fechamento.py`, `turno/objetivo.py`, `prompt.py` (linhas da proposta), `processar_conversa.py`, testes deles, `test_oferta.py`, casos do eval que esperavam a ficha direto (`cenario_exemplo_oficial_t4`, `cenario_pergunta_parcelas_nao_fecha_t2`, `roteiro_12_troca_t3` e o de WhatsApp) | [EQ-611](https://otochpower.atlassian.net/browse/EQ-611) |
-| T4 | Ganchos, prompt, conversa e eval | 3 | T3 | `turno/desconto_pedido.py`, `turno/preco_pedido.py`, `templates/sistema_base.md`, snapshots do prompt, `test_conversa_oferta.py`, 2 casos novos em `evals/passo/casos/` | [EQ-612](https://otochpower.atlassian.net/browse/EQ-612) |
+| T4 | Ganchos, prompt, conversa e eval | 3 | T3 | `turno/desconto_pedido.py`, `turno/preco_pedido.py`, `templates/sistema_base.md`, snapshots do prompt, `test_conversa_oferta.py`, 2 casos novos em `evals/passo/casos/`, `evals/conversa.py` e `evals/passo/executor.py` (resultado inteiro das ferramentas) e os testes deles | [EQ-612](https://otochpower.atlassian.net/browse/EQ-612) |
 
 **Arquivos compartilhados e dono por onda:** `prompt.py` e `processar_conversa.py` são da T2 na onda 1 e da T3 na onda 2. Os snapshots do prompt são da T2 na onda 1 e da T4 na onda 3.
 
@@ -123,3 +124,4 @@ Caminhos a partir de `backend/`.
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-22 | Onda 1: `sem_a_forma` entra no domínio, usada por `aceita_oferta`; `assunto_pergunta.py` não precisou mudar; a checagem do teto no eval passa a ler o resultado inteiro (T4) |
