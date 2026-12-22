@@ -306,7 +306,7 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-559 | Cliente que quer ver o aparelho e fechar na loja | `task/073-visita-na-loja` | 2026-12-26 | ✅ na main (spec `docs/specs/073-visita-na-loja/`, subtarefas EQ-560 a EQ-563; PR #511, merge em 2026-12-21; publica com o botão do CD) |
 | EQ-565 | Fluxo de desenvolvimento com prova, travas e retro | `task/074-fluxo-com-prova` | 2026-12-26 | ✅ na main (spec `docs/specs/074-fluxo-com-prova/`, subtarefas EQ-566 a EQ-569; PR #512, merge em 2026-12-21) |
 | EQ-484 | Memória da pessoa: o que o cliente conta sobre si | `task/075-memoria-da-pessoa` | 2026-12-26 | ✅ na main (spec `docs/specs/075-memoria-da-pessoa/`, subtarefas EQ-575 a EQ-578; PR #513, merge em 2026-12-22; publica com o botão do CD) |
-| EQ-599 | O "sim" do cliente, do jeito que ele fala | `task/076-aceite-do-cliente` | 2026-12-26 | 🟡 planejado (spec `docs/specs/076-aceite-do-cliente/`, subtarefas EQ-600 a EQ-602) |
+| EQ-599 | O "sim" do cliente, do jeito que ele fala | `task/076-aceite-do-cliente` | 2026-12-26 | 🔵 em revisão (spec `docs/specs/076-aceite-do-cliente/`, subtarefas EQ-600 a EQ-602; PR aberto) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -1240,6 +1240,13 @@ _Atualizado ao final de cada milestone._
   - Instruções: skills, operário, revisor e `CLAUDE.md` no fluxo novo; saíram o `evals.roteiro` e o "merge publica". Os `.md` lidos por teste ligam o job Backend.
   - Ficou de fora: risco por arquivos alterados, merge automático, limite de tamanho de PR, Playwright no CI, proteção de branch no GitHub.
   - Riscos: a trava pega engano, não má-fé; vale a versão do checkout principal (numa branch sem o script, nada é conferido); em `bypassPermissions` o pedido de clique não é garantido; print em repositório privado depende do login no GitHub.
+- **2026-12-22 — EQ-599 O "sim" do cliente, do jeito que ele fala** (EQ-600 a EQ-602; spec 076).
+  - Domínio: `domain/aceite.py` (vocabulário único: direto, gíria, elogio; `afirmacao_curta` só vale para a mensagem inteira), usado por `repeticao`, `evidencia`, `escolha` e `parece_aceite`; elogio não afirma a troca.
+  - Escolha: `domain/aceite_da_pergunta.py` (`valores_aceitos`): concordar com UMA pergunta de sim ou não sobre um valor único prova capacidade, condição ou cor em `provar_interesse`; `sim_a_outro_assunto`: o "sim" à troca, à data ou ao pagamento não escolhe o único aparelho oferecido.
+  - Prompt: cor, capacidade e condição sem motivo obrigatório (objetivo, lembrete, `sistema_base.md` e a abertura das conversas modelo da spec 063).
+  - Decisões do dono (2026-12-22): entram gíria e elogio, e toda a lista também confirma o pedido.
+  - Ficou de fora: tarefas da memória (EQ-592 a EQ-598), "sim" com dois ou mais oferecidos, leitura do "sim" por IA, eval real.
+  - Riscos: um elogio solto depois da ficha final fecha o pedido; a lista é de palavras e, na dúvida, a IA pergunta de novo.
 - **2026-12-22 — EQ-484 Memória da pessoa** (EQ-575 a EQ-578; spec 075).
   - Domínio: `domain/memoria.py` (`TipoFato`, `FatoCliente`, `trecho_na_fala`, `assunto_sensivel`, `anotar_fato` com 1 fato para "para quem" e "ocasião" e até 3 para motivo e preferência, `linhas_sobre_o_cliente`); estado `fatos_cliente` em `fichas.dados` (estado antigo = sem fatos).
   - Agente: ferramenta `anotar_contexto` (trecho provado na fala do cliente; assunto sensível não se anota; `nao_anotado` não é erro), bloco "Sobre o cliente:" no estado do turno (fatos, uso e orçamento), uma linha no `sistema_base.md`; 2 casos desejáveis no eval de passo (72 casos) e teste de conversa `test_conversa_memoria.py`.
