@@ -2431,7 +2431,7 @@ Detalhes das telas e campos em [config-loja.md](config-loja.md); o estoque em [e
 
 ## Testes (onde estão e o que cobrem)
 
-Todos usam `FakeLLM`; nenhum chama API paga.
+Todos usam `FakeLLM`; nenhum chama API paga. Mudança no que a IA diz ou decide pede, no PR, um **teste de conversa** marcado com `@pytest.mark.conversa` (2+ turnos do `ProcessarConversa`, ferramentas e ganchos reais; ver [fluxo-dev.md](fluxo-dev.md)). Hoje só `test_conversa_2026_12_14.py` tem a marca: os testes antigos não foram reescritos.
 
 | Onde | Cobre |
 |---|---|
@@ -2748,3 +2748,4 @@ Comandos: `cd backend && uv run pytest -m "not integration" -n auto` (rápido) e
 - [071-correcoes-conversa-iphone17](../specs/071-correcoes-conversa-iphone17/prd.md): seminovo que não existe mantém a escolha (`estoque.py`), `registrar_usado` só com prova (`ParteUsado`, `_so_o_que_o_cliente_disse`, `nao_registrado`), nota de "não respondeu" sem troca/data/pagamento da ficha (`repeticao._ja_na_ficha`), chamada repetida no turno (`_Turno._feitas`, `repetida` no rastro) e o caso `pagamento_3x_com_troca_t8` do eval (tarefa EQ-544, subtarefas EQ-545 a EQ-549) ([tech-spec](../specs/071-correcoes-conversa-iphone17/tech-spec.md)).
 - [072-usado-e-escolha-sem-contradicao](../specs/072-usado-e-escolha-sem-contradicao/prd.md): parte do usado igual à ficha não vira `nao_registrado` (`_so_o_que_o_cliente_disse`) e a pergunta de outro modelo sem a condição mantém o SKU confirmado, com `confirmado: false` (`estoque.py`) (tarefa EQ-550, com EQ-551 e EQ-555) ([tech-spec](../specs/072-usado-e-escolha-sem-contradicao/tech-spec.md)).
 - [073-visita-na-loja](../specs/073-visita-na-loja/prd.md): `marcar_visita`, gancho `visita`, campos `visita*` do estado, objetivo `HORARIO_VISITA`, aviso ao vendedor sem transferir e o caso `visita_na_loja_t4` (tarefa EQ-559, subtarefas EQ-561 e EQ-562) ([tech-spec](../specs/073-visita-na-loja/tech-spec.md)).
+- [074-fluxo-com-prova](../specs/074-fluxo-com-prova/prd.md): marcador `conversa` para o teste de vários turnos (só a marca no `test_conversa_2026_12_14.py`; o agente não mudou) (EQ-566; ver [fluxo-dev.md](fluxo-dev.md))

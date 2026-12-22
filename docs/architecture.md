@@ -79,7 +79,7 @@ Versões: o `backend/pyproject.toml` declara limites mínimos (`>=`); a coluna "
 | Infra local | Docker Compose | Postgres 16, Redis 7, Evolution | Sobe tudo com `bash infra/dev.sh up` (no Windows, o desenvolvimento inteiro roda dentro do WSL, no disco do próprio WSL). |
 | Produção | VPS Ubuntu + Caddy + systemd + Docker (só para Postgres/Redis/Evolution); Cloudflare opcional na frente (proxy, Turnstile) e R2 para o backup | ver [deploy-vps.md](deploy-vps.md) | Um domínio só: painel em `/`, API em `/api`. |
 | Carga | k6 | (imagem `grafana/k6`) | Teste de carga sem custo (LLM simulado). |
-| CI e CD | GitHub Actions | `actions/checkout@v4`, `setup-node@v4` (Node 24) | CI (só em `push`): job `mudancas` + backend, frontend, erp-mock, infra filtrados por pasta. CD (`cd.yml`): deploy só pelo botão manual (o merge na `main` não publica). |
+| CI e CD | GitHub Actions | `actions/checkout@v4`, `setup-node@v4` (Node 24) | CI (só em `push`): job `mudancas` + backend, frontend, erp-mock, infra filtrados por pasta. CD (`cd.yml`): deploy só pelo botão manual (o merge na `main` não publica). `prova.yml`: confere a seção `## Prova` do PR ([apps/fluxo-dev.md](apps/fluxo-dev.md)). |
 
 Observação: o context.md §5 cita TanStack Query, mas o painel **não** o usa (decisão de 2026-11-20: hooks por feature com o cliente tipado). Não há `@tanstack/*` no `package.json`.
 
@@ -99,7 +99,8 @@ PS Power/                      raiz do repositório (aninhado em outro repo git:
 ├── services/erp-mock/         ERP simulado (FastAPI independente, com seu próprio pyproject/uv.lock)
 ├── infra/                     docker-compose, dev.sh, smoke.sh, k6/, prod/ (Caddy, systemd, receptor e deploy remoto)
 ├── docs/                      documentação (esta; guias temáticos; specs/ das tasks)
-└── .github/workflows/         ci.yml (CI) e cd.yml (deploy pelo botão manual)
+├── .claude/                   skills, agentes e travas do Claude Code (fluxo de desenvolvimento)
+└── .github/workflows/         ci.yml (CI), cd.yml (deploy pelo botão manual) e prova.yml (prova do PR)
 ```
 
 ### 3.1 Raiz e módulos fora do `backend/app`
@@ -879,12 +880,12 @@ graph TD
 
 ### CI (`.github/workflows/ci.yml`) e CD (`.github/workflows/cd.yml`)
 
-O CI dispara só em `push` (sem `pull_request`). O job `mudancas` roda `backend/scripts/mudancas.py ci` e liga só os jobs das pastas que mudaram; **job pulado conta como verde**. Mudar `ci.yml` ou o `mudancas.py` liga todos.
+O CI dispara só em `push` (sem `pull_request`). O job `mudancas` roda `backend/scripts/mudancas.py ci` e liga só os jobs das pastas que mudaram; **job pulado conta como verde**. Mudar `ci.yml` ou o `mudancas.py` liga todos. Fora do `ci.yml`, o `prova.yml` (check `Prova`, spec 074) roda em `pull_request` e confere a seção `## Prova` do corpo do PR; prova, travas do Claude Code e retro estão em [apps/fluxo-dev.md](apps/fluxo-dev.md).
 
 | Job | Roda quando muda | O que roda |
 |---|---|---|
 | Mudanças | sempre | decide as quatro saídas (`backend`, `frontend`, `erp-mock`, `infra`) |
-| Backend | `backend/`, `infra/prod/` (inteira: Caddyfile, scripts de backup e de IPs, units; os testes dela moram no backend), `.github/workflows/cd.yml`, `frontend/src/lib/api/openapi.json`, `services/erp-mock/app/dados/` | Postgres 16 e Redis 7 como serviços; `ruff check`, `ruff format --check`, `mypy app evals`, `lint-imports`, `pytest` completo (com integração obrigatória) e `python -m evals.passo --modo fake` (M45: substitui o eval fake e o roteiro da Power fake) |
+| Backend | `backend/`, `infra/prod/` (inteira: Caddyfile, scripts de backup e de IPs, units; os testes dela moram no backend), `.github/workflows/cd.yml` e `prova.yml`, `.claude/hooks/`, `.claude/settings.json`, `.claude/skills/`, `.claude/agents/`, `CLAUDE.md`, `docs/retro.md`, `frontend/src/lib/api/openapi.json`, `services/erp-mock/app/dados/` | Postgres 16 e Redis 7 como serviços; `ruff check`, `ruff format --check`, `mypy app evals`, `lint-imports`, `pytest` completo (com integração obrigatória) e `python -m evals.passo --modo fake` (M45: substitui o eval fake e o roteiro da Power fake) |
 | Frontend | `frontend/` | Node 24; `npm run lint`, `typecheck`, `npm test -- --run`, `npm run build` |
 | ERP mock | `services/erp-mock/` | `ruff`, `mypy app tests`, `pytest` |
 | Infra | `infra/`, `.env.example`, `.github/workflows/` | `docker compose config -q` (dev e produção), checagem de portas em 127.0.0.1, `shellcheck infra/prod/*.sh` |
@@ -1055,3 +1056,4 @@ Itens verificados no código nesta geração da documentação:
 - [071-correcoes-conversa-iphone17](specs/071-correcoes-conversa-iphone17/prd.md): seminovo que não existe mantém a escolha, `registrar_usado` só com prova (`partes_citadas`), nota de "não respondeu" sem o que a ficha já tem, chamada repetida no turno (`repetida` no rastro) e o caso `pagamento_3x_com_troca_t8` do eval (tarefa EQ-544, subtarefas EQ-545 a EQ-549).
 - [072-usado-e-escolha-sem-contradicao](specs/072-usado-e-escolha-sem-contradicao/prd.md): usado igual à ficha sem `nao_registrado` e pergunta de outro modelo sem a condição mantém o SKU confirmado (`confirmado` false) (tarefa EQ-550, com EQ-551 e EQ-555).
 - [073-visita-na-loja](specs/073-visita-na-loja/prd.md): pedido de visita à loja, `marcar_visita`, aviso ao vendedor, lembrete (`lembrete_visita_cron`) e equivalentes da mesma marca primeiro (EQ-559 com EQ-560 a EQ-563) ([tech-spec](specs/073-visita-na-loja/tech-spec.md)).
+- [074-fluxo-com-prova](specs/074-fluxo-com-prova/prd.md): check `Prova` do PR, marcador `conversa`, travas do Claude Code (CD, eval pago e merge), prints na branch `evidencias` e retro em `docs/retro.md`; sem mudança no produto (EQ-565; ver [apps/fluxo-dev.md](apps/fluxo-dev.md))
