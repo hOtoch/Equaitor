@@ -156,3 +156,4 @@ O T4 põe no fluxo: teste de conversa no operário e nos modelos da `/nova-task`
 | 2026-12-21 | Rascunho inicial |
 | 2026-12-21 | Tech-spec aprovada pelo dono |
 | 2026-12-21 | Desvios da onda 1: leitor próprio no lugar do `shlex`, `git diff` no lugar do `git patch-id`, bloqueios mais rígidos, `retro.py` com descrição opcional; T4 também liga o job Backend para skills, agentes e `CLAUDE.md` |
+| 2026-12-21 | Implementada (EQ-566 a EQ-569) |
