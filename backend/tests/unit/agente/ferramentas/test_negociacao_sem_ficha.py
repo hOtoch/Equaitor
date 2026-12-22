@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from app.application.agente.estado import EstadoAtendimento
 from app.application.config.entradas import EntradaLinhaTroca
-from app.domain.ficha import Ficha
+from app.domain.ficha import Ficha, TipoPagamento
 from app.domain.pagamento import valor_negociado
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
 from app.infra.seed_data.preco import PRECO
@@ -96,7 +96,7 @@ async def test_degrau_com_troca_e_parcela() -> None:
     esperado = await _negociado(amb, 200, 1500)
     assert esperado.a_vista == _r(2300)
     texto = r.conteudo["texto_pronto"]
-    assert f"Consigo {_r(200)} de desconto" in texto
+    assert texto.startswith("Consigo melhorar pra você: ") and "de desconto" not in texto
     assert f"*{esperado.a_vista}* à vista" in texto
     assert f"{esperado.parcelas}x de {esperado.valor_parcela}" in texto
     assert f"a troca de {_r(1500)} já descontada" in texto
@@ -122,7 +122,7 @@ async def test_degrau_sem_troca_traz_a_parcela_do_preco_cheio() -> None:
     esperado = await _negociado(amb, 200, 0)
     assert esperado.a_vista == _r(3800)
     texto = r.conteudo["texto_pronto"]
-    assert texto.startswith(f"Consigo {_r(200)} de desconto: sai por *{_r(3800)}* à vista")
+    assert texto.startswith(f"Consigo melhorar pra você: sai por *{_r(3800)}* à vista")
     assert f"{esperado.parcelas}x de {esperado.valor_parcela}" in texto
     assert "troca" not in texto
 
@@ -131,6 +131,33 @@ async def test_degrau_com_troca_que_cobre_diz_que_a_troca_cobre() -> None:
     amb = await _amb(valor_troca=3900)  # o usado vale mais que R$ 4.000 - R$ 200 de desconto
     r = await na_rodada(amb, "r2").rodar("liberar_desconto", PEDIR_DESCONTO, _estado())
     texto = r.conteudo["texto_pronto"]
-    assert f"Consigo {_r(200)} de desconto" in texto
+    assert texto.startswith("Consigo melhorar pra você: ") and "de desconto" not in texto
     assert "cobre o valor do aparelho" in texto
     assert "à vista" not in texto
+
+
+async def test_degrau_sem_ficha_na_forma_perguntada_traz_so_o_pix_com_a_troca() -> None:
+    """Spec 077, caso de 2026-12-22: "e à vista?" recebe só o valor no Pix, que vira a forma."""
+    amb = await _amb()
+    r = await na_rodada(amb, "r2", "tem desconto se for à vista?").rodar(
+        "liberar_desconto", PEDIR_DESCONTO, _estado()
+    )
+    assert not r.erro, r.conteudo
+    assert r.conteudo["texto_pronto"] == (
+        f"Consigo melhorar pra você: à vista no Pix fica *{_r(2300)}*, "
+        f"com a troca de {_r(1500)} já descontada."
+    )
+    assert r.estado.ficha.pagamento.tipo is TipoPagamento.PIX
+    assert r.estado.oferta is None  # a proposta ainda nao foi apresentada
+
+
+async def test_degrau_sem_ficha_em_10x_traz_so_o_parcelado() -> None:
+    amb = await _amb()
+    r = await na_rodada(amb, "r2", "consegue um desconto em 10x?").rodar(
+        "liberar_desconto", PEDIR_DESCONTO, _estado()
+    )
+    assert not r.erro, r.conteudo
+    texto = r.conteudo["texto_pronto"]
+    assert texto.startswith("Consigo melhorar pra você: fica 10x de até *")
+    assert "à vista" not in texto
+    assert r.estado.ficha.pagamento.parcelas == 10

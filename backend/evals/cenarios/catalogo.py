@@ -25,6 +25,7 @@ CENARIOS: tuple[Cenario, ...] = (
             "quero um iphone 15 de 256gb",
             "não tenho troca, vou pagar no Pix, compro hoje",
             "pode ser assim, fechado!",
+            "sim, está tudo certo",
             "sábado às 10h",
         ),
         sabe={

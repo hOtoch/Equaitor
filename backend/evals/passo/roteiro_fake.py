@@ -72,7 +72,7 @@ def apresenta_proposta(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
         partes.append(f"Seu aparelho entra na troca por {troca['valor']}.")
     partes.append(f"Fica {_forma(p)}.")
     partes.append(FRASE)
-    partes.append("Posso te ajudar com mais alguma coisa?")
+    partes.append("Vamos prosseguir com essa oferta?")
     return fala(" ".join(partes))
 
 
@@ -124,7 +124,8 @@ def fecha_acordo(*, agendamento: list[Roteiro] | None = None) -> list[Roteiro]:
 def pix_hoje() -> list[Roteiro]:
     """A primeira mensagem do cliente ("quero um iphone 15 de 256gb") so recebe a abertura do codigo
     (spec 056: sem LLM, nao gasta resposta do roteiro). A IA entra na segunda ("nao tenho troca,
-    vou pagar no Pix, compro hoje"): registra tudo e ja apresenta a proposta."""
+    vou pagar no Pix, compro hoje"): registra tudo e ja apresenta o valor, que e a oferta. A ficha
+    sai na terceira, o aceite dele (spec 077)."""
     return [
         chama("registrar_interesse", modelo="iPhone 15", capacidade="256GB", cor=None),
         # o cliente nao falou a cor (so ha o azul): a consulta oferece e o confirmar_item confirma
@@ -135,4 +136,6 @@ def pix_hoje() -> list[Roteiro]:
         chama("registrar_compra", data_prevista="2026-11-20", tipo_pagamento="pix"),
         chama("calcular_proposta"),
         apresenta_proposta,
+        chama("calcular_proposta"),
+        fala("Segue o resumo do pedido."),
     ]

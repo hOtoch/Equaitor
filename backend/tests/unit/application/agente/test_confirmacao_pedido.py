@@ -139,7 +139,7 @@ async def test_ficha_nunca_mostra_o_tamanho_do_desconto() -> None:
     assert "esconto" not in final.conteudo["mensagem_ao_cliente"]
 
 
-async def test_texto_do_desconto_diz_o_total_acumulado_no_segundo_degrau() -> None:
+async def test_segundo_degrau_soma_o_total_e_o_texto_nao_o_diz() -> None:
     amb = await criar_ambiente()
     r = await _com_ficha_mostrada(amb)
     d1 = await na_rodada(amb, "r2").rodar(
@@ -148,8 +148,9 @@ async def test_texto_do_desconto_diz_o_total_acumulado_no_segundo_degrau() -> No
     d2 = await na_rodada(amb, "r3").rodar(
         "liberar_desconto", {"pedido": "mais_desconto", "motivo": "x"}, d1.estado
     )
-    assert d2.conteudo["texto_pronto"].startswith("Consegui R$ 100,00 de desconto:")
-    assert "R$ 50,00 de desconto" not in d2.conteudo["texto_pronto"]
+    assert d2.conteudo["texto_pronto"].startswith("Consigo melhorar pra você: ")
+    assert "de desconto" not in d2.conteudo["texto_pronto"]
+    assert d2.conteudo["desconto_total"] == "R$ 100,00"
     final = await na_rodada(amb, "r4").rodar("calcular_proposta", {}, d2.estado)
     assert final.conteudo["desconto"]["total"] == "R$ 100,00"
     assert "esconto" not in final.conteudo["mensagem_ao_cliente"]

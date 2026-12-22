@@ -135,6 +135,7 @@ def estado(
     acordo_fechado: bool = False,
     confirmacao_mostrada: bool = False,
     pedido_confirmado: bool = False,
+    oferta_no_ar: bool = False,
     desconto_pedido_antes: bool = False,
     elogio_ja_feito: bool = False,
     objetivo: str | None = None,
@@ -152,6 +153,7 @@ def estado(
         acordo_fechado=acordo_fechado,
         confirmacao_mostrada=confirmacao_mostrada,
         pedido_confirmado=pedido_confirmado,
+        oferta_no_ar=oferta_no_ar,
         desconto_pedido_antes=desconto_pedido_antes,
         elogio_ja_feito=elogio_ja_feito,
         fatos=fatos,
@@ -389,6 +391,7 @@ def test_estado_reflete_proposta_desconto_e_handoff() -> None:
     msg = estado(
         ficha_completa(),
         proposta_apresentada=True,
+        confirmacao_mostrada=True,
         desconto_liberado=True,
         handoff_solicitado=True,
     )
@@ -559,7 +562,16 @@ def test_pedido_confirmado_manda_fechar_o_acordo() -> None:
 def test_ficha_completa_sem_ficha_mostrada_manda_calcular() -> None:
     msg = estado(ficha_completa(), proposta_apresentada=True)
     assert "chame calcular_proposta" in msg
-    assert "mostrar a ficha de confirmação" in estado(ficha_completa())
+    assert "ela devolve a oferta do valor" in estado(ficha_completa())
+
+
+def test_com_a_oferta_no_ar_o_lembrete_fala_da_oferta_e_depois_da_ficha() -> None:
+    """Spec 077: o "sim" ao valor leva a ficha, nao confirma o pedido."""
+    msg = estado(ficha_completa(), proposta_apresentada=True, oferta_no_ar=True)
+    assert "recebeu a oferta do valor e ainda não a ficha" in msg
+    assert "não chame confirmar_pedido" in msg
+    assert "A proposta já foi apresentada" not in msg
+    assert "PODE chamar calcular_proposta" not in msg
 
 
 def test_desconto_pedido_antes_manda_nao_negociar_e_seguir() -> None:

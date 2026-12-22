@@ -7,7 +7,10 @@ from decimal import Decimal
 from typing import Any
 
 from app.application.agente.estado import EstadoAtendimento
+from app.application.agente.ferramentas import ResultadoFerramenta
 from app.application.agente.ferramentas.preco import _a_vista
+from app.application.config.entradas import EntradaPagamento
+from app.domain.ficha import TipoPagamento
 from app.domain.proximo_passo import Passo
 from app.domain.valores import Dinheiro
 from tests.unit.application.agente.apoio_ferramentas import (
@@ -208,7 +211,7 @@ async def test_desconto_antes_da_ficha_com_preco_mostrado() -> None:
     assert r.conteudo["desconto_liberado_agora"] == str(Dinheiro.de(50))
     # spec 029: a vista e a parcela (sem troca avaliada, sobre o preco cheio)
     assert r.conteudo["texto_pronto"].startswith(
-        f"Consigo {Dinheiro.de(50)} de desconto: sai por *{Dinheiro.de(4780)}* à vista ou até "
+        f"Consigo melhorar pra você: sai por *{Dinheiro.de(4780)}* à vista ou até "
     )
     assert "no cartão" in r.conteudo["texto_pronto"]
     assert "mensagem_ao_cliente" not in r.conteudo
@@ -222,7 +225,7 @@ async def test_segundo_pedido_antes_da_ficha_soma_o_degrau() -> None:
     dois = await na_rodada(amb, "r3").rodar("liberar_desconto", PEDIR_DESCONTO, um.estado)
     assert dois.estado.desconto.liberado == Dinheiro.de(100)
     assert dois.conteudo["texto_pronto"].startswith(
-        f"Consigo {Dinheiro.de(100)} de desconto: sai por *{Dinheiro.de(4730)}* à vista ou até "
+        f"Consigo melhorar pra você: sai por *{Dinheiro.de(4730)}* à vista ou até "
     )
 
 
@@ -353,8 +356,8 @@ async def _ficha_pix(amb: Ambiente) -> EstadoAtendimento:
 
 async def test_desconto_com_a_ficha_no_ar_nao_refaz_a_ficha() -> None:
     """Caso de 2026-12-11: a cliente pediu um valor com a ficha no ar e a IA reenviou a ficha
-    inteira com R$ 100 de desconto. Agora sai uma frase com o valor novo, sem ficha; o "fechamos
-    assim?" e o passo `ACEITA_OFERTA` (spec 052)."""
+    inteira com R$ 100 de desconto. Agora sai uma frase com o valor novo, sem ficha; a pergunta de
+    aceite e o passo `ACEITA_OFERTA` (spec 052)."""
     amb = await criar_ambiente()
     estado = await _ficha_pix(amb)
     r = await na_rodada(amb, "r2").rodar("liberar_desconto", PEDIR_DESCONTO, estado)
@@ -364,7 +367,7 @@ async def test_desconto_com_a_ficha_no_ar_nao_refaz_a_ficha() -> None:
     assert r.estado.ficha_desatualizada is True
     assert not r.estado.pedido_confirmado and not r.estado.handoff_solicitado
     assert r.conteudo["texto_pronto"] == (
-        f"Consegui {Dinheiro.de(50)} de desconto: fica *{Dinheiro.de(4780)}* no Pix."
+        f"Consigo melhorar pra você: à vista no Pix fica *{Dinheiro.de(4780)}*."
     )
     assert r.passo is not None and r.passo.passo is Passo.ACEITA_OFERTA
     assert r.conteudo["desconto_liberado_agora"] == str(Dinheiro.de(50))
@@ -379,7 +382,7 @@ async def test_segundo_desconto_com_a_ficha_no_ar_diz_o_total() -> None:
     dois = await na_rodada(amb, "r3").rodar("liberar_desconto", PEDIR_DESCONTO, um.estado)
     assert dois.estado.ficha_desatualizada is True
     assert dois.conteudo["texto_pronto"] == (
-        f"Consegui {Dinheiro.de(100)} de desconto: fica *{Dinheiro.de(4730)}* no Pix."
+        f"Consigo melhorar pra você: à vista no Pix fica *{Dinheiro.de(4730)}*."
     )
 
 
@@ -391,7 +394,7 @@ async def test_desconto_com_a_ficha_no_ar_no_cartao_diz_a_parcela() -> None:
     forma = novo.conteudo["forma_escolhida"]
     assert f"{forma['parcelas']}x de" in r.conteudo["texto_pronto"]
     assert forma["valor_parcela"] in r.conteudo["texto_pronto"]
-    assert "Fechamos assim?" not in r.conteudo["texto_pronto"]
+    assert "Vamos prosseguir com essa oferta" not in r.conteudo["texto_pronto"]
     assert "mensagem_ao_cliente" not in r.conteudo
 
 
@@ -430,3 +433,100 @@ async def test_ficha_igual_nao_fica_desatualizada() -> None:
     r = await na_rodada(amb, "r2").rodar("liberar_desconto", PEDIR_DESCONTO, estado)
     assert r.estado.handoff_solicitado
     assert r.estado.ficha_desatualizada is False
+
+
+# --- spec 077: o desconto sai na forma que o cliente perguntou ------------------------------
+
+A_VISTA_COM_DESCONTO = "se eu comprar à vista vocês fazem um desconto?"
+
+
+async def _sem_pix(amb: Ambiente) -> None:
+    atual = await amb.casos.obter_pagamento(amb.loja_id)
+    await amb.casos.atualizar_pagamento(
+        amb.loja_id,
+        EntradaPagamento(
+            aceita_pix=False,
+            aceita_debito=atual.formas.debito,
+            aceita_credito=atual.formas.credito,
+            chave_pix_tipo=None,
+            chave_pix=None,
+            chave_pix_favorecido=None,
+        ),
+    )
+
+
+async def _desconto_com_fala(
+    amb: Ambiente, estado: EstadoAtendimento, fala: str, rodada: str = "r2"
+) -> ResultadoFerramenta:
+    r = await na_rodada(amb, rodada, fala).rodar("liberar_desconto", PEDIR_DESCONTO, estado)
+    assert not r.erro, r.conteudo
+    return r
+
+
+async def test_desconto_a_vista_com_o_cartao_na_ficha_traz_so_o_pix() -> None:
+    """Caso real de 2026-12-22 (simulador): com o valor em parcelas no ar, "se eu comprar à vista
+    vocês fazem um desconto?" foi respondido de novo no cartão."""
+    amb = await criar_ambiente()
+    estado = await _com_ficha(amb)  # 12x no cartao
+    r = await _desconto_com_fala(amb, estado, A_VISTA_COM_DESCONTO)
+
+    texto = r.conteudo["texto_pronto"]
+    assert texto.startswith("Consigo melhorar pra você: à vista no Pix fica *")
+    assert "x de" not in texto and "cartão" not in texto and "de desconto" not in texto
+    assert r.estado.ficha.pagamento.tipo is TipoPagamento.PIX
+    assert r.estado.ficha.pagamento.parcelas is None
+    assert r.estado.oferta is not None and r.estado.oferta["rodada"] == "r2"
+    assert r.estado.oferta["proposta"] == r.estado.ultima_proposta
+    assert r.estado.confirmacao is None and r.estado.ficha_desatualizada
+
+    ficha = await na_rodada(amb, "r3", "vamos").rodar("calcular_proposta", {}, r.estado)
+    assert str(ficha.conteudo.get("mensagem_ao_cliente", "")).startswith("Confere seu pedido:")
+    assert "à vista no Pix" in ficha.conteudo["mensagem_ao_cliente"]
+
+
+async def test_desconto_em_10x_grava_as_parcelas_perguntadas() -> None:
+    amb = await criar_ambiente()
+    r = await _desconto_com_fala(amb, await _com_ficha(amb), "faz um desconto em 10x?")
+
+    assert r.estado.ficha.pagamento.parcelas == 10
+    assert r.conteudo["texto_pronto"].startswith("Consigo melhorar pra você: fica 10x de ")
+
+
+async def test_loja_que_nao_aceita_pix_segue_a_forma_da_ficha() -> None:
+    amb = await criar_ambiente()
+    estado = await _com_ficha(amb)
+    await _sem_pix(amb)
+    r = await _desconto_com_fala(amb, estado, A_VISTA_COM_DESCONTO)
+
+    assert r.estado.ficha.pagamento == estado.ficha.pagamento
+    assert r.conteudo["texto_pronto"].startswith("Consigo melhorar pra você: fica 12x de ")
+
+
+async def test_desconto_com_a_oferta_no_ar_vira_oferta_nova() -> None:
+    amb = await criar_ambiente()
+    estado = await _com_ficha(amb)
+    oferta = await na_rodada(amb, "r2", "quanto fica?").rodar(
+        "calcular_proposta", {}, replace(estado, confirmacao=None)
+    )
+    assert oferta.conteudo["status"] == "oferta"
+    r = await _desconto_com_fala(amb, oferta.estado, "tem como melhorar?", "r3")
+
+    assert r.passo is not None and r.passo.passo is Passo.ACEITA_OFERTA
+    assert r.estado.oferta is not None and r.estado.oferta["rodada"] == "r3"
+    assert not r.estado.ficha_desatualizada  # ele ainda nao tinha visto a ficha
+    ficha = await na_rodada(amb, "r4", "vamos").rodar("calcular_proposta", {}, r.estado)
+    assert str(ficha.conteudo.get("mensagem_ao_cliente", "")).startswith("Confere seu pedido:")
+
+
+async def test_forma_registrada_antes_do_desconto_nao_tira_a_proposta_do_ar() -> None:
+    """A IA pode registrar o Pix (a oferta cai com a ficha) antes de pedir o desconto."""
+    amb = await criar_ambiente()
+    estado = await _com_ficha(amb)
+    pix = replace(estado.ficha.pagamento, tipo=TipoPagamento.PIX, parcelas=None, bandeira=None)
+    sem_oferta = replace(
+        estado, ficha=replace(estado.ficha, pagamento=pix), confirmacao=None, oferta=None
+    )
+    r = await _desconto_com_fala(amb, sem_oferta, "e à vista, tem desconto?")
+
+    assert r.estado.oferta is not None
+    assert r.conteudo["texto_pronto"].startswith("Consigo melhorar pra você: à vista no Pix fica ")

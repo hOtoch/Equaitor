@@ -374,6 +374,7 @@ def mensagem_estado(
     acordo_fechado: bool = False,
     confirmacao_mostrada: bool = False,
     pedido_confirmado: bool = False,
+    oferta_no_ar: bool = False,
     desconto_pedido_antes: bool = False,
     elogio_ja_feito: bool = False,
     notas: Sequence[str] = (),
@@ -388,6 +389,7 @@ def mensagem_estado(
     pedido de pergunta do turno (spec 052); a ficha so informa o que ja se sabe.
     `acordo_fechado`: `fechar_acordo` ja gravou o acordo (falta so agradecer e chamar o vendedor).
     `confirmacao_mostrada`: a ficha esta com o cliente; `pedido_confirmado`: ele aceitou.
+    `oferta_no_ar` (spec 077): o cliente recebeu o valor e ainda nao a ficha.
     `desconto_pedido_antes`: ele pediu desconto antes da ficha (a primeira ficha ja traz o degrau).
     `elogio_ja_feito`: a IA ja elogiou a escolha do aparelho confirmado (spec 026).
     `notas`: linhas extras que os ganchos do turno juntam (so nesta mensagem; o prefixo nao muda).
@@ -418,17 +420,24 @@ def mensagem_estado(
         )
     else:
         linhas.append("Sem pendências: a ficha está completa.")
-        if proposta_apresentada:
+        com_a_ficha = acordo_fechado or confirmacao_mostrada or pedido_confirmado
+        if com_a_ficha:
             linhas.append(
                 "A proposta já foi apresentada. Chame calcular_proposta de novo só se o cliente "
                 "mudar algum dado."
             )
+        if proposta_apresentada or oferta_no_ar or com_a_ficha:
             if not handoff_solicitado:
                 linhas.append(
-                    _lembrete_acordo(acordo_fechado, confirmacao_mostrada, pedido_confirmado)
+                    _lembrete_acordo(
+                        acordo_fechado, confirmacao_mostrada, pedido_confirmado, oferta_no_ar
+                    )
                 )
         else:
-            linhas.append("PODE chamar calcular_proposta agora e mostrar a ficha de confirmação.")
+            linhas.append(
+                "PODE chamar calcular_proposta agora: ela devolve a oferta do valor e, depois "
+                "que o cliente aceitar, a ficha de confirmação."
+            )
     linhas.append("")
     if proposta_apresentada and faltas:
         linhas.append("A proposta já foi apresentada, mas algum dado mudou: refaça a qualificação.")
@@ -470,7 +479,10 @@ def mensagem_estado(
 
 
 def _lembrete_acordo(
-    acordo_fechado: bool, confirmacao_mostrada: bool = False, pedido_confirmado: bool = False
+    acordo_fechado: bool,
+    confirmacao_mostrada: bool = False,
+    pedido_confirmado: bool = False,
+    oferta_no_ar: bool = False,
 ) -> str:
     if acordo_fechado:
         return (
@@ -494,7 +506,18 @@ def _lembrete_acordo(
             "a ficha nova pede nova confirmação. 'Quanto fica em Nx?' é simulação: registre as "
             "parcelas e calcule, nunca feche."
         )
-    return "A ficha de confirmação ainda não está com o cliente: chame calcular_proposta."
+    if not oferta_no_ar:
+        return (
+            "O valor atual ainda não foi oferecido ao cliente: chame calcular_proposta, que "
+            "devolve a oferta (e a ficha depois do aceite)."
+        )
+    return (
+        "O cliente recebeu a oferta do valor e ainda não a ficha. Se ele aceitar (sim, vamos, "
+        "fechado), chame calcular_proposta: o sistema envia a ficha, e esse 'sim' não confirma o "
+        "pedido (não chame confirmar_pedido). Se ele mudar a forma, as parcelas ou o aparelho, "
+        "registre e chame calcular_proposta: sai oferta nova. Se pedir desconto ou brinde, chame "
+        "liberar_desconto."
+    )
 
 
 def _pede_estoque(ficha: Ficha, estoque_consultado: bool) -> bool:

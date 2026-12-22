@@ -965,7 +965,7 @@ async def test_liberar_desconto_libera_degrau_e_recalcula() -> None:
     assert r.estado.desconto.liberado == Dinheiro(Decimal(50))
     # spec 028: com a ficha no ar o desconto nao reenvia a ficha; a nova sai no aceite
     assert r.conteudo["desconto_total"] == "R$ 50,00"
-    assert r.conteudo["texto_pronto"].startswith("Consegui R$ 50,00 de desconto: fica ")
+    assert r.conteudo["texto_pronto"].startswith("Consigo melhorar pra você: fica ")
     assert "mensagem_ao_cliente" not in r.conteudo
     assert r.estado.ficha_desatualizada
     nova = await amb.rodar("calcular_proposta", {}, r.estado)

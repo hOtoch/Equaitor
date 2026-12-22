@@ -12,6 +12,9 @@ decide e `decidir_concorrente` (domain/desconto.py):
 O desconto e o mesmo `EstadoDesconto` de `liberar_desconto`. Sem preco mostrado nao ha o que
 comparar (`sem_preco_mostrado`).
 
+Spec 077: o texto nao diz o tamanho do desconto e sai na forma de pagamento que o cliente
+perguntou, que vai para a ficha; com a proposta no ar, o valor novo vira a oferta.
+
 Spec 028: `origem` diz de onde veio o valor, `concorrente` (outra loja) ou `contraproposta` ("se
 fizer 3.300 eu fecho"). A contraproposta tem texto proprio, que fala do valor do cliente ("Consigo
 chegar a R$ Y; R$ 3.300 o vendedor ve com voce"). Com a ficha no ar o desconto nao refaz a ficha:
@@ -26,6 +29,7 @@ from typing import Any
 from app.application.agente.acordo import destacar
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
 from app.application.agente.estado import EstadoAtendimento
+from app.application.agente.proposta import montar_proposta
 from app.application.llm import DefinicaoFerramenta
 from app.domain.desconto import (
     CobrirComDesconto,
@@ -35,6 +39,7 @@ from app.domain.desconto import (
     decidir_concorrente,
     negociado_no_teto,
 )
+from app.domain.ficha import PagamentoInformado, TipoPagamento, pendencias
 from app.domain.negociacao_fala import cita_concorrente, faz_contraproposta
 from app.domain.proximo_passo import Candidato, Passo
 from app.domain.valores import Dinheiro
@@ -42,14 +47,19 @@ from app.domain.valores import Dinheiro
 from ._comum import Ferramenta, _objeto, _Saida, _texto_obrigatorio, _txt
 from .negociacao import (
     _APOS_DESCONTO_COM_FICHA,
+    ValorComTroca,
     _ficha_com_desconto,
     _politica,
     a_vista_com_desconto,
     candidato_handoff,
+    com_forma,
+    com_oferta,
     desconto_de_mensagem_forjada,
-    ficha_no_ar,
+    fica_na_forma,
+    forma_do_pedido,
     passar_negociacao,
     preco_para_o_teto,
+    proposta_no_ar,
     valor_com_troca,
 )
 
@@ -130,6 +140,42 @@ def _passou_ao_vendedor(
     return _Saida(conteudo, novo, candidato_handoff("comparar_concorrente"))
 
 
+async def _no_estado(
+    ctx: ContextoFerramentas,
+    antes: EstadoAtendimento,
+    novo: EstadoAtendimento,
+    pagamento: PagamentoInformado | None,
+) -> EstadoAtendimento:
+    """A forma perguntada vai para a ficha; com a proposta no ar, o valor novo vira a oferta."""
+    novo = com_forma(novo, pagamento)
+    mudou = novo.ficha != antes.ficha or novo.desconto != antes.desconto
+    if not mudou or not proposta_no_ar(antes) or pendencias(novo.ficha):
+        return novo
+    return com_oferta(antes, novo, await montar_proposta(ctx, novo), ctx)
+
+
+async def _a_frase(
+    ctx: ContextoFerramentas,
+    estado: EstadoAtendimento,
+    preco: Dinheiro,
+    desconto: Dinheiro,
+    valor: ValorComTroca,
+    pagamento: PagamentoInformado | None,
+) -> tuple[str | None, str]:
+    """(a frase so da forma perguntada no cartao ou no debito, o que vem depois de "sai por" sem
+    ela). A vista pedida, o parcelado nao entra."""
+    a_vista = f"{destacar(str(valor.a_vista))} à vista"
+    if pagamento is not None and pagamento.tipo is TipoPagamento.PIX:
+        return None, a_vista + valor.complemento_da_troca()
+    if pagamento is not None:
+        frase = await fica_na_forma(ctx, estado, preco, desconto, pagamento, valor.troca)
+        if frase is not None:
+            return frase + valor.complemento_da_troca(), ""
+    if valor.tem_troca:
+        return None, valor.valores() + valor.complemento_da_troca()
+    return None, a_vista
+
+
 async def _comparar_concorrente(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
@@ -145,7 +191,7 @@ async def _comparar_concorrente(
         )
     if forjada := desconto_de_mensagem_forjada(ctx, estado):
         return forjada
-    com_ficha = ficha_no_ar(estado)
+    com_ficha = proposta_no_ar(estado)
     preco = await preco_para_o_teto(ctx, estado, ficha_primeiro=com_ficha)
     if preco is None:
         return _Saida(
@@ -166,11 +212,20 @@ async def _comparar_concorrente(
     )
     decisao = decidir_concorrente(nosso, deles, politica, desconto)
     base = {"nosso": str(nosso), "deles": str(deles), "forma_citada": forma, "origem": origem}
+    # spec 077: o texto sai na forma que o cliente perguntou (a comparacao segue a vista)
+    pagamento = await forma_do_pedido(ctx, estado, no_ar=com_ficha)
     if isinstance(decisao, NossoJaEMenor):
         final = await a_vista_com_desconto(ctx, preco, desconto.liberado)
-        texto = f"O nosso já sai por {destacar(str(final))} à vista."
-        if contraproposta:
-            texto += f" Já está abaixo dos {deles} que você propôs."
+        na_forma = None
+        if pagamento is not None and pagamento.tipo is not TipoPagamento.PIX:
+            troca = (await valor_com_troca(ctx, estado, preco, desconto.liberado)).troca
+            na_forma = await fica_na_forma(ctx, estado, preco, desconto.liberado, pagamento, troca)
+        if na_forma is None:
+            texto = f"O nosso já sai por {destacar(str(final))} à vista."
+            if contraproposta:
+                texto += f" Já está abaixo dos {deles} que você propôs."
+        else:
+            texto = f"No nosso, {na_forma}."
         return _Saida(
             {
                 "status": "nosso_menor",
@@ -181,7 +236,7 @@ async def _comparar_concorrente(
                     "(pode adaptar o tom, sem mudar valores) e não ofereça desconto."
                 ),
             },
-            estado,
+            await _no_estado(ctx, estado, estado, pagamento),
             _aceita_se(com_ficha or contraproposta),
         )
     teto = politica.teto_para(nosso)
@@ -204,20 +259,22 @@ async def _comparar_concorrente(
     # a vista e parcela com o desconto e a troca avaliada (spec 029); sem troca o texto segue o de
     # sempre (so o a vista)
     valor = await valor_com_troca(ctx, estado, preco, decisao.total)
+    na_forma, sai_por = None, ""
+    if not valor.cobre:
+        na_forma, sai_por = await _a_frase(ctx, estado, preco, decisao.total, valor, pagamento)
     if not decisao.cobre:
-        chegar = (
-            f"Consigo chegar a {valor.valores()}{valor.complemento_da_troca()}"
-            if valor.tem_troca and not valor.cobre
-            else f"Consigo chegar a {destacar(str(valor.a_vista))} à vista"
-        )
         if valor.cobre:
-            chegar = f"Com {decisao.total} de desconto, {valor.frase()}"
+            chegar = f"Consigo melhorar pra você: {valor.frase()}"
+        elif na_forma is not None:
+            chegar = f"Consigo melhorar pra você: {na_forma}"
+        else:
+            chegar = f"Consigo chegar a {sai_por}"
         if contraproposta:
             texto = f"{chegar}; {deles} o vendedor vê com você."
         else:
             texto = f"{chegar}; para menos que isso o vendedor da loja vai ver com você."
         return _passou_ao_vendedor(
-            novo,
+            await _no_estado(ctx, estado, novo, pagamento),
             origem=origem,
             motivo="acima_do_teto",
             deles=deles,
@@ -229,18 +286,17 @@ async def _comparar_concorrente(
         saida = await _ficha_com_desconto(
             ctx,
             estado,
-            novo,
+            com_forma(novo, pagamento),
             decisao.total,
             _APOS_DESCONTO_COM_FICHA,
         )
         return _Saida({**base, **saida.conteudo, "status": "desconto"}, saida.estado, saida.passo)
-    sai_por = (
-        valor.frase() if valor.tem_troca else f"sai por {destacar(str(valor.a_vista))} à vista"
-    )
-    if contraproposta:
-        texto = f"Consigo fechar: com {decisao.total} de desconto, {sai_por}."
+    if valor.cobre:
+        frase = valor.frase()
     else:
-        texto = f"Consigo cobrir: com {decisao.total} de desconto, {sai_por}."
+        frase = na_forma if na_forma is not None else f"sai por {sai_por}"
+    verbo = "fechar" if contraproposta else "cobrir"
+    texto = f"Consigo {verbo}: {frase}."
     return _Saida(
         {
             "status": "desconto",
@@ -252,7 +308,7 @@ async def _comparar_concorrente(
                 "adaptar o tom, sem mudar valores)."
             ),
         },
-        novo,
+        await _no_estado(ctx, estado, novo, pagamento),
         _aceita_se(contraproposta),
     )
 

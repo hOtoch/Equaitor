@@ -518,12 +518,16 @@ async def test_orquestrador_ficha_upgrade_aceito_nova_ficha() -> None:
             ("a4", "registrar_compra", COMPRA_HOJE_12X),
             ("a5", "calcular_proposta", None),
         ),
+        texto("Vamos prosseguir com essa oferta?"),
+        _chamadas(("a6", "calcular_proposta", None)),
         texto("Aqui está a ficha."),
         # turno 2: o cliente topa ver uma opcao melhor
         _chamadas(("b1", "sugerir_upgrade", None)),
         texto("O 256GB guarda o dobro de fotos; fica um pouco mais por parcela. Quer ver?"),
         # turno 3: aceitou
         _chamadas(("c1", "confirmar_item", {"sku": "IP13-256"}), ("c2", "calcular_proposta", None)),
+        texto("Vamos prosseguir com essa oferta?"),
+        _chamadas(("c3", "calcular_proposta", None)),
         texto("Ficha nova."),
     ]
     c = await criar_cenario(roteiro)
@@ -532,7 +536,8 @@ async def test_orquestrador_ficha_upgrade_aceito_nova_ficha() -> None:
     await c.turno(
         "quero o iphone 13 128 azul seminovo pra fotos, sem troca, 12x no mastercard, hoje"
     )
-    assert c.canal.textos[0].startswith("Confere seu pedido:") and "128GB" in c.canal.textos[0]
+    await c.turno("sim")
+    assert c.canal.textos[1].startswith("Confere seu pedido:") and "128GB" in c.canal.textos[1]
 
     await c.turno("sim, mas o que mais você tem?")
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
@@ -540,6 +545,7 @@ async def test_orquestrador_ficha_upgrade_aceito_nova_ficha() -> None:
     assert estado.ficha.interesse.sku_estoque_confirmado == "IP13-128-AZUL"
 
     await c.turno("quero esse")
+    await c.turno("sim")
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha.interesse.sku_estoque_confirmado == "IP13-256"
     assert c.canal.textos[-1].startswith("Confere seu pedido:") and "256GB" in c.canal.textos[-1]

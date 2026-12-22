@@ -60,6 +60,7 @@ FALAS = [
     "câmera ok e nenhuma peça trocada",
     "compro hoje, 12x no mastercard",
     "e quanto fica?",
+    "vamos",
 ]
 
 
@@ -77,6 +78,8 @@ def _roteiro() -> list[Any]:
         RespostaRoteirizada(chamadas=[chamada("t4", "registrar_compra", COMPRA_HOJE_12X)]),
         texto("Perfeito, já tenho tudo para montar sua proposta."),
         RespostaRoteirizada(chamadas=[chamada("t5", "calcular_proposta")]),
+        texto("Esse é o valor. Vamos prosseguir com essa oferta?"),
+        RespostaRoteirizada(chamadas=[chamada("t6", "calcular_proposta")]),
         texto("Aqui está a proposta para você."),
     ]
 
@@ -245,6 +248,10 @@ async def _rodar_instagram() -> Resultado:
     )
 
 
+def _sem_rodada(mostrado: dict[str, Any] | None) -> dict[str, Any] | None:
+    return None if mostrado is None else {"proposta": mostrado["proposta"]}
+
+
 async def test_mesma_conversa_gera_o_mesmo_atendimento_nos_dois_canais() -> None:
     whatsapp = await _rodar_whatsapp()
     instagram = await _rodar_instagram()
@@ -254,10 +261,7 @@ async def test_mesma_conversa_gera_o_mesmo_atendimento_nos_dois_canais() -> None
     assert instagram.etapa is whatsapp.etapa is Etapa.INTERESSE_QUALIFICADO
     # a rodada (id aleatorio de cada execucao) e a unica coisa que difere entre os dois
     sem_rodada = [
-        replace(
-            e,
-            confirmacao=None if e.confirmacao is None else {"proposta": e.confirmacao["proposta"]},
-        )
+        replace(e, confirmacao=_sem_rodada(e.confirmacao), oferta=_sem_rodada(e.oferta))
         for e in (instagram.estado, whatsapp.estado)
     ]
     assert sem_rodada[0] == sem_rodada[1]

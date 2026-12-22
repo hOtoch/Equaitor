@@ -208,8 +208,8 @@ async def test_a_ia_nao_recebe_o_tamanho_do_desconto_e_o_rastro_fica_inteiro() -
                 ("a3", "consultar_preco", INTERESSE),
                 ("a4", "calcular_proposta", {}),
             ),
-            texto("Pronto!"),
-            texto("Claro, pode ver com calma."),
+            texto("Pronto! Vamos prosseguir com essa oferta?"),
+            texto("Claro, pode ver com calma. Vamos prosseguir com essa oferta?"),
         ],
         rodadas,
     )
@@ -252,18 +252,21 @@ _PEDE = ("a1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"
     [
         [
             _chama(_PEDE),
-            texto("Consigo melhorar pra você: fica R$ 3.420,00 no Pix. Fechamos assim?"),
+            texto("Consigo melhorar pra você: fica R$ 3.420,00 no Pix. Vamos prosseguir?"),
         ],
         # o numero ja foi dito antes (conversa em andamento, ou o texto_pronto da ferramenta):
         # no turno seguinte nem o historico vale como origem
         [
             _chama(_PEDE),
-            texto("Consegui R$ 50,00 de desconto: fica R$ 3.420,00 no Pix. Fechamos assim?"),
+            texto("Consegui R$ 50,00 de desconto: fica R$ 3.420,00 no Pix. Vamos prosseguir?"),
         ],
-        # o desconto na proposta e na ficha gravadas no estado tambem nao e origem
-        [_chama(_PEDE, ("a2", "calcular_proposta", {}))],
+        # o desconto na proposta e na oferta gravadas no estado tambem nao e origem
+        [
+            _chama(_PEDE, ("a2", "calcular_proposta", {})),
+            texto("Consigo melhorar pra você. Vamos prosseguir com essa oferta?"),
+        ],
     ],
-    ids=["so_no_estado", "ja_dito", "na_ficha"],
+    ids=["so_no_estado", "ja_dito", "na_oferta"],
 )
 async def test_resposta_com_o_tamanho_do_desconto_e_corrigida(
     primeiro_turno: list[Roteiro],
@@ -289,7 +292,7 @@ async def test_numero_que_o_cliente_disse_continua_valendo() -> None:
     c = await _cenario(
         [
             _chama(("a1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})),
-            texto("Consigo melhorar pra você: fica R$ 3.420,00 no Pix. Fechamos assim?"),
+            texto("Consigo melhorar pra você: fica R$ 3.420,00 no Pix. Vamos prosseguir?"),
             texto(resposta),
         ],
         [],

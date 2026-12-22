@@ -1,21 +1,36 @@
-"""Ferramentas `calcular_proposta` e `liberar_desconto`."""
+"""Ferramentas `calcular_proposta` e `liberar_desconto`.
+
+Spec 077 (2026-12-22): a oferta vem antes da ficha. Com a ficha completa e sem o aceite daquele
+valor, `calcular_proposta` devolve a oferta (`texto_pronto`, passo `ACEITA_OFERTA`) e guarda
+`estado.oferta`; a ficha so sai depois do "sim" (ou de quem diz que fecha um valor ja dito). O
+desconto sai na forma de pagamento que o cliente perguntou, sem dizer de quanto.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from typing import Any
 
+from app.application.agente.aceite import aceita_oferta
 from app.application.agente.acordo import (
     MOTIVO_ACORDO_FECHADO,
     destacar,
     ficha_confirmacao,
+    texto_da_oferta,
 )
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
-from app.application.agente.estado import EstadoAtendimento
-from app.application.agente.proposta import montar_proposta
+from app.application.agente.estado import EstadoAtendimento, forma_da_ficha
+from app.application.agente.proposta import mesma_proposta, montar_proposta
+from app.application.agente.texto_resposta import FRASE_RESERVA
 from app.application.agente.turno.cor_mais_barata import com_oferta_feita, oferta_da_cor_barata
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
+from app.domain.aceite_da_oferta import (
+    FormaPerguntada,
+    forma_perguntada,
+    quer_fechar,
+    sem_a_forma,
+)
 from app.domain.desconto import (
     AnotarBrinde,
     DescontoLiberado,
@@ -24,10 +39,13 @@ from app.domain.desconto import (
     PoliticaDesconto,
     decidir_pedido_desconto,
 )
-from app.domain.ficha import pendencias
+from app.domain.ficha import PagamentoInformado, TipoPagamento, pendencias
 from app.domain.guarda_entrada import classificar_entrada
 from app.domain.metricas import MOTIVO_NEGOCIACAO
 from app.domain.pagamento import (
+    Credito,
+    Debito,
+    FormaPagamento,
     PixDinheiro,
     TaxaNaoCadastrada,
     ValorNegociado,
@@ -55,6 +73,13 @@ _AGUARDAR_CONFIRMACAO = (
     "calcular_proposta de novo. 'Quanto fica em Nx?' é só simulação: registre as parcelas e "
     "calcule, nunca feche. Só depois de o cliente dizer 'sim' numa mensagem seguinte use "
     "confirmar_pedido."
+)
+_AGUARDAR_O_ACEITE = (
+    "Envie o texto_pronto (pode adaptar o tom, sem mudar valores), sem citar outra forma de "
+    "pagamento; a pergunta é a do objetivo. A ficha só sai depois que o cliente aceitar: aí chame "
+    "calcular_proposta de novo. Se ele mudar a forma, as parcelas ou o aparelho, registre e chame "
+    "calcular_proposta; se pedir desconto, use liberar_desconto. O 'sim' dele ao valor não "
+    "confirma o pedido."
 )
 _APOS_DESCONTO_COM_FICHA = (
     "Desconto liberado. Envie o texto_pronto (pode adaptar o tom, sem mudar valores) e NÃO "
@@ -142,13 +167,10 @@ def aviso_orcamento(estado: EstadoAtendimento, proposta: dict[str, Any]) -> str 
 
 
 def _mensagem_da_ficha(
-    estado: EstadoAtendimento,
-    proposta: dict[str, Any],
-    aviso: str | None,
-    desconto_conseguido: str | None = None,
+    estado: EstadoAtendimento, proposta: dict[str, Any], aviso: str | None
 ) -> str:
     """A ficha de confirmacao; o aviso do orcamento entra antes da pergunta final."""
-    texto = ficha_confirmacao(estado, proposta, desconto_conseguido=desconto_conseguido)
+    texto = ficha_confirmacao(estado, proposta)
     if aviso is None:
         return texto
     *corpo, pergunta = texto.split(_PARAGRAFO)
@@ -278,15 +300,108 @@ async def valor_com_troca(
     )
 
 
+def _ficha_vista(estado: EstadoAtendimento) -> bool:
+    """O cliente ja viu a ficha do pedido (mesmo que o valor tenha mudado depois dela)."""
+    return estado.confirmacao is not None or estado.ficha_desatualizada
+
+
+def proposta_no_ar(estado: EstadoAtendimento) -> bool:
+    """O cliente ja viu o valor da proposta (a oferta ou a ficha) e a ficha esta completa: a
+    negociacao segue sobre a proposta, mesmo que uma mudanca tenha derrubado a oferta ou o
+    aceite."""
+    viu = estado.proposta_apresentada or estado.oferta is not None or _ficha_vista(estado)
+    return viu and not pendencias(estado.ficha)
+
+
+def _oferta_igual(estado: EstadoAtendimento, proposta: dict[str, Any]) -> dict[str, Any] | None:
+    """A oferta no ar, se e desta mesma proposta (preco, forma, parcelas, desconto e aparelho)."""
+    oferta = estado.oferta
+    igual = oferta is not None and mesma_proposta(proposta, oferta.get("proposta"))
+    return oferta if igual else None
+
+
+def _valor_ja_dito(estado: EstadoAtendimento, proposta: dict[str, Any]) -> bool:
+    """O valor da forma escolhida (a vista ou a parcela) ja saiu numa resposta da IA."""
+    forma = proposta.get("forma_escolhida") or {}
+    bruto = forma.get("valor_a_vista") or forma.get("valor_parcela")
+    if bruto is None:
+        return False
+    return f"{Dinheiro.de(bruto).valor:.2f}" in estado.valores_ditos
+
+
+def _aceitou_o_valor(
+    estado: EstadoAtendimento, proposta: dict[str, Any], ctx: ContextoFerramentas
+) -> bool:
+    """A ficha pode sair? Spec 077: o cliente aceitou a oferta deste valor, feita numa rodada
+    anterior, ou diz que fecha um valor que ja ouviu naquela forma. Sem a fala (ferramenta fora de
+    uma conversa), vale."""
+    fala = ctx.fala_do_cliente
+    if fala is None:
+        return True
+    forma = forma_da_ficha(estado)
+    oferta = _oferta_igual(estado, proposta)
+    if oferta is not None and oferta.get("rodada") != ctx.rodada and aceita_oferta(fala, forma):
+        return True
+    return (
+        quer_fechar(fala)
+        and sem_a_forma(fala, forma) is not None
+        and _valor_ja_dito(estado, proposta)
+    )
+
+
+def _ficha(estado: EstadoAtendimento, proposta: dict[str, Any], aviso: str | None) -> _Saida:
+    conteudo = {
+        **proposta,
+        **({"aviso_orcamento": aviso} if aviso else {}),
+        "mensagem_ao_cliente": _mensagem_da_ficha(estado, proposta, aviso),
+        "mensagem": "Ficha de confirmação pronta; ela é a resposta deste turno.",
+        "proximo_passo": _AGUARDAR_CONFIRMACAO,
+    }
+    documento = Candidato(Passo.NENHUM, "calcular_proposta", motivo=MotivoSemPergunta.DOCUMENTO)
+    return _Saida(conteudo, estado, documento)
+
+
+def _oferta(
+    estado: EstadoAtendimento,
+    proposta: dict[str, Any],
+    aviso: str | None,
+    ctx: ContextoFerramentas,
+) -> _Saida:
+    """O valor na forma escolhida, sem ficha: o cliente diz se aceita (spec 077). A mesma oferta
+    de antes continua com a rodada em que foi feita."""
+    anterior = _oferta_igual(estado, proposta)
+    rodada = ctx.rodada if anterior is None else anterior["rodada"]
+    novo = replace(
+        estado,
+        oferta={"proposta": proposta, "rodada": rodada},
+        proposta_apresentada=True,
+        ultima_proposta=proposta,
+        confirmacao=None,
+        pedido_confirmado=False,
+    )
+    texto = texto_da_oferta(novo, proposta)
+    if aviso:
+        texto = f"{texto}{_PARAGRAFO}{aviso}"
+    conteudo = {
+        **proposta,
+        **({"aviso_orcamento": aviso} if aviso else {}),
+        "status": "oferta",
+        "texto_pronto": texto,
+        FRASE_RESERVA: texto,
+        "mensagem": "Oferta do valor pronta; o cliente ainda não recebeu a ficha.",
+        "proximo_passo": _AGUARDAR_O_ACEITE,
+    }
+    return _Saida(conteudo, novo, _aceita_oferta("calcular_proposta"))
+
+
 async def _calcular_proposta(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
     if pendencias(estado.ficha):
         return _bloqueio_da_ficha(estado)
     base = estado
-    conseguido: str | None = None
     if estado.desconto_pedido_antes:
-        # o cliente pediu desconto antes da ficha: o primeiro degrau ja vem nela
+        # o cliente pediu desconto antes da ficha: o primeiro degrau ja vem no valor
         politica = await _politica(ctx)
         preco = await preco_para_o_teto(ctx, estado, ficha_primeiro=True)
         decisao = decidir_pedido_desconto(
@@ -295,30 +410,18 @@ async def _calcular_proposta(
         base = replace(estado, desconto_pedido_antes=False)
         if isinstance(decisao, DescontoLiberado):
             base = replace(base, desconto=decisao.estado)
-            conseguido = str(decisao.total - estado.desconto.liberado)
     proposta = await montar_proposta(ctx, base)
-    mesma = (
-        conseguido is None
-        and base.confirmacao is not None
-        and base.confirmacao.get("proposta") == proposta
-    )
-    if mesma:
+    aviso = aviso_orcamento(base, proposta)
+    conf = base.confirmacao
+    if conf is not None and mesma_proposta(proposta, conf.get("proposta")):
         # nada mudou: a ficha vale com a rodada em que foi mostrada (o aceite nao e refeito)
         novo = replace(
             base, proposta_apresentada=True, ultima_proposta=proposta, ficha_desatualizada=False
         )
-    else:
-        novo = _com_confirmacao(base, proposta, ctx)
-    aviso = aviso_orcamento(novo, proposta)
-    conteudo = {
-        **proposta,
-        **({"aviso_orcamento": aviso} if aviso else {}),
-        "mensagem_ao_cliente": _mensagem_da_ficha(novo, proposta, aviso, conseguido),
-        "mensagem": "Ficha de confirmação pronta; ela é a resposta deste turno.",
-        "proximo_passo": _AGUARDAR_CONFIRMACAO,
-    }
-    documento = Candidato(Passo.NENHUM, "calcular_proposta", motivo=MotivoSemPergunta.DOCUMENTO)
-    return _Saida(conteudo, novo, documento)
+        return _ficha(novo, proposta, aviso)
+    if _aceitou_o_valor(base, proposta, ctx):
+        return _ficha(_com_confirmacao(base, proposta, ctx), proposta, aviso)
+    return _oferta(base, proposta, aviso, ctx)
 
 
 def _pedido_cliente(entrada: dict[str, Any]) -> PedidoCliente:
@@ -408,18 +511,103 @@ def desconto_de_mensagem_forjada(
     )
 
 
-def ficha_no_ar(estado: EstadoAtendimento) -> bool:
-    """O cliente ja viu a ficha do pedido (mesmo que um desconto a tenha deixado desatualizada:
-    a ferramenta derruba o aceite, mas a negociacao segue no mesmo ponto)."""
-    viu = estado.confirmacao is not None or estado.ficha_desatualizada
-    return viu and not pendencias(estado.ficha)
+async def forma_do_pedido(
+    ctx: ContextoFerramentas, estado: EstadoAtendimento, *, no_ar: bool
+) -> PagamentoInformado | None:
+    """O pagamento da ficha na forma que o cliente perguntou nesta mensagem (spec 077), se a loja a
+    aceita; None sem forma na fala (ou com duas, ou negada): vale a da ficha. No cartao sem numero
+    valem as parcelas da ficha; com a proposta no ar e sem elas, o maximo da loja (a proposta
+    precisa do numero)."""
+    pedido = forma_perguntada(ctx.fala_do_cliente) if ctx.fala_do_cliente else None
+    if pedido is None:
+        return None
+    atual = estado.ficha.pagamento
+    formas = (await ctx.config.obter_pagamento(ctx.loja_id)).formas
+    if pedido.forma is FormaPerguntada.A_VISTA:
+        return PagamentoInformado(TipoPagamento.PIX) if formas.pix else None
+    if pedido.forma is FormaPerguntada.DEBITO:
+        debito = PagamentoInformado(TipoPagamento.DEBITO, bandeira=atual.bandeira)
+        return debito if formas.debito else None
+    maximo = (await _config_preco(ctx)).regras.max_parcelas
+    if not formas.credito or (pedido.parcelas is not None and not 1 <= pedido.parcelas <= maximo):
+        return None
+    parcelas = pedido.parcelas or atual.parcelas or (maximo if no_ar else None)
+    if atual.tipo is TipoPagamento.ENTRADA_MAIS_CREDITO:
+        return replace(atual, parcelas=parcelas)  # a entrada segue: muda so o numero de parcelas
+    return PagamentoInformado(TipoPagamento.CREDITO, parcelas, atual.bandeira)
+
+
+def com_forma(estado: EstadoAtendimento, pagamento: PagamentoInformado | None) -> EstadoAtendimento:
+    if pagamento is None or pagamento == estado.ficha.pagamento:
+        return estado
+    return replace(estado, ficha=replace(estado.ficha, pagamento=pagamento))
+
+
+def com_oferta(
+    antes: EstadoAtendimento,
+    novo: EstadoAtendimento,
+    proposta: dict[str, Any],
+    ctx: ContextoFerramentas,
+) -> EstadoAtendimento:
+    """O valor novo vira a oferta (spec 077): a ficha que o cliente viu deixa de valer."""
+    return replace(
+        novo,
+        oferta={"proposta": proposta, "rodada": ctx.rodada},
+        proposta_apresentada=True,
+        ultima_proposta=proposta,
+        confirmacao=None,
+        pedido_confirmado=False,
+        ficha_desatualizada=_ficha_vista(antes),
+    )
+
+
+async def fica_na_forma(
+    ctx: ContextoFerramentas,
+    estado: EstadoAtendimento,
+    preco: Dinheiro,
+    desconto: Dinheiro,
+    pagamento: PagamentoInformado,
+    troca: TrocaAvaliada | None,
+) -> str | None:
+    """So a forma perguntada, antes da proposta ("à vista no Pix fica *R$ X*"), pela mesma conta
+    dela. None se a forma nao se resume a um valor (entrada + cartao) ou nao tem taxa: vale a
+    frase com o a vista e o parcelado."""
+    config = await _config_preco(ctx)
+    forma: FormaPagamento
+    if pagamento.tipo is TipoPagamento.PIX:
+        forma = PixDinheiro()
+    elif pagamento.tipo is TipoPagamento.DEBITO:
+        forma = Debito(pagamento.bandeira)
+    elif pagamento.tipo is TipoPagamento.CREDITO:
+        forma = Credito(pagamento.parcelas or config.regras.max_parcelas, pagamento.bandeira)
+    else:
+        return None
+    taxas = await ctx.config.obter_taxas(ctx.loja_id)
+    valor_da_troca = Dinheiro.zero() if troca is None else troca.valor
+    try:
+        p = calcular_pagamento(preco, desconto, valor_da_troca, forma, config.regras, taxas)
+    except TaxaNaoCadastrada:
+        return None
+    dados: dict[str, Any]
+    if pagamento.tipo is TipoPagamento.PIX:
+        dados = {"valor_a_vista": str(p.total_pago)}
+    else:
+        rotulo = "Débito" if pagamento.tipo is TipoPagamento.DEBITO else "Cartão de crédito"
+        dados = {
+            "rotulo": rotulo,
+            "parcelas": p.parcelas,
+            "valor_parcela": str(p.valor_parcela),
+            "total_pago": str(p.total_pago),
+        }
+    return _fica_em(com_forma(estado, pagamento), {"forma_escolhida": dados})
 
 
 def _fica_em(estado: EstadoAtendimento, proposta: dict[str, Any]) -> str:
-    """O valor novo na forma de pagamento da ficha, numa frase curta (`fica R$ X no Pix`)."""
+    """O valor novo na forma de pagamento da ficha, numa frase curta (`à vista no Pix fica R$
+    X`)."""
     forma = proposta.get("forma_escolhida") or {}
     if "valor_a_vista" in forma:
-        return f"fica {destacar(str(forma['valor_a_vista']))} no Pix"
+        return f"à vista no Pix fica {destacar(str(forma['valor_a_vista']))}"
     # sem bandeira (nunca e perguntada) o cartao sai pela maior taxa: o valor vai como "ate"
     ate = "" if estado.ficha.pagamento.bandeira else "até "
     if str(forma.get("rotulo", "")).startswith("Débito"):
@@ -430,10 +618,13 @@ def _fica_em(estado: EstadoAtendimento, proposta: dict[str, Any]) -> str:
     return f"fica {parcelado} no cartão"
 
 
-def frase_do_desconto(estado: EstadoAtendimento, proposta: dict[str, Any], total: Dinheiro) -> str:
-    """A frase que diz o desconto conseguido e o valor novo, sem reenviar a ficha e sem pergunta:
-    o passo `ACEITA_OFERTA` pede o "fechamos assim?" (spec 052)."""
-    return f"Consegui {total} de desconto: {_fica_em(estado, proposta)}."
+_MELHOROU = "Consigo melhorar pra você: "
+
+
+def frase_do_desconto(estado: EstadoAtendimento, proposta: dict[str, Any]) -> str:
+    """O valor novo, sem dizer o tamanho do desconto (spec 077), sem reenviar a ficha e sem
+    pergunta: o passo `ACEITA_OFERTA` pede o "vamos prosseguir?"."""
+    return f"{_MELHOROU}{_fica_em(estado, proposta)}."
 
 
 async def _ficha_com_desconto(
@@ -443,19 +634,21 @@ async def _ficha_com_desconto(
     total: Dinheiro,
     mensagem: str,
 ) -> _Saida:
-    """Desconto liberado com a ficha no ar (spec 028): NAO refaz a ficha. A frase pronta diz o
-    desconto e o valor novo; o passo `ACEITA_OFERTA` pede o aceite. A ficha do cliente fica
+    """Desconto liberado com a proposta no ar (spec 028): NAO refaz a ficha. A frase pronta diz o
+    valor novo, que vira a oferta; o passo `ACEITA_OFERTA` pede o aceite. A ficha do cliente fica
     desatualizada ate ele aceitar e a IA chamar `calcular_proposta` (a ficha final sai uma vez)."""
     proposta = await montar_proposta(ctx, novo)  # se falhar, nada foi liberado
-    novo = replace(novo, ficha_desatualizada=True, pedido_confirmado=False)
+    novo = com_oferta(antes, novo, proposta, ctx)
     ganho = str(total - antes.desconto.liberado)
     aviso = aviso_orcamento(novo, proposta)
+    texto = frase_do_desconto(novo, proposta)
     conteudo = {
         "status": "ok",
         "desconto_liberado_agora": ganho,
         "desconto_total": str(total),
         "desconto": proposta["desconto"],
-        "texto_pronto": frase_do_desconto(novo, proposta, total),
+        "texto_pronto": texto,
+        FRASE_RESERVA: texto,
         **({"aviso_orcamento": aviso} if aviso else {}),
         "mensagem": mensagem,
     }
@@ -469,7 +662,8 @@ async def _degrau_sem_ficha(
     preco: Dinheiro,
     motivo: str,
 ) -> _Saida:
-    """Spec 024: com o preco mostrado e sem ficha, o degrau sai na hora, com o texto pronto."""
+    """Spec 024: com o preco mostrado e sem ficha, o degrau sai na hora, com o texto pronto. Com
+    uma forma perguntada, so ela (spec 077)."""
     pedido = PedidoCliente.MAIS_DESCONTO
     decisao = decidir_pedido_desconto(politica, estado.desconto, pedido, preco)
     if isinstance(decisao, PassarAoVendedor):
@@ -478,7 +672,12 @@ async def _degrau_sem_ficha(
         return _anotar_brinde(estado, motivo)
     valor = await valor_com_troca(ctx, estado, preco, decisao.total)
     ganho = decisao.total - estado.desconto.liberado
-    texto = f"Consigo {decisao.total} de desconto: {valor.frase()}."
+    pagamento = await forma_do_pedido(ctx, estado, no_ar=False)
+    so_a_forma = None
+    if pagamento is not None and not valor.cobre:
+        so_a_forma = await fica_na_forma(ctx, estado, preco, decisao.total, pagamento, valor.troca)
+    frase = valor.frase() if so_a_forma is None else so_a_forma + valor.complemento_da_troca()
+    texto = f"{_MELHOROU}{frase}."
     conteudo = {
         "status": "ok",
         "desconto_liberado_agora": str(ganho),
@@ -489,7 +688,7 @@ async def _degrau_sem_ficha(
             "A ficha do pedido já sai com ele quando estiver pronta."
         ),
     }
-    return _Saida(conteudo, replace(estado, desconto=decisao.estado))
+    return _Saida(conteudo, com_forma(replace(estado, desconto=decisao.estado), pagamento))
 
 
 async def _liberar_desconto(
@@ -523,8 +722,8 @@ async def _liberar_desconto(
             _aceita_oferta("cor_mais_barata", cor=oferta.cor),
         )
     politica = await _politica(ctx)
-    sem_ficha = not ficha_no_ar(estado)
-    if sem_ficha and pedido is PedidoCliente.MAIS_DESCONTO:
+    no_ar = proposta_no_ar(estado)
+    if not no_ar and pedido is PedidoCliente.MAIS_DESCONTO:
         preco = await preco_para_o_teto(ctx, estado, ficha_primeiro=False)
         if estado.preco_mostrado is not None and preco is not None:
             return await _degrau_sem_ficha(ctx, estado, politica, preco, motivo)
@@ -546,10 +745,11 @@ async def _liberar_desconto(
         return _anotar_brinde(estado, motivo)
     if isinstance(decisao, PassarAoVendedor):
         return _passar_negociacao(estado, decisao, pedido, motivo, politica.teto_para(preco))
+    pagamento = await forma_do_pedido(ctx, estado, no_ar=no_ar)
     return await _ficha_com_desconto(
         ctx,
         estado,
-        replace(estado, desconto=decisao.estado),
+        com_forma(replace(estado, desconto=decisao.estado), pagamento),
         decisao.total,
         _APOS_DESCONTO_COM_FICHA,
     )
@@ -568,9 +768,9 @@ _DEF_CALCULAR_PROPOSTA = DefinicaoFerramenta(
         "ÚNICA fonte de valores (preço, troca, parcelas). Chame quando o cliente pedir preço "
         "ou valores. Se a ficha estiver incompleta devolve bloqueado=true com as pendências: "
         "NÃO cite nenhum valor. Com a ficha completa "
-        "devolve a proposta pronta (formatada em reais) e a frase obrigatória, que deve ser "
-        "dita ao cliente. Repasse os valores exatamente como vieram; nunca calcule nem "
-        "arredonde por conta própria."
+        "devolve a oferta do valor (status oferta: envie o texto_pronto e espere o cliente "
+        "aceitar) ou, depois do aceite, a ficha de confirmação, que o sistema envia. Repasse os "
+        "valores exatamente como vieram; nunca calcule nem arredonde por conta própria."
     ),
     esquema_json=_objeto({}),
 )
@@ -580,8 +780,8 @@ _DEF_LIBERAR_DESCONTO = DefinicaoFerramenta(
     descricao=(
         "Trata o pedido de desconto ou brinde do cliente. Use SOMENTE quando ele pedir (ou "
         "quando ameaçar ir embora por causa do preço). Com o preço do aparelho já mostrado "
-        "libera o próximo degrau na hora e devolve o texto_pronto (com a ficha já no ar ele diz o "
-        "desconto e o valor novo: não reenvie a ficha; quando "
+        "libera o próximo degrau na hora e devolve o texto_pronto com o valor novo, na forma de "
+        "pagamento que o cliente perguntou (com a ficha já no ar, não a reenvie; quando "
         "o cliente aceitar, chame calcular_proposta). Sem preço mostrado só anota "
         "o pedido (a primeira ficha já traz o degrau). Acima do teto o sistema passa a "
         "negociação ao vendedor e você só avisa o cliente. Brinde não transfere: o sistema "

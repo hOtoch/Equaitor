@@ -148,7 +148,6 @@ class SituacaoTurno:
     """O passo que perdeu para o nome ou para o valor do concorrente num turno anterior: entra como
     o candidato mais antigo e volta quando nada mais novo disputa."""
     estoque_consultado: bool = False
-    proposta_apresentada: bool = False
     oferta_no_ar: bool = False
     """Spec 077: o valor foi oferecido e o cliente ainda vai dizer se segue com ele."""
     oferta_aceita: bool = False
@@ -659,8 +658,6 @@ def _ficha_completa(s: SituacaoTurno) -> Objetivo:
         return _objetivo(s, Passo.FICHA_CORRETA)
     if s.oferta_no_ar and not s.oferta_aceita:
         return _objetivo(s, Passo.ACEITA_OFERTA)
-    if s.proposta_apresentada and not s.oferta_aceita:
-        return _objetivo(s, Passo.FICHA_CORRETA)
     return _objetivo(s, Passo.NENHUM, motivo=MotivoSemPergunta.PROPOSTA)
 
 
