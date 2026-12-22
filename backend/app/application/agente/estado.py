@@ -15,6 +15,7 @@ from app.domain.desconto import EstadoDesconto
 from app.domain.estilo import FonteEstilo, PoliticaEmoji
 from app.domain.ficha import Ficha, pode_passar_preco
 from app.domain.kanban import FatosDoLead
+from app.domain.memoria import FatoCliente, TipoFato
 from app.domain.registro import Registro
 from app.domain.valores import Dinheiro
 
@@ -220,6 +221,10 @@ class EstadoAtendimento:
     bool, "aviso_pendente": bool}`. `aviso_pendente`: o vendedor ainda nao foi avisado desta
     marcacao, remarcacao ou desmarcacao (o fim da rodada avisa e desliga). `encerrada`: a data
     da visita passou (o gancho marca uma vez e desliga os sinais)."""
+    # --- memoria da pessoa (spec 075, EQ-575): com padrao, estado antigo le igual ---
+    fatos_cliente: tuple[dict[str, str], ...] = ()
+    """O que o cliente contou sobre si: `{"tipo": TipoFato, "texto": trecho dele}`, na ordem em que
+    foi anotado (`domain/memoria`). Nao entra em nenhuma decisao de negocio."""
 
     def para_dict(self) -> dict[str, Any]:
         return {
@@ -296,6 +301,7 @@ class EstadoAtendimento:
             "hora_visita_perguntada": self.hora_visita_perguntada,
             "turnos_sem_falar_da_visita": self.turnos_sem_falar_da_visita,
             "visita": self.visita,
+            "fatos_cliente": [dict(f) for f in self.fatos_cliente],
         }
 
     @classmethod
@@ -378,6 +384,7 @@ class EstadoAtendimento:
             hora_visita_perguntada=bool(dados.get("hora_visita_perguntada", False)),
             turnos_sem_falar_da_visita=int(dados.get("turnos_sem_falar_da_visita", 0)),
             visita=dados.get("visita") or None,
+            fatos_cliente=tuple(dict(f) for f in dados.get("fatos_cliente") or ()),
         )
 
 
@@ -395,6 +402,15 @@ def estilo_da_resposta(
         _como(FonteEstilo, estado.fonte_estilo),
         _como(Registro, tom_da_resposta(estado)),
         _como(PoliticaEmoji, estado.emoji_resposta),
+    )
+
+
+def fatos_do_estado(estado: EstadoAtendimento) -> tuple[FatoCliente, ...]:
+    """Os fatos sobre o cliente no tipo do dominio; item sem texto ou de tipo desconhecido sai."""
+    return tuple(
+        FatoCliente(tipo, texto)
+        for fato in estado.fatos_cliente
+        if (tipo := _como(TipoFato, fato.get("tipo"))) is not None and (texto := fato.get("texto"))
     )
 
 
