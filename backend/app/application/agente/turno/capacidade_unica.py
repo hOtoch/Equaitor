@@ -8,7 +8,9 @@ codigo le a recusa contra a pergunta guardada (`estado.capacidade_perguntada`), 
   pergunta passa a ser se aceita outra capacidade;
 - sem nenhuma capacidade pedida, a pergunta passa a ser qual ele procura;
 - um "nao" sem capacidade a quem ja recusou nao repete a busca nem a oferta: depois de "aceita
-  outra capacidade?", a pergunta passa a ser o orcamento, como quando a loja nao tem o modelo;
+  outra capacidade?", o assunto se encerra (`encerrada`): a pergunta passa a ser o orcamento, ou, se
+  ele ja o disse, outro modelo;
+- o orcamento que a IA registra no mesmo turno refaz a busca (`refazer_a_oferta`);
 - se a resposta da recusa foi descartada (`refazer`), o turno seguinte a refaz;
 - o "sim" (ou "quero o 17 Pro") a oferta do parecido troca o aparelho da ficha, com a capacidade que
   ele ja tinha dito. "Sim" a outra pergunta nao troca nada.
@@ -24,7 +26,7 @@ from dataclasses import replace
 from typing import Final
 
 from app.application.agente.contexto import ContextoFerramentas
-from app.application.agente.estado import EstadoAtendimento
+from app.application.agente.estado import EstadoAtendimento, quer_a_que_nao_ha
 from app.application.agente.ferramentas.estoque import (
     ORIGEM_DA_RECUSA,
     fatos_do_parecido,
@@ -161,8 +163,14 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
     if p.refazer and not (querida or _ficou_com_a_unica(fala, estado.ultima_resposta_ia, p)):
         querida = p.pedida_gb  # a resposta da recusa nao chegou a ele: sai agora
     elif querida is None and p.recusada and p.pedida_gb is not None:
+        # com o orcamento ja dito, o decisor descarta o ORCAMENTO e fica a CAPACIDADE, que
+        # encerrada vira "quer ver outro modelo?"
         return ResultadoEntrada(
-            estado=estado, candidatos=(Candidato(Passo.ORCAMENTO, ORIGEM_DA_RECUSA),)
+            estado=replace(estado, capacidade_perguntada=replace(p, encerrada=True)),
+            candidatos=(
+                Candidato(Passo.CAPACIDADE, ORIGEM_DA_RECUSA),
+                Candidato(Passo.ORCAMENTO, ORIGEM_DA_RECUSA),
+            ),
         )
     elif querida is False or (querida is None and p.recusada):
         return ResultadoEntrada(estado=estado)
@@ -170,6 +178,7 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
     recusada = replace(
         p,
         recusada=True,
+        encerrada=False,
         pedida_gb=pedida,
         oferecido=p.oferecido if pedida == p.pedida_gb else None,
     )
@@ -209,3 +218,20 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
         notas=(fatos_do_parecido(recusada, achado),),
         candidatos=(passo_do_parecido(p.modelo, achado, pedida),),
     )
+
+
+async def refazer_a_oferta(
+    ctx: ContextoTurno, antes_do_turno: EstadoAtendimento, estado: EstadoAtendimento
+) -> ResultadoEntrada:
+    """A resposta a recusa, de novo, com o orcamento que a IA registrou depois do gancho: o parecido
+    escolhido antes pode passar do valor. Parte da pergunta como estava no inicio do turno."""
+    p = estado.capacidade_perguntada
+    if p is None or antes_do_turno.capacidade_perguntada is None:
+        return ResultadoEntrada(estado=estado)
+    ficha = estado.ficha
+    if quer_a_que_nao_ha(p, ficha.interesse):
+        ficha = ficha.com_interesse(capacidade=None)
+    inicio = replace(
+        estado, ficha=ficha, capacidade_perguntada=antes_do_turno.capacidade_perguntada
+    )
+    return await antes(ctx, inicio)

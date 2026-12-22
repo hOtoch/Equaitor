@@ -709,6 +709,7 @@ def _pergunta_da_capacidade(
             recusada=antes.recusada,
             oferecido=antes.oferecido,
             refazer=antes.refazer,
+            encerrada=antes.encerrada,
         )
     if antes is not None and do_modelo:
         return replace(antes, fora=fora) if capacidades == {antes.capacidade_gb} else None
