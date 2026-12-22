@@ -400,6 +400,12 @@ _DA_PENDENCIA_DO_PASSO: Final[dict[Passo, Pendencia]] = {
 """Passos de pendencia: resolvidos quando a pendencia some de `pendencias(ficha)`."""
 
 
+DUAS_CORES: Final = "duas_cores"
+"""Marca no detalhe do `COR` (spec 077): a ficha ja tem aparelho, mas outra cor foi oferecida e o
+cliente nao disse com qual fica. O aparelho confirmado nao resolve esse passo; quem sabe que a
+duvida acabou e o turno (`montar_situacao`), que tira o candidato."""
+
+
 def ja_resolvido(c: Candidato, ficha: Ficha) -> bool:
     """O candidato pergunta algo que a ficha ja responde (EQ-389, revisao do PR #490).
 
@@ -410,6 +416,8 @@ def ja_resolvido(c: Candidato, ficha: Ficha) -> bool:
     contam como resolvidos."""
     i = ficha.interesse
     passo = c.passo
+    if c.detalhe.get(DUAS_CORES):
+        return False
     if passo in (Passo.COR, Passo.ESCOLHER_OPCAO):
         return i.sku_estoque_confirmado is not None
     if passo is Passo.CAPACIDADE:
@@ -549,7 +557,7 @@ def alternativas_do_turno(s: SituacaoTurno, preferido: Objetivo) -> tuple[Altern
     """
     if preferido.passo not in PASSOS_LIVRES or preferido.detalhe.get("motivo") == "preco":
         return ()
-    if preferido.detalhe.get("capacidade_unica"):
+    if preferido.detalhe.get("capacidade_unica") or preferido.detalhe.get(DUAS_CORES):
         return ()
     s = replace(s, candidatos=tuple(c for c in s.candidatos if not ja_resolvido(c, s.ficha)))
     pendentes = _livres_pendentes(s)
@@ -750,6 +758,7 @@ def _detalhe_legivel(detalhe: Mapping[str, str]) -> str:
             "ja_escreveu",
             "dia_dito",
             "capacidade_unica",
+            DUAS_CORES,
         }
     ]
     return f" ({'; '.join(itens)})" if itens else ""

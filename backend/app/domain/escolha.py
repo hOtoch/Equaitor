@@ -295,6 +295,24 @@ _ACEITE_CURTO: Final = re.compile(rf"^\W*(?:{MARCADORES_DE_ACEITE}|esse|essa|pod
 _MAX_PALAVRAS_DO_ACEITE_CURTO: Final = 5
 
 
+_ESSE_MAIS_BARATO: Final = re.compile(
+    r"^\W*(?:(?:quero|prefiro|vou de|vou levar|fico com|pode ser|manda|sim)\W+)*"
+    r"(?:(?:o|a|n?ess[ea]|n?est[ea]|no|na)\s+)?"
+    r"(?:(?:cor\s+)?mais\s+(?:barat[oa]|em conta)|menor preco)\b"
+)
+
+
+def escolhe_o_mais_barato(fala: str) -> bool:
+    """A fala escolhe a opcao mais barata das duas oferecidas ("o mais barato", "quero esse mais em
+    conta"): so quando comeca por ela, sem pergunta nem negacao."""
+    normal = _normalizar(fala)
+    return (
+        "?" not in fala
+        and _ESSE_MAIS_BARATO.search(normal) is not None
+        and not _NEGACAO.intersection(re.findall(r"[a-z]+", normal))
+    )
+
+
 def _sem_sufixo_colado(chave: str) -> str:
     return re.sub(r"[^a-z0-9]", "", chave.lower().removeprefix("iphone"))
 

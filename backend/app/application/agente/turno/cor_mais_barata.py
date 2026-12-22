@@ -51,7 +51,7 @@ from app.domain.desinteresse import mostra_desinteresse
 from app.domain.estoque import ItemEstoque
 from app.domain.ficha import pendencias
 from app.domain.perguntas_resposta import inserir_antes_da_pergunta
-from app.domain.proximo_passo import Candidato, Passo
+from app.domain.proximo_passo import DUAS_CORES, Candidato, Passo
 
 EVENTO_OFERECIDA = "cor_mais_barata_oferecida"
 _VALOR = re.compile(r"R\$\s*[\d.,]+")
@@ -149,7 +149,7 @@ def pergunta_da_cor(estado: EstadoAtendimento, oferecida: dict[str, Any]) -> Can
     """O passo "qual das duas cores?", com a oferecida e a da ficha."""
     atual = estado.ficha.interesse.cor
     cores = [str(oferecida["cor"]), *([cor_ao_cliente(atual)] if atual else [])]
-    return Candidato(Passo.COR, "cor_mais_barata", {"cores": ", ".join(cores)})
+    return Candidato(Passo.COR, "cor_mais_barata", {"cores": ", ".join(cores), DUAS_CORES: "sim"})
 
 
 async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntrada:
