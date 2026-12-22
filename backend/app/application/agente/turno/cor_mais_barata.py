@@ -25,7 +25,8 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from decimal import InvalidOperation
-from typing import Any
+from enum import StrEnum
+from typing import Any, Final
 
 from app.application.agente.aceite import aceita_oferta
 from app.application.agente.acordo import destacar
@@ -33,13 +34,19 @@ from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.ferramentas.preco import _a_vista
 from app.application.agente.texto_resposta import e_mensagem_pronta
-from app.application.agente.turno.tipos import ContextoTurno, SaidaProcessada
+from app.application.agente.turno.tipos import (
+    ContextoTurno,
+    ResultadoEntrada,
+    SaidaProcessada,
+)
 from app.application.estoque import EstoqueIndisponivel
-from app.domain.aceite_da_oferta import forma_perguntada
+from app.domain.aceite_da_oferta import forma_perguntada, quer_fechar
+from app.domain.assunto_pergunta import assuntos_da_pergunta
 from app.domain.cores import cor_mais_barata, cores_da_fala, familia_da_cor, lista_de_cores
 from app.domain.desinteresse import mostra_desinteresse
 from app.domain.estoque import ItemEstoque
-from app.domain.perguntas_resposta import inserir_antes_da_pergunta
+from app.domain.perguntas_resposta import inserir_antes_da_pergunta, perguntas_da_resposta
+from app.domain.proximo_passo import Passo
 
 EVENTO_OFERECIDA = "cor_mais_barata_oferecida"
 _VALOR = re.compile(r"R\$\s*[\d.,]+")
@@ -108,7 +115,7 @@ def com_oferta_feita(estado: EstadoAtendimento, oferta: OfertaCorBarata) -> Esta
         cor_barata_oferecida={
             "sku": oferta.sku,
             "cor": oferta.cor,
-            "texto_pronto": oferta.texto_pronto,
+            "no_lugar_de": _aparelho_da_ficha(estado),
         },
     )
     if estado.pedido_confirmado or estado.acordo is not None:
@@ -117,21 +124,93 @@ def com_oferta_feita(estado: EstadoAtendimento, oferta: OfertaCorBarata) -> Esta
     return replace(novo, oferta=None, confirmacao=None, ficha_desatualizada=viu_a_ficha)
 
 
-def cor_barata_aceita(estado: EstadoAtendimento, fala: str | None) -> str | None:
-    """O sku da cor mais barata, se a ultima resposta a ofereceu e o cliente a aceitou agora
-    ("sim", "quero o preto"). Outra cor na fala, recusa ou pergunta nao aceitam."""
-    oferecida = estado.cor_barata_oferecida
-    if oferecida is None or not fala or "?" in fala:
-        return None
-    if not _ja_traz_o_valor(estado.ultima_resposta_ia or "", str(oferecida.get("texto_pronto"))):
-        return None
-    familia = familia_da_cor(str(oferecida.get("cor")))
+def _aparelho_da_ficha(estado: EstadoAtendimento) -> str:
+    i = estado.ficha.interesse
+    return f"{i.modelo.nome if i.modelo else None}|{i.capacidade}|{i.cor}"
+
+
+_SO_ESCOLHE: Final = re.compile(
+    r"(?:[aox]|os|n[oa]|ess[ea]|est[ea]|entao|mesmo|cor|d[eoa]|em|sim|ok|por|favor|quero|prefiro|"
+    r"pode|ser|fico|ficar|vou|querer|com|levar|levo|fecho|fechado|fechou|escolho|manda|beleza|"
+    r"blz|bora|eu|el[ea]|isso|tambem|serve|pra|mim|obrigad[oa]|vamos|melhor|gostei)"
+)
+"""O que sobra de uma escolha ("quero o preto", "pode ser o preto") sem o nome da cor."""
+
+
+def _escolhe_a_cor(fala: str, familia: str) -> bool:
+    """A fala so escolhe a cor; "o preto e feio" e "vi o preto na outra loja" a citam."""
+    palavras = re.findall(r"[a-z]+", _normalizar(fala))
+    return all(_SO_ESCOLHE.fullmatch(p) or familia_da_cor(p) == familia for p in palavras)
+
+
+def _pergunta_de_outro_assunto(resposta: str | None) -> bool:
+    """A ultima pergunta da IA foi da troca, da data...: o "sim" e o "nao" respondem a ela."""
+    perguntas = perguntas_da_resposta(resposta or "")
+    assuntos = assuntos_da_pergunta(perguntas[-1]) if perguntas else ()
+    return bool(assuntos) and not {Passo.COR, Passo.ACEITA_OFERTA}.intersection(assuntos)
+
+
+class _Resposta(StrEnum):
+    ACEITOU = "aceitou"
+    RECUSOU = "recusou"
+    EM_ABERTO = "em_aberto"
+
+
+def _resposta_a_cor(estado: EstadoAtendimento, oferecida: dict[str, Any], fala: str) -> _Resposta:
+    """O que a fala diz da cor mais barata. Pergunta e assunto diferente a deixam em aberto."""
+    familia = familia_da_cor(str(oferecida.get("cor"))) or ""
     cores = cores_da_fala(fala)
-    if familia in cores.recusadas or (cores.pedidas and cores.pedidas != (familia,)):
-        return None
-    if cores.pedidas or aceita_oferta(fala, forma_perguntada(fala)):
-        return str(oferecida["sku"])
-    return None
+    if familia in cores.recusadas:
+        return _Resposta.RECUSOU
+    if "?" in fala:
+        return _Resposta.EM_ABERTO
+    if cores.pedidas:
+        if cores.pedidas != (familia,):
+            return _Resposta.RECUSOU
+        escolheu = quer_fechar(fala) or _escolhe_a_cor(fala, familia)
+        return _Resposta.ACEITOU if escolheu else _Resposta.EM_ABERTO
+    if quer_fechar(fala):
+        return _Resposta.ACEITOU
+    if _pergunta_de_outro_assunto(estado.ultima_resposta_ia):
+        return _Resposta.EM_ABERTO
+    if aceita_oferta(fala, forma_perguntada(fala)):
+        return _Resposta.ACEITOU
+    return _Resposta.RECUSOU if _SO_NEGA.match(_normalizar(fala)) else _Resposta.EM_ABERTO
+
+
+_SO_NEGA: Final = re.compile(r"^(?:nao|nem|deixa)\b")
+
+
+async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntrada:
+    """A cor oferecida fica em aberto ate o cliente aceitar, recusar ou ouvir outra oferta (spec
+    077). O aceite troca o aparelho da ficha aqui, antes da IA: a oferta seguinte e dessa cor."""
+    oferecida = estado.cor_barata_oferecida
+    fala = "\n".join(ctx.textos)
+    if oferecida is None or not fala.strip():
+        return ResultadoEntrada(estado=estado)
+    encerrada = replace(estado, cor_barata_oferecida=None)
+    if oferecida.get("no_lugar_de") != _aparelho_da_ficha(estado):
+        return ResultadoEntrada(estado=encerrada)  # o aparelho ja mudou por outro caminho
+    resposta = _resposta_a_cor(estado, oferecida, fala)
+    if resposta is _Resposta.RECUSOU:
+        return ResultadoEntrada(estado=encerrada)
+    if resposta is _Resposta.EM_ABERTO or ctx.estoque is None:
+        return ResultadoEntrada(estado=estado)
+    try:
+        item = await ctx.estoque.obter(ctx.loja_id, str(oferecida["sku"]))
+    except EstoqueIndisponivel:
+        item = None
+    if item is None or not item.disponivel:
+        nota = f"A cor {oferecida.get('cor')} saiu do estoque depois de oferecida."
+        return ResultadoEntrada(estado=estado, notas=(nota,))
+    ficha = estado.ficha.com_interesse(
+        modelo=item.modelo,
+        capacidade=item.capacidade,
+        cor=item.cor,
+        sku_estoque_confirmado=item.sku,
+    )
+    nota = f"O cliente aceitou a cor {oferecida.get('cor')}: o aparelho da ficha já é esse."
+    return ResultadoEntrada(estado=replace(encerrada, ficha=ficha), notas=(nota,))
 
 
 def _normalizar(texto: str) -> str:

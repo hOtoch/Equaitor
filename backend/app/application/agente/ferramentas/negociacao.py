@@ -22,11 +22,7 @@ from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
 from app.application.agente.estado import EstadoAtendimento, forma_da_ficha
 from app.application.agente.proposta import mesma_proposta, montar_proposta
 from app.application.agente.texto_resposta import FRASE_RESERVA
-from app.application.agente.turno.cor_mais_barata import (
-    com_oferta_feita,
-    cor_barata_aceita,
-    oferta_da_cor_barata,
-)
+from app.application.agente.turno.cor_mais_barata import com_oferta_feita, oferta_da_cor_barata
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
 from app.domain.aceite_da_oferta import (
@@ -35,6 +31,7 @@ from app.domain.aceite_da_oferta import (
     quer_fechar,
     sem_a_forma,
 )
+from app.domain.cores import cor_ao_cliente
 from app.domain.desconto import (
     AnotarBrinde,
     DescontoLiberado,
@@ -344,6 +341,8 @@ def _aceitou_o_valor(
     fala = ctx.fala_do_cliente
     if fala is None:
         return True
+    if estado.cor_barata_oferecida is not None:
+        return False  # a cor mais barata esta em aberto: o valor antigo nao leva a ficha
     forma = forma_da_ficha(estado)
     oferta = _oferta_igual(estado, proposta)
     if oferta is not None and oferta.get("rodada") != ctx.rodada and aceita_oferta(fala, forma):
@@ -367,6 +366,15 @@ def _ficha(estado: EstadoAtendimento, proposta: dict[str, Any], aviso: str | Non
     return _Saida(conteudo, estado, documento)
 
 
+def _com_a_cor(estado: EstadoAtendimento, texto: str) -> str:
+    """Depois de oferecida outra cor, a oferta diz de qual aparelho e o valor (PR #515)."""
+    interesse = estado.ficha.interesse
+    if not estado.oferta_cor_barata_feita or interesse.modelo is None or not interesse.cor:
+        return texto
+    onde = f"No {interesse.modelo.nome} na cor {cor_ao_cliente(interesse.cor)}"
+    return f"{onde}, {texto[0].lower()}{texto[1:]}"
+
+
 def _oferta(
     estado: EstadoAtendimento,
     proposta: dict[str, Any],
@@ -380,12 +388,13 @@ def _oferta(
     novo = replace(
         estado,
         oferta={"proposta": proposta, "rodada": rodada},
+        cor_barata_oferecida=None,
         proposta_apresentada=True,
         ultima_proposta=proposta,
         confirmacao=None,
         pedido_confirmado=False,
     )
-    texto = texto_da_oferta(novo, proposta)
+    texto = _com_a_cor(novo, texto_da_oferta(novo, proposta))
     if aviso:
         texto = f"{texto}{_PARAGRAFO}{aviso}"
     conteudo = {
@@ -398,25 +407,6 @@ def _oferta(
         "proximo_passo": _AGUARDAR_O_ACEITE,
     }
     return _Saida(conteudo, novo, _aceita_oferta("calcular_proposta"))
-
-
-async def _na_cor_aceita(ctx: ContextoFerramentas, estado: EstadoAtendimento) -> EstadoAtendimento:
-    """O aparelho da ficha vira a cor mais barata que o cliente acabou de aceitar (spec 077): a
-    oferta seguinte e dela. Item que saiu do estoque nao troca."""
-    sku = cor_barata_aceita(estado, ctx.fala_do_cliente)
-    estado = replace(estado, cor_barata_oferecida=None)
-    if sku is None or estado.acordo is not None or estado.pedido_confirmado:
-        return estado
-    item = await ctx.estoque.obter(ctx.loja_id, sku)
-    if item is None or not item.disponivel:
-        return estado
-    ficha = estado.ficha.com_interesse(
-        modelo=item.modelo,
-        capacidade=item.capacidade,
-        cor=item.cor,
-        sku_estoque_confirmado=item.sku,
-    )
-    return replace(estado, ficha=ficha)
 
 
 async def _na_forma_perguntada(
@@ -437,7 +427,7 @@ async def _calcular_proposta(
 ) -> _Saida:
     if pendencias(estado.ficha):
         return _bloqueio_da_ficha(estado)
-    estado = await _na_forma_perguntada(ctx, await _na_cor_aceita(ctx, estado))
+    estado = await _na_forma_perguntada(ctx, estado)
     base = estado
     if estado.desconto_pedido_antes:
         # o cliente pediu desconto antes da ficha: o primeiro degrau ja vem no valor
@@ -592,6 +582,7 @@ def com_oferta(
     return replace(
         novo,
         oferta={"proposta": proposta, "rodada": ctx.rodada},
+        cor_barata_oferecida=None,
         proposta_apresentada=True,
         ultima_proposta=proposta,
         confirmacao=None,
@@ -663,7 +654,9 @@ _MELHOROU = "Consigo melhorar pra você: "
 def frase_do_desconto(estado: EstadoAtendimento, proposta: dict[str, Any]) -> str:
     """O valor novo, sem dizer o tamanho do desconto (spec 077), sem reenviar a ficha e sem
     pergunta: o passo `ACEITA_OFERTA` pede o "vamos prosseguir?"."""
-    return f"{_MELHOROU}{_fica_em(estado, proposta)}."
+    cor = estado.ficha.interesse.cor
+    na_cor = f"na cor {cor_ao_cliente(cor)}, " if estado.oferta_cor_barata_feita and cor else ""
+    return f"{_MELHOROU}{na_cor}{_fica_em(estado, proposta)}."
 
 
 async def _ficha_com_desconto(
@@ -727,7 +720,8 @@ async def _degrau_sem_ficha(
             "A ficha do pedido já sai com ele quando estiver pronta."
         ),
     }
-    return _Saida(conteudo, com_forma(replace(estado, desconto=decisao.estado), pagamento))
+    novo = replace(estado, desconto=decisao.estado, cor_barata_oferecida=None)
+    return _Saida(conteudo, com_forma(novo, pagamento))
 
 
 _VALOR_JA_E_O_FINAL = (
