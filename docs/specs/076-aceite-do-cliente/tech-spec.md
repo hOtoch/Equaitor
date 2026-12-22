@@ -46,9 +46,9 @@ def valores_aceitos(fala: str, ultima_resposta: str | None, modelo: str | None) 
 **Regra de `valores_aceitos`** (na dúvida, vazio):
 1. `afirmacao_curta(fala)` é verdadeira.
 2. A última resposta tem exatamente uma pergunta, de sim ou não: sem "qual", "quais", "quanto", "quando", "como", "que dia", nem " ou ".
-3. O assunto dela é capacidade, condição ou cor (`assuntos_da_resposta`), ou ela é genérica sobre a oferta ("serve", "pode ser", "te atende", "quer esse/essa") sem nenhum outro assunto (troca, data, pagamento, estado do usado, retirada, orçamento).
+3. O assunto dela é capacidade, condição ou cor (`assuntos_da_resposta`), ou ela é genérica sobre a oferta ("serve", "pode ser", "te atende", "quer esse/essa") ou é direta sobre um valor que ela mesma cita ("você quer o de 256GB?", "vai ser o preto?"). Sem nenhum outro assunto: troca, data, pagamento, estado do usado, retirada, orçamento, visita, entrega, foto, preço, desconto, vendedor, aparelho do cliente, nem pedido de algo que a resposta não oferece ("quer ver outra cor?").
 4. Para cada atributo, vale o valor único citado na pergunta; se ela não cita, o valor único da resposta inteira. Valor negado ("não temos de 512GB") não conta. Dois valores do mesmo atributo: nenhum.
-5. Resposta que cita um modelo diferente do `modelo` da ficha: vazio.
+5. Resposta que cita um modelo diferente do `modelo` da ficha, ou outra marca com um iPhone na ficha: vazio.
 
 `provar_interesse` aceita `capacidade`, `condicao` e `cor` iguais aos `ValoresAceitos` quando o modelo da entrada é o da ficha. O modelo em si continua exigindo a prova de hoje. `provar_item` e `consultar_estoque` herdam a regra, porque chamam `provar_interesse`.
 
@@ -60,7 +60,7 @@ def valores_aceitos(fala: str, ultima_resposta: str | None, modelo: str | None) 
 | `escolha.ler_escolha` (um só oferecido) | `_ACEITE_CURTO` | `_ACEITE_CURTO` ou `afirmacao_curta(fala)` |
 | `parece_aceite` | marcador em qualquer lugar da fala curta | o mesmo, ou `afirmacao_curta(fala)` |
 
-As formas que hoje valem no meio de uma frase continuam valendo; as listas antigas perdem as palavras repetidas e importam o vocabulário base de `domain/aceite.py`. Nenhum teste atual muda de resultado.
+As formas que hoje valem no meio de uma frase continuam valendo; as listas antigas perdem as palavras repetidas e importam o vocabulário base de `domain/aceite.py`. Um teste atual muda: `test_pedidos_preco.py` contava "blz, obrigado" como pergunta ignorada e lia o turno errado; agora lê o turno do 2º pedido de preço.
 
 - Endpoints: nenhum. Estado: nenhum campo novo (`ultima_resposta_ia` já existe).
 
@@ -105,3 +105,4 @@ Caminhos a partir de `backend/`.
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-22 | Implementação: pergunta direta sobre o valor também prova; mais assuntos excluídos; teste `test_pedidos_preco.py` ajustado; a frase do gancho nas conversas modelo (spec 063) passa a dizer "quando cabe, diz por quê" |
