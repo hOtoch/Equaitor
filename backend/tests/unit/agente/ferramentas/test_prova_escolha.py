@@ -208,9 +208,7 @@ def _so_temos_256() -> EstadoAtendimento:
     """A IA perguntou de um valor so (caso real de 2026-12-22); a capacidade da ficha esta vazia."""
     return EstadoAtendimento(
         ficha=Ficha.vazia().com_interesse(modelo=M16E),
-        ultima_resposta_ia=(
-            "Não, desse modelo só temos *256GB* preto. Essa capacidade serve para o presente?"
-        ),
+        ultima_resposta_ia=("Não, desse modelo só temos *256GB* preto. Serve para o presente?"),
     )
 
 

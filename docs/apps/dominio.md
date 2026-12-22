@@ -101,7 +101,7 @@ Tudo em dinheiro usa o tipo `Dinheiro` (sempre `Decimal` com 2 casas, arredondan
 | `backend/app/domain/intencoes.py` | `extrair_perguntas` (o que o cliente quer saber, por regras), `responder_faq` (resposta do FAQ com os dados da loja, inclusive nota fiscal e moeda) e `garantias_da_loja` (garantia por tipo); ver a seção 13; no M27, `VALOR_TROCA` e `FOTO` (ver a seção 13); na spec 073, `quer_ver_na_loja` (seção 50) |
 | `backend/app/domain/evidencia.py` | Prova de que o cliente informou um campo da ficha: `Assunto`, `fala_cita`, `assuntos_perguntados`, `afirma_troca`; spec 071: `ParteUsado`, `partes_citadas`, `afirma_sem_avarias`; ver a seção 15 |
 | `backend/app/domain/aceite.py` | Spec 076: o vocabulário de "sim" do cliente, um lugar só (`GrupoAceite`, `grupos_do_aceite`, `afirmacao_curta`, `MARCADORES_DE_RESPOSTA`, `MARCADORES_DE_ACEITE`); ver a seção 52 |
-| `backend/app/domain/aceite_da_pergunta.py` | Spec 076: o valor único (capacidade, condição, cor) que a IA perguntou e o cliente aceitou (`ValoresAceitos`, `valores_aceitos`); ver a seção 52 |
+| `backend/app/domain/aceite_da_pergunta.py` | Spec 076: o valor único (capacidade, condição, cor) que a IA perguntou e o cliente aceitou (`ValoresAceitos`, `valores_aceitos`) e o "sim" que responde a outro assunto (`sim_a_outro_assunto`); ver a seção 52 |
 | `backend/app/domain/onboarding.py` | Onboarding guiado e liberação do agente: `SituacaoAgente`, as 11 `Aba`s (10 obrigatórias e 1 opcional), `RespostasNegocio`, `avaliar_abas`, transições `enviar`/`liberar`/`suspender`, `ia_pode_responder` (com a pausa do dono, spec 044); na spec 029, a garantia vira pendência da aba `loja` (`PENDENCIA_GARANTIA`); ver as seções 17 e 32 e [onboarding.md](onboarding.md) |
 | `backend/app/domain/perfil_atendimento.py` | Perfil de atendimento da loja (a voz por cima do método da Power), só por formulário: enums, `RespostasAtendimento` (com `cumprimentos`, `despedidas`, `frases`, `rapport`), `VersaoPerfil` e suas transições (`recusar`, `substituir`), filtros, `perfil_vigente`, o aceite do dono (`TEXTO_ACEITE`, `exigir_aceite`); sem teste automático nem limite diário desde a spec 045; ver a seção 18 e [perfil-atendimento.md](perfil-atendimento.md) |
 | `backend/app/domain/repeticao.py` | Perguntas repetidas (M22): `AssuntoPergunta`, `assuntos_da_resposta`, `respondeu`, `cita_cor`, `ignoradas`, `padrao`; ver a seção 22; no M27, `frases_repetidas` e `sem_frases` (ver a seção 22); no M34, `podem_ser_perguntados_de_novo`; na spec 037, `AssuntoPergunta.CONDICAO` e `CAMPO_DO_ASSUNTO`; na spec 050, `escolheu_condicao` e a condição respondida só quando não é pergunta (seção 39) |
@@ -1291,12 +1291,17 @@ flowchart TD
     B -- nao --> V["ValoresAceitos vazio"]
     B -- sim --> C{"a resposta tem exatamente<br/>uma pergunta?"}
     C -- nao --> V
-    C -- sim --> D{"de sim ou nao, sobre<br/>a oferta e sem outro assunto?"}
+    C -- sim --> D{"a ultima oracao oferece o aparelho<br/>e nao ha outro assunto?"}
     D -- nao --> V
     D -- sim --> E{"a resposta cita outro modelo<br/>(ou outra marca, com iPhone na ficha)?"}
     E -- sim --> V
-    E -- nao --> F["por atributo: o valor unico da pergunta;<br/>se ela nao cita, o unico da resposta"]
+    E -- nao --> F["a pergunta cita valor: so os dela;<br/>nomeia o atributo: so ele, unico na resposta;<br/>generica: os unicos da resposta, se a frase<br/>logo antes oferece um valor"]
 ```
+
+- **Pergunta que oferece** (`_oracao_da_oferta`): reconhecida pela forma da última oração ("[o de 256GB] te atende?", "quer o preto?", "pode ser?", "tudo bem?"), com todas as palavras conhecidas. "Você tem cor preferida?" não prova nada.
+- **"Essa condição serve?"** é novo ou seminovo; "condição" em outra frase continua sendo o estado do usado.
+- **Proposta da IA não é oferta** (`_PROPOSTA`): "vou ver se chega o de 512GB, pode ser?" e "posso confirmar com a equipe, pode ser?" não provam valor.
+- **`sim_a_outro_assunto(fala, ultima_resposta)`**, do mesmo módulo: a fala é só um "sim" e a pergunta era da troca, da data ou do pagamento; `escolha_do_turno` então não escolhe o único oferecido. "Esse mesmo" e a pergunta que oferece o aparelho ("quer levar esse em 12 vezes?") continuam escolhendo.
 
 - **A pergunta conta** (`_sobre_a_oferta`) quando não tem "qual", "quais", "quanto", "quando", "como", "onde", "o que", " ou ", "que dia/cor/capacidade..." (`_NAO_E_DE_SIM_OU_NAO`), não fala de visita, entrega, hoje, amanhã, vendedor, foto, preço, desconto e afins nem pede algo que a resposta não oferece ("quer ver outra cor?", "precisa de mais memória?"; `_OUTRO_ASSUNTO`), não fala do aparelho do cliente ("seu iPhone", `_DO_CLIENTE`) e `assuntos_da_resposta` não acha assunto fora de capacidade, condição e cor. Além disso, precisa ser sobre um desses três, ou genérica ("serve", "atende", "pode ser", "quer esse/essa"), ou direta sobre um valor que ela cita ("você quer o de 256GB?", "vai ser o preto?", `_PELO_VALOR`).
 - **O texto é limpo antes** (`_SEM_VALOR`, `_afirmados`): saem preço em R$, "12 meses", "4G/5G", memória RAM e a cor de capa, película e cabo; não contam os trechos que negam ("não temos de 512GB", "esgotado", "acabou") nem os que falam do aparelho do cliente.
@@ -1605,7 +1610,7 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - **`ler_escolha` sozinha não olha a pergunta (spec 069 e 076).** Com um oferecido, ela devolve `Escolheu` para qualquer fala afirmativa. Quem barra o "sim" a outro assunto ("Tem aparelho para dar na troca?") é `aceite_da_pergunta.sim_a_outro_assunto`, chamada em `prova_escolha.escolha_do_turno`; pergunta sem assunto reconhecido ainda escolhe.
 - **O vocabulário único não engole as listas antigas (spec 076).** "pode fechar", "tudo certo" e "isso aí" confirmam a ficha (`parece_aceite`) mas não são `afirmacao_curta`, então não provam valor em `valores_aceitos`; "pode fechar" e "tudo certo" também não contam como resposta em `respondeu`. Forma nova de "sim" entra em `_VOCABULARIO` (`aceite.py`), não na regex de uma regra, com o caso em `test_aceite.py`.
 - **Elogio "responde" a pergunta sem gravar nada (spec 076).** "top" à pergunta da troca conta como respondida (`respondeu`), então não há nota de "não respondeu", mas `afirma_troca` é falso e a ficha fica sem a troca. O decisor volta a perguntar porque a pendência continua.
-- **`valores_aceitos` é lista de palavras (spec 076).** "Fechamos assim?" e "Quer que eu separe?" não provam nada, e uma pergunta com "hoje", "preço", "valor" ou "quer ... outra" é descartada mesmo quando é sobre a capacidade. Errar para o lado de perguntar de novo é de propósito.
+- **`valores_aceitos` só conhece algumas formas de oferecer (spec 076).** Forma nova entra em `_SERVE`, `_QUER` ou `_TUDO_BEM`. "Fechamos assim?" e "Quer que eu separe?" não provam nada, e uma pergunta com "hoje", "preço" ou "valor" é descartada mesmo quando é sobre a capacidade. Errar para o lado de perguntar de novo é de propósito.
 
 ## Specs relacionadas
 

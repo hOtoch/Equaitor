@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.domain.aceite_da_pergunta import ValoresAceitos, valores_aceitos
+from app.domain.aceite_da_pergunta import ValoresAceitos, sim_a_outro_assunto, valores_aceitos
 from app.domain.estoque import Condicao
 
 M16 = "iPhone 16"
@@ -149,8 +149,82 @@ def test_pergunta_que_cita_o_valor_prova(resposta: str, esperado: ValoresAceitos
         "Quer saber o preço do de 256GB?",
         "Você quer o de 256GB no cartão?",
         "Quer que eu separe o preto para amanhã?",
-        "Temos o de 256GB preto. Você quer?",
     ],
 )
 def test_pergunta_direta_de_outro_assunto_nao_prova(resposta: str) -> None:
     assert valores_aceitos("sim", resposta, "iPhone 17") == ValoresAceitos()
+
+
+@pytest.mark.parametrize(
+    ("resposta", "esperado"),
+    [
+        (
+            "Desse modelo só temos seminovo. Essa condição serve para o presente?",
+            ValoresAceitos(condicao=Condicao.SEMINOVO),
+        ),
+        ("Só temos 256GB. Tudo bem pra você?", ValoresAceitos(capacidade_gb=256)),
+        ("Só temos o de 256GB, serve pra você, Ana?", ValoresAceitos(capacidade_gb=256)),
+        ("Só temos o de 256GB preto. Ana, serve?", ValoresAceitos(capacidade_gb=256, cor="preto")),
+        ("Posso te oferecer o de 256GB preto, pode ser?", ValoresAceitos(256, None, "preto")),
+        ("Temos o de 256GB preto. Você quer?", ValoresAceitos(256, None, "preto")),
+        # a pergunta sobre um atributo prova so ele
+        ("Tenho o de 256GB em preto. Essa cor serve?", ValoresAceitos(cor="preto")),
+        ("Tenho em preto. O de 256GB te atende?", ValoresAceitos(capacidade_gb=256)),
+    ],
+)
+def test_pergunta_que_oferece_o_aparelho_prova(resposta: str, esperado: ValoresAceitos) -> None:
+    """Revisao do PR #514 (rodada 1): "essa condicao serve?" caia como estado do usado."""
+    assert valores_aceitos("serve", resposta, M16) == esperado
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Tenho o de 256GB. Você tem cor preferida?",
+        "Só temos 256GB. Você se importa com a cor?",
+        "Só temos 256GB. Você já conhece essa cor?",
+        "Só temos o de 256GB. Posso te mostrar outros modelos, pode ser?",
+        "Só temos o de 256GB. Posso te mostrar outros modelos. Pode ser?",
+        "Só temos o de 256GB. Posso confirmar com a equipe, pode ser?",
+        "Só temos o de 256GB. Posso confirmar com a equipe, tudo bem?",
+        "Só temos o de 256GB. Vou verificar se chega o de 512GB, pode ser?",
+        "Não temos o de 256GB. Vou ver se chega só o de 512GB. Pode ser?",
+        "O de 512GB chega na semana que vem. Serve?",
+        "Só temos o de 256GB. A equipe te chama já já, pode ser?",
+        "Só temos o de 256GB. Esse valor serve?",
+        "Tenho o de 256GB. A tela dele está em boa condição, serve?",
+    ],
+)
+def test_proposta_da_ia_nao_prova(resposta: str) -> None:
+    """Revisao do PR #514 (rodada 1): "pode ser?" no fim de qualquer proposta gravava o valor da
+    resposta, ate o de 512GB que a loja nao tinha."""
+    assert valores_aceitos("blz", resposta, M16) == ValoresAceitos()
+
+
+@pytest.mark.parametrize(
+    ("fala", "resposta"),
+    [
+        ("serve", "Te indico o iPhone 16e seminovo. Essa condição serve?"),
+        ("esse mesmo", "O 16e branco sai por R$ 3.609,05 no Pix. Vai pagar no Pix?"),
+        ("quero", "Quer que eu separe esse pra você buscar hoje?"),
+        ("quero", "Quer levar esse em 12 vezes?"),
+        ("sim", "Te indico o iPhone 16e. O que acha?"),
+        ("sim", None),
+    ],
+)
+def test_sim_que_ainda_escolhe_o_unico_oferecido(fala: str, resposta: str | None) -> None:
+    """Revisao do PR #514 (rodada 1): a pergunta que oferece o aparelho nao e outro assunto."""
+    assert not sim_a_outro_assunto(fala, resposta)
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Tem aparelho para dar na troca?",
+        "Quando você pensa em comprar?",
+        "Vai pagar no Pix?",
+        "Qual a condição da tela do seu aparelho?",
+    ],
+)
+def test_sim_a_outro_assunto(resposta: str) -> None:
+    assert sim_a_outro_assunto("sim", f"O iPhone 16e sai por R$ 3.609,05. {resposta}")
