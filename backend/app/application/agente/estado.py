@@ -5,20 +5,22 @@ E o que as ferramentas leem e devolvem; o orquestrador persiste via `Repositorio
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Self
 
 from app.domain.aceite_da_oferta import FormaPerguntada, PedidoDeForma
+from app.domain.aceite_da_pergunta import CapacidadePerguntada
 from app.domain.desconto import EstadoDesconto
 from app.domain.estilo import FonteEstilo, PoliticaEmoji
-from app.domain.ficha import Ficha, TipoPagamento, pode_passar_preco
+from app.domain.ficha import Ficha, InteresseInformado, TipoPagamento, pode_passar_preco
 from app.domain.kanban import FatosDoLead
 from app.domain.memoria import FatoCliente, TipoFato
+from app.domain.preferencia import CampoPreferencia
 from app.domain.registro import Registro
-from app.domain.valores import Dinheiro
+from app.domain.valores import Dinheiro, ModeloAparelho
 
 
 def _como[E: StrEnum](tipo: type[E], valor: str | None) -> E | None:
@@ -38,6 +40,35 @@ def _datahora_de_str(valor: str | None) -> datetime | None:
 
 def _data_de_str(valor: str | None) -> date | None:
     return None if valor is None else date.fromisoformat(valor)
+
+
+def _capacidade_perguntada_de_dict(dados: dict[str, Any] | None) -> CapacidadePerguntada | None:
+    if not dados:
+        return None
+    fora = tuple((int(gb), str(motivo)) for gb, motivo in dados.get("fora") or ())
+    return CapacidadePerguntada(
+        modelo=dados["modelo"],
+        capacidade_gb=int(dados["capacidade_gb"]),
+        pedida_gb=dados.get("pedida_gb"),
+        fora=fora,
+        recusada=bool(dados.get("recusada", False)),
+    )
+
+
+def pergunta_do_modelo(p: CapacidadePerguntada, modelo: ModeloAparelho) -> bool:
+    """A capacidade perguntada (spec 078) e deste modelo."""
+    return p.modelo.casefold() == modelo.nome.casefold()
+
+
+def _em_aberto(p: CapacidadePerguntada, interesse: InteresseInformado) -> bool:
+    """A capacidade nao entrou na ficha (nem pelo item confirmado, nem pelo "tanto faz") e o
+    modelo e o mesmo."""
+    return (
+        interesse.capacidade is None
+        and interesse.sku_estoque_confirmado is None
+        and CampoPreferencia.CAPACIDADE not in interesse.sem_preferencia
+        and (interesse.modelo is None or pergunta_do_modelo(p, interesse.modelo))
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,6 +265,16 @@ class EstadoAtendimento:
     fatos_cliente: tuple[dict[str, str], ...] = ()
     """O que o cliente contou sobre si: `{"tipo": TipoFato, "texto": trecho dele}`, na ordem em que
     foi anotado (`domain/memoria`). Nao entra em nenhuma decisao de negocio."""
+    # --- capacidade unica (spec 078, EQ-618): com padrao, estado antigo le igual ---
+    capacidade_perguntada: CapacidadePerguntada | None = None
+    """A unica capacidade que a `consultar_estoque` mandou perguntar: o "sim" e a recusa sao
+    conferidos contra ela, nao contra a frase da IA. So existe enquanto a capacidade esta em aberto
+    (`__post_init__`): cai quando ela entra na ficha ou o modelo muda."""
+
+    def __post_init__(self) -> None:
+        p = self.capacidade_perguntada
+        if p is not None and not _em_aberto(p, self.ficha.interesse):
+            object.__setattr__(self, "capacidade_perguntada", None)
 
     def para_dict(self) -> dict[str, Any]:
         return {
@@ -313,6 +354,9 @@ class EstadoAtendimento:
             "turnos_sem_falar_da_visita": self.turnos_sem_falar_da_visita,
             "visita": self.visita,
             "fatos_cliente": [dict(f) for f in self.fatos_cliente],
+            "capacidade_perguntada": None
+            if self.capacidade_perguntada is None
+            else asdict(self.capacidade_perguntada),
         }
 
     @classmethod
@@ -398,6 +442,9 @@ class EstadoAtendimento:
             turnos_sem_falar_da_visita=int(dados.get("turnos_sem_falar_da_visita", 0)),
             visita=dados.get("visita") or None,
             fatos_cliente=tuple(dict(f) for f in dados.get("fatos_cliente") or ()),
+            capacidade_perguntada=_capacidade_perguntada_de_dict(
+                dados.get("capacidade_perguntada")
+            ),
         )
 
 

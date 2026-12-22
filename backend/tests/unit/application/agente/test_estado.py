@@ -10,10 +10,12 @@ from decimal import Decimal
 import pytest
 
 from app.application.agente.estado import EstadoAtendimento, estilo_da_resposta, fatos_do_lead
+from app.domain.aceite_da_pergunta import CapacidadePerguntada
 from app.domain.desconto import EstadoDesconto
 from app.domain.estilo import FonteEstilo, PoliticaEmoji
 from app.domain.ficha import Ficha, TipoPagamento
 from app.domain.kanban import FatosDoLead
+from app.domain.preferencia import CampoPreferencia
 from app.domain.registro import Registro
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
 
@@ -312,3 +314,37 @@ def test_oferecidos_vao_e_voltam_no_json_e_estado_antigo_le_vazio() -> None:
     antigo.pop("oferecidos")
     assert EstadoAtendimento.de_dict(antigo).oferecidos == ()
     assert EstadoAtendimento().oferecidos == ()
+
+
+def _so_o_modelo() -> Ficha:
+    return Ficha.vazia().com_interesse(modelo=ModeloAparelho.de("iPhone 16"))
+
+
+def test_capacidade_perguntada_vai_e_volta_no_json_e_estado_antigo_le_vazio() -> None:
+    """Spec 078: o campo fica no JSON do estado, sem migration."""
+    estado = EstadoAtendimento(
+        ficha=_so_o_modelo(),
+        capacidade_perguntada=CapacidadePerguntada(
+            "iPhone 16", 256, pedida_gb=512, fora=((512, "cor_recusada:rosa"),), recusada=True
+        ),
+    )
+    assert EstadoAtendimento.de_dict(json.loads(json.dumps(estado.para_dict()))) == estado
+    antigo = EstadoAtendimento().para_dict()
+    del antigo["capacidade_perguntada"]
+    assert EstadoAtendimento.de_dict(antigo).capacidade_perguntada is None
+
+
+@pytest.mark.parametrize(
+    "ficha",
+    [
+        _so_o_modelo().com_interesse(capacidade=Capacidade(256)),
+        _so_o_modelo().com_interesse(sku_estoque_confirmado="SKU-1"),
+        _so_o_modelo().com_interesse(modelo=ModeloAparelho.de("iPhone 15")),
+        _so_o_modelo().com_interesse(sem_preferencia=frozenset({CampoPreferencia.CAPACIDADE})),
+    ],
+)
+def test_capacidade_perguntada_so_existe_enquanto_esta_em_aberto(ficha: Ficha) -> None:
+    perguntado = EstadoAtendimento(
+        ficha=_so_o_modelo(), capacidade_perguntada=CapacidadePerguntada("iPhone 16", 256)
+    )
+    assert replace(perguntado, ficha=ficha).capacidade_perguntada is None

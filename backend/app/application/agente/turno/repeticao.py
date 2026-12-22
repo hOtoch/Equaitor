@@ -11,7 +11,9 @@ vezes: o cliente nao respondeu e a IA perguntou de novo. O codigo decide e garan
   de pergunta nem de tamanho aqui; spec 071: troca, data e forma de pagamento que a ficha ja tem
   nao geram nota). Com a capacidade ignorada
   grava `capacidade_ignorada` (so registro: desde a spec 023 a faixa "a partir de" acabou e o
-  preco continua travado na capacidade); a marca cai quando a capacidade entra na ficha.
+  preco continua travado na capacidade); a marca cai quando a capacidade entra na ficha. Com a
+  capacidade unica perguntada (`estado.capacidade_perguntada`, spec 078) a capacidade nao e
+  ignorada: a pergunta continua valendo.
 - `falta` (verificador, spec 054): se o texto repete a pergunta de um assunto ignorado
   (`perguntas_anteriores` mais `ignoradas`) ou uma frase com valor em R$ ou o aviso de pre-analise
   que ja estavam na ultima resposta da IA (`estado.ultima_resposta_ia`) ou em QUALQUER resposta
@@ -110,7 +112,12 @@ def _anteriores(estado: EstadoAtendimento) -> tuple[AssuntoPergunta, ...]:
 
 
 def _ignorados(ctx: ContextoTurno, estado: EstadoAtendimento) -> tuple[AssuntoPergunta, ...]:
-    return ignoradas(_anteriores(estado), ctx.textos)
+    """Spec 078: com a capacidade unica perguntada e em aberto, a capacidade nao conta como
+    ignorada: nada de "tanto faz", de nota nem de reescrita; a pergunta continua valendo."""
+    ignorados = ignoradas(_anteriores(estado), ctx.textos)
+    if estado.capacidade_perguntada is None:
+        return ignorados
+    return tuple(a for a in ignorados if a is not AssuntoPergunta.CAPACIDADE)
 
 
 def _marcar_sem_preferencia(
@@ -154,7 +161,9 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
     if estado.ficha.interesse.capacidade is not None:
         marca = False
     else:
-        marca = estado.capacidade_ignorada or AssuntoPergunta.CAPACIDADE in ignorados
+        marca = estado.capacidade_ignorada or AssuntoPergunta.CAPACIDADE in ignoradas(
+            _anteriores(estado), ctx.textos
+        )
     if marca != estado.capacidade_ignorada:
         estado = replace(estado, capacidade_ignorada=marca)
     estado = _marcar_sem_preferencia(estado, ignorados)
