@@ -345,3 +345,27 @@ def test_instrucao_do_nao_registrado() -> None:
         "O cliente ainda não escolheu: cor, capacidade. Não presuma: responda o que ele "
         "perguntou e só registre depois que ele escolher."
     )
+
+
+@pytest.mark.parametrize("fala", ["sim", "tenho", "top", "blz"])
+def test_sim_a_outro_assunto_nao_escolhe_o_unico_oferecido(fala: str) -> None:
+    """Integracao da spec 076: com um so aparelho recomendado, o "sim" a pergunta da troca nao e a
+    escolha do aparelho."""
+    estado = _estado(
+        oferecidos=(IP16E_ESCOLHA.para_dict(),),
+        ultima_resposta_ia="O iPhone 16e de 128GB sai por R$ 3.609,05. Tem aparelho para dar na "
+        "troca?",
+    )
+    provado = provar_interesse(M16E, Capacidade(128), None, "Branco", estado, _ctx(fala))
+    assert provado.capacidade is None and provado.cor is None
+    item = _item("IP16E-128-BRA", "iPhone 16e", 128, "Branco")
+    assert not provar_item(item, estado, _ctx(fala), [item])
+
+
+@pytest.mark.parametrize(
+    "resposta", ["Te indico o iPhone 16e. O que acha?", "O 16e branco serve pra você?"]
+)
+def test_sim_a_oferta_continua_escolhendo_o_unico_oferecido(resposta: str) -> None:
+    estado = _estado(oferecidos=(IP16E_ESCOLHA.para_dict(),), ultima_resposta_ia=resposta)
+    provado = provar_interesse(M16E, Capacidade(128), None, "Branco", estado, _ctx("fechado"))
+    assert provado.capacidade == Capacidade(128) and provado.cor == "Branco"

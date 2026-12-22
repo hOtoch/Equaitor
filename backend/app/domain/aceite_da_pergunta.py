@@ -184,3 +184,12 @@ def valores_aceitos(fala: str, ultima_resposta: str | None, modelo: str | None) 
         condicao=_unico(_condicoes(na_pergunta), _condicoes(na_resposta)),
         cor=_unico(_cores(na_pergunta, aparelho), _cores(na_resposta, aparelho)),
     )
+
+
+def sim_a_outro_assunto(fala: str, ultima_resposta: str | None) -> bool:
+    """A fala e so um "sim" e a IA tinha perguntado de outro assunto (troca, data, pagamento...):
+    ela responde aquela pergunta, nao escolhe o aparelho oferecido."""
+    if not ultima_resposta or not afirmacao_curta(fala):
+        return False
+    assuntos = set(assuntos_da_resposta(ultima_resposta))
+    return bool(assuntos) and not assuntos & _DA_OFERTA
