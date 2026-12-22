@@ -11,6 +11,8 @@ import re
 import unicodedata
 from enum import StrEnum
 
+from app.domain.aceite import MARCADORES_DE_RESPOSTA, afirmacao_curta
+
 
 class Assunto(StrEnum):
     TROCA = "troca"
@@ -65,7 +67,7 @@ _NEGA_TROCA = re.compile(
 _TENHO_APARELHO = re.compile(
     r"\btenho (um|uma|o|a)\b.{0,20}\b(iphone|galaxy|samsung|xiaomi|redmi|motorola|moto)\b"
 )
-_AFIRMA = re.compile(r"\b(sim|tenho|vou dar|quero dar|claro|isso|uhum|aham|bora|pode ser)\b")
+_AFIRMA = re.compile(rf"\b({MARCADORES_DE_RESPOSTA}|vou dar|quero dar|bora|pode ser)\b")
 _APARELHO = re.compile(
     r"\b(iphone|galaxy|samsung|xiaomi|redmi|motorola|moto|\d{1,2} ?(pro|max|plus|mini)?)\b"
 )
@@ -84,14 +86,17 @@ def assuntos_perguntados(resposta: str) -> frozenset[Assunto]:
 
 def afirma_troca(fala: str, *, perguntou: bool) -> bool:
     """O cliente disse que tem aparelho para a troca? Citou a troca, ou a IA perguntou e ele
-    respondeu que sim ou com o aparelho. Negativa ("nao tenho") nunca conta."""
+    respondeu que sim ou com o aparelho. Negativa ("nao tenho") nunca conta, e elogio ("top")
+    nao e resposta sobre a troca (spec 076)."""
     normal = _normalizar(fala)
     if _NEGA_TROCA.search(normal):
         return False
     if fala_cita(Assunto.TROCA, fala) or _TENHO_APARELHO.search(normal):
         return True
     return perguntou and (
-        _AFIRMA.search(normal) is not None or _APARELHO.search(normal) is not None
+        _AFIRMA.search(normal) is not None
+        or _APARELHO.search(normal) is not None
+        or afirmacao_curta(fala, com_elogio=False)
     )
 
 

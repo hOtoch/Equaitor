@@ -1,8 +1,9 @@
 """`parece_aceite`: o cliente aceitou a ficha de confirmacao? (funcao pura, sem IO)
 
 Conservadora de proposito: na duvida devolve False e a IA pergunta de novo. Aceite e uma fala
-curta com um marcador afirmativo (sim, isso, pode fechar, fechado, confirmo, serve, ok, 👍...)
-que nao e pergunta, nao nega e nao pede desconto, brinde ou mudanca.
+que e toda um "sim" (`domain/aceite`, spec 076: "blz", "demorou", "top") ou uma fala curta com um
+marcador afirmativo (sim, isso, pode fechar, fechado, confirmo, serve, ok, 👍...) que nao e
+pergunta, nao nega e nao pede desconto, brinde ou mudanca.
 """
 
 from __future__ import annotations
@@ -10,13 +11,14 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from app.domain.aceite import MARCADORES_DE_ACEITE, afirmacao_curta
+
 _MAX_PALAVRAS = 20
 _EMOJIS = ("👍", "✅", "👌", "🤝", "🙌", "🤙", "💪")
 _AFIRMATIVOS = re.compile(
-    r"\b(sim|isso|pode|pode fechar|fechado|fechou|confirmo|confirmado|confirma|confirmar|certo|"
-    r"correto|beleza|bora|serve|"
-    r"ok|okay|okey|perfeito|show|combinado|aceito|vamos|topo|positivo|tudo certo|ta bom|"
-    r"esta bom|esta certo|isso mesmo)\b"
+    rf"\b({MARCADORES_DE_ACEITE}|pode|confirmo|confirmado|confirma|confirmar|certo|correto|"
+    r"okey|perfeito|show|combinado|aceito|vamos|topo|positivo|tudo certo|ta bom|esta bom|"
+    r"esta certo)\b"
 )
 _NEGATIVOS = re.compile(r"\b(nao|nunca|jamais|errado|incorreto|ainda nao)\b")
 _PEDIDOS = re.compile(
@@ -38,6 +40,8 @@ def parece_aceite(fala: str) -> bool:
     """True se a fala do cliente soa como aceite da ficha (sem acento e sem caixa)."""
     if "?" in fala or not fala.strip():
         return False
+    if afirmacao_curta(fala):
+        return True
     texto = " ".join(_normalizar(fala).split())
     afirma = any(e in fala for e in _EMOJIS) or _AFIRMATIVOS.search(texto) is not None
     if not afirma:
