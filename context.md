@@ -306,7 +306,8 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-559 | Cliente que quer ver o aparelho e fechar na loja | `task/073-visita-na-loja` | 2026-12-26 | ✅ na main (spec `docs/specs/073-visita-na-loja/`, subtarefas EQ-560 a EQ-563; PR #511, merge em 2026-12-21; publica com o botão do CD) |
 | EQ-565 | Fluxo de desenvolvimento com prova, travas e retro | `task/074-fluxo-com-prova` | 2026-12-26 | ✅ na main (spec `docs/specs/074-fluxo-com-prova/`, subtarefas EQ-566 a EQ-569; PR #512, merge em 2026-12-21) |
 | EQ-484 | Memória da pessoa: o que o cliente conta sobre si | `task/075-memoria-da-pessoa` | 2026-12-26 | ✅ na main (spec `docs/specs/075-memoria-da-pessoa/`, subtarefas EQ-575 a EQ-578; PR #513, merge em 2026-12-22; publica com o botão do CD) |
-| EQ-599 | O "sim" do cliente, do jeito que ele fala | `task/076-aceite-do-cliente` | 2026-12-26 | 🔵 em revisão (spec `docs/specs/076-aceite-do-cliente/`, subtarefas EQ-600 a EQ-602; PR aberto) |
+| EQ-599 | O "sim" do cliente, do jeito que ele fala | `task/076-aceite-do-cliente` | 2026-12-26 | ✅ na main (spec `docs/specs/076-aceite-do-cliente/`, subtarefas EQ-600 a EQ-602; PR #514, merge em 2026-12-22; publica com o botão do CD) |
+| EQ-608 | A oferta vem antes da ficha | `task/077-oferta-antes-da-ficha` | 2026-12-26 | 🟡 planejado (spec `docs/specs/077-oferta-antes-da-ficha/`, subtarefas EQ-609 a EQ-612) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -392,6 +393,7 @@ Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda
 | EQ-565 | EQ-566 conferência da prova no PR e marcador `conversa`, EQ-567 travas do CD, do eval pago e do merge, EQ-568 prints e retro | EQ-569 skills, agentes e `CLAUDE.md` | | |
 | EQ-484 | EQ-575 domínio da memória e campo no estado | EQ-576 ferramenta `anotar_contexto`, bloco no estado, prompt e eval ‖ EQ-577 sobre o cliente no aviso, no follow-up e na API do lead | EQ-578 quadro no painel | |
 | EQ-599 | EQ-600 vocabulário único de aceite ‖ EQ-601 pergunta sem motivo em cor, capacidade e condição | EQ-602 o "sim" à pergunta de um valor só prova a escolha | | |
+| EQ-608 | EQ-609 aceite da oferta, forma perguntada e decisor ‖ EQ-610 tamanho do desconto fora dos textos e do que a IA lê | EQ-611 oferta antes da ficha e desconto na forma perguntada | EQ-612 ganchos, prompt, teste de conversa e eval | |
 
 Para a call de sábado: M0–M3 completos + kanban (M4) já mostrando a conversa ponta a ponta no chat web.
 
