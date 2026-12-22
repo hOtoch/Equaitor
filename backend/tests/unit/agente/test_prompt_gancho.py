@@ -79,3 +79,25 @@ def test_conversas_modelo_mostram_o_gancho_e_a_loja_fechada() -> None:
     bloco = carregar_prefixo().split("# Conversas modelo", 1)[1]
     assert "gancho" in bloco  # a anotacao do objetivo do turno diz que a pergunta nasce da resposta
     assert re.search(r"loja fechada|loja não abre|fechada (amanhã|no domingo)", bloco, re.I)
+
+
+def test_prompt_fixo_dispensa_o_motivo_em_cor_capacidade_e_condicao() -> None:
+    """Spec 076 (conversa de 2026-12-22): "Qual cor voce prefere para eu verificar as opcoes?",
+    depois de a IA ja ter verificado. O prompt fixo mandava sempre dizer o motivo."""
+    regras = _antes_das_conversas()
+    regra = regras.split("- A pergunta do próximo passo", 1)[1].split("\n", 1)[0]
+    assert "(cor, capacidade e novo ou seminovo dispensam)" in regra
+
+
+def test_lembrete_so_pede_o_motivo_quando_o_objetivo_pedir() -> None:
+    estado = mensagem_estado(
+        Ficha(),
+        hoje=date(2026, 12, 22),
+        estoque_consultado=False,
+        proposta_apresentada=False,
+        desconto_liberado=None,
+        handoff_solicitado=False,
+        objetivo="OBJETIVO DO TURNO: nenhuma pergunta.",
+    )
+    lembrete = estado.split("Lembretes:", 1)[1].split("\n", 1)[0]
+    assert "com o motivo quando o objetivo pedir" in lembrete

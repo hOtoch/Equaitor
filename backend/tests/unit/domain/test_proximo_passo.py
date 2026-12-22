@@ -349,6 +349,32 @@ def test_texto_do_nome_no_primeiro_turno_livre() -> None:
     assert "responda com fatos" not in texto and "só cumprimente" not in texto
 
 
+@pytest.mark.parametrize(
+    ("passo", "pede_motivo"),
+    [
+        (Passo.COR, False),
+        (Passo.CAPACIDADE, False),
+        (Passo.CONDICAO, False),
+        (Passo.DATA, True),
+        (Passo.TROCA, True),
+        (Passo.PAGAMENTO_TIPO, True),
+        (Passo.USO, True),
+    ],
+)
+def test_motivo_so_quando_faz_sentido(passo: Passo, pede_motivo: bool) -> None:
+    """Spec 076 (conversa de 2026-12-22, simulador): a IA escreveu "Qual cor voce prefere para eu
+    verificar as opcoes?" depois de ja ter verificado. A instrucao do turno mandava sempre dar o
+    motivo, e para cor, capacidade e novo ou seminovo nao ha motivo natural."""
+    o = decidir(_situacao(candidatos=(Candidato(passo, "teste"),)))
+    assert o.passo is passo
+
+    texto = texto_do_objetivo(o)
+    (instrucao,) = [x for x in texto.splitlines() if x.startswith("Pergunta (modelo")]
+    assert "escreva-a ligada ao que você disse" in instrucao
+    assert "sem mudar o assunto" in instrucao
+    assert ("motivo" in instrucao) is pede_motivo
+
+
 def test_texto_nenhum_que_proibe() -> None:
     o = decidir(
         _situacao(candidatos=(Candidato(Passo.NENHUM, "ameaca", motivo=MotivoSemPergunta.AMEACA),))

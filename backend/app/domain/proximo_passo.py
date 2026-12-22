@@ -706,6 +706,13 @@ _COMO_PERGUNTAR: Final = (
     "Pergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas "
     "palavras e sem mudar o assunto): "
 )
+_COMO_PERGUNTAR_SEM_MOTIVO: Final = (
+    "Pergunta (modelo; escreva-a ligada ao que você disse, nas suas palavras e sem mudar o "
+    "assunto): "
+)
+_PASSOS_SEM_MOTIVO: Final = frozenset({Passo.COR, Passo.CAPACIDADE, Passo.CONDICAO})
+"""Spec 076 (caso de 2026-12-22): para estas perguntas nao ha motivo natural, e pedir um fazia a
+IA inventar ("para eu verificar as opcoes", depois de ja ter verificado)."""
 
 
 _ANTES_DO_ESTOQUE: Final = (
@@ -773,4 +780,5 @@ def texto_do_objetivo(o: Objetivo) -> str:
             "Ofereça todas estas opções, sem deixar nenhuma de fora."
         )
     opcional = f"\n{PERGUNTA_OPCIONAL}" if o.pergunta_opcional else ""
-    return f'{cabeca}{opcional}\n{_COMO_PERGUNTAR}"{o.pergunta_modelo}"{_alternativas_em_texto(o)}'
+    como = _COMO_PERGUNTAR_SEM_MOTIVO if o.passo in _PASSOS_SEM_MOTIVO else _COMO_PERGUNTAR
+    return f'{cabeca}{opcional}\n{como}"{o.pergunta_modelo}"{_alternativas_em_texto(o)}'
