@@ -14,6 +14,7 @@ import pytest
 from app.adapters.outbound.llm.fake import RespostaRoteirizada
 from app.application.agente.estado import EstadoAtendimento
 from app.application.config.entradas import EntradaLinhaEstoque
+from app.application.llm import MensagemLLM
 from app.domain.aceite_da_pergunta import CapacidadePerguntada
 from app.domain.estoque import ItemEstoque
 from app.domain.proximo_passo import PERGUNTA_OPCIONAL
@@ -648,3 +649,106 @@ async def test_parecido_de_outra_marca_vai_com_a_marca(monkeypatch: pytest.Monke
 
     modelo = (await _estado(c)).ficha.interesse.modelo
     assert modelo is not None and (modelo.nome, modelo.marca) == ("Galaxy S25", "Samsung")
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    ("resposta", "fala"),
+    [
+        (_OFERTA_DO_PRO, "o 17 pro é muito caro"),
+        (_OFERTA_DO_PRO, "vou pensar no 17 pro"),
+        ("O iPhone 17 Pro é lindo. Você tem aparelho para dar na troca?", "o 17 pro"),
+        ("O iPhone 17 Pro é lindo. Você tem aparelho para dar na troca?", "tenho um 17 pro"),
+    ],
+)
+async def test_citar_o_parecido_nao_e_ficar_com_ele(
+    monkeypatch: pytest.MonkeyPatch, resposta: str, fala: str
+) -> None:
+    c = await _recusa_o_256(
+        monkeypatch, [*_ITENS_17, _ITEM_PRO_512], texto(resposta), texto("Entendi.")
+    )
+
+    await c.turno(fala)
+
+    interesse = (await _estado(c)).ficha.interesse
+    assert interesse.modelo is not None and interesse.modelo.nome == _17
+
+
+@pytest.mark.conversa
+async def test_quero_o_17_pro_vale_mesmo_depois_de_outra_pergunta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, _ITEM_PRO_512],
+        texto("O iPhone 17 Pro tem 512GB. Você tem aparelho para dar na troca?"),
+        texto("Certo!"),
+    )
+
+    await c.turno("quero o 17 pro de 512gb então")
+
+    interesse = (await _estado(c)).ficha.interesse
+    assert interesse.modelo is not None and interesse.modelo.nome == _17_PRO
+    assert interesse.capacidade == Capacidade(512)
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("com_consulta", [False, True])
+async def test_oferta_descartada_do_parecido_sai_no_turno_seguinte(
+    monkeypatch: pytest.MonkeyPatch, com_consulta: bool
+) -> None:
+    """O cliente escreveu de novo e a resposta com o parecido nao saiu: ele ainda nao o viu."""
+    caixa: list[Cenario] = []
+
+    def _o_cliente_escreve(_: list[MensagemLLM]) -> RespostaRoteirizada:
+        caixa[0].cliente_diz("oi?")
+        return texto(_OFERTA_DO_PRO)
+
+    monkeypatch.setattr(apoio_ferramentas, "ITENS_PADRAO", [*_ITENS_17, _ITEM_PRO_512])
+    c = await criar_cenario(
+        [
+            _consulta("a1", _PEDE_17_512),
+            texto(_SO_256),
+            _o_cliente_escreve,
+            *([_consulta("c1", _PEDE_17_512)] if com_consulta else []),
+            texto(_OFERTA_DO_PRO),
+            texto("Certo."),
+        ],
+        ganchos=ganchos_sem_troca_presumida(),
+        nome_contato="Ana",
+    )
+    caixa.append(c)
+    await _estoque_da_loja(c, [*_ITENS_17, _ITEM_PRO_512])
+    await c.turno("quero o iphone 17 de 512gb")
+    await c.turno("não, queria o de 512")
+    assert "resposta_descartada" in c.tipos_de_evento()
+    if len(c.llm.chamadas) == 3:  # a mensagem nova espera a rodada seguinte
+        await c.caso(c.conversa_id)
+
+    assert _PERGUNTA_DO_PARECIDO in _mensagem_de_estado(c, 3)
+    if com_consulta:
+        assert _PERGUNTA_DO_PARECIDO in _resultado(c, 4)["objetivo"]
+
+    # entregue, a oferta nao se repete
+    await c.turno("vou ver")
+    assert _PERGUNTA_DO_PARECIDO not in _mensagem_de_estado(c, len(c.llm.chamadas) - 1)
+
+
+@pytest.mark.conversa
+async def test_segundo_nao_nao_repete_a_pergunta_da_outra_capacidade(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sem parecido e sem aceitar outra capacidade: o orcamento, como quando a loja nao tem o
+    modelo nem um equivalente."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        texto("Não tenho com 512GB. Você aceita outra capacidade?"),
+        texto("Entendi. Qual valor você pretende investir?"),
+    )
+
+    await c.turno("não")
+
+    lido = _mensagem_de_estado(c, 3)
+    assert "Qual valor você pretende investir?" in lido
+    assert _ACEITA_OUTRA not in lido

@@ -33,6 +33,7 @@ from app.application.agente.estado import (
     elogio_ja_feito,
     fatos_do_estado,
     fatos_do_lead,
+    recusa_nao_vista,
 )
 from app.application.agente.ferramentas import CatalogoFerramentas
 from app.application.agente.imagem import anexar_imagens
@@ -1047,6 +1048,9 @@ class _Turno:
                     ),
                     oferta_cor_barata_feita=antes.oferta_cor_barata_feita,
                     cor_barata_oferecida=antes.cor_barata_oferecida,
+                    capacidade_perguntada=recusa_nao_vista(
+                        antes.capacidade_perguntada, self._estado.capacidade_perguntada
+                    ),
                 )
                 cor_nao_chegou = (
                     self._estado.oferta_cor_barata_feita != antes.oferta_cor_barata_feita
@@ -1069,6 +1073,12 @@ class _Turno:
         if self._estado.frase_retorno:
             # a resposta vai sair: a frase de retorno cumpriu o papel (spec 054)
             await self._aplicar_estado(replace(self._estado, frase_retorno=None))
+        perguntada = self._estado.capacidade_perguntada
+        if perguntada is not None and perguntada.refazer:
+            # a resposta vai sair: o cliente ve a oferta do parecido (spec 078)
+            await self._aplicar_estado(
+                replace(self._estado, capacidade_perguntada=replace(perguntada, refazer=False))
+            )
         if self._estado.pedido_antes_do_nome:
             # a resposta vai sair: o pedido da 1a mensagem (so a abertura a respondeu) foi tratado
             await self._aplicar_estado(replace(self._estado, pedido_antes_do_nome=None))
