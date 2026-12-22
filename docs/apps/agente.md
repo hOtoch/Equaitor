@@ -2104,11 +2104,11 @@ sequenceDiagram
     end
 ```
 
-- Um "não" sem capacidade nenhuma, antes de ele dizer qual quer, leva a "Qual capacidade você procura?". Outro "não" depois da recusa não repete a busca.
+- Um "não" sem capacidade nenhuma, antes de ele dizer qual quer, leva a "Qual capacidade você procura?". Outro "não" depois da recusa não repete a busca: leva ao orçamento.
 - No turno da recusa a pergunta é cobrada pelo verificador do objetivo (origem `recusa_da_capacidade`), mesmo quando ela seria opcional (spec 066).
 - `consultar_estoque` do modelo recusado, no mesmo turno, devolve a oferta do parecido (`_resposta_do_parecido`) em vez de "serve?" outra vez.
 - O parecido fica em `oferecido` e não se repete: se o cliente insiste, sai outro ou "Você aceita outra capacidade?".
-- O aceite do parecido é lido pelo gancho: cita o modelo (sem "?" nem negação), ou "sim"/"quero esse" a uma resposta que o cita com uma pergunta só, sem "ou". Grava modelo e capacidade pedida e limpa cor e SKU.
+- O aceite do parecido é lido pelo gancho: pede o modelo ("quero o 17 Pro"; só citar não vale), ou "sim"/"quero esse" a uma resposta que o cita com uma pergunta só, sem "ou". Grava modelo e capacidade pedida e limpa cor e SKU.
 - Se o estoque mudou e o próprio modelo passou a ter a pedida, o campo é apagado e a consulta da IA mostra.
 
 Sem migration (o campo vive no JSON do estado, padrão `None`), rota, tela, variável de ambiente, ferramenta nova nem chamada extra à LLM. O eval de passo ganha o caso crítico `capacidade_unica_recusa_t2` (75 casos). Como `application/agente/` e `domain/` mudaram, o CD roda o eval de passo real quando o dono publicar. Eval real não rodado nesta tarefa.
