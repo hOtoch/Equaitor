@@ -28,6 +28,7 @@ NOMES = {
     "sugerir_upgrade",
     "comparar_concorrente",
     "marcar_visita",
+    "anotar_contexto",
 }
 
 
@@ -210,3 +211,11 @@ def test_strict_fica_onde_o_tipo_errado_quebra_a_ficha() -> None:
     assert not estrita["registrar_interesse"] and not estrita["consultar_estoque"]
     # Campos anulaveis lidos de imagem, validados no handler: tambem fora do strict.
     assert not estrita["registrar_leitura_imagem"]
+
+
+def test_esquema_de_anotar_contexto() -> None:
+    definicao = next(d for d in CatalogoFerramentas().definicoes() if d.nome == "anotar_contexto")
+    props = definicao.esquema_json["properties"]
+    assert set(props) == {"tipo", "trecho"}
+    assert props["tipo"]["enum"] == ["para_quem", "motivo", "ocasiao", "preferencia"]
+    assert props["trecho"]["type"] == "string"

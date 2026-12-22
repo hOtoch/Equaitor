@@ -344,6 +344,9 @@ ENTRADAS: list[tuple[str, dict[str, Any]]] = [
     ("comparar_concorrente", {"valor": "4500", "forma": "pix", "origem": "outra loja"}),
     ("comparar_concorrente", {"valor": "9999", "forma": None, "origem": None}),
     ("comparar_concorrente", {"valor": "100", "forma": None, "origem": None}),
+    ("anotar_contexto", {"tipo": "motivo", "trecho": "pode fechar"}),
+    ("anotar_contexto", {"tipo": "motivo", "trecho": "minha mãe está internada"}),
+    ("anotar_contexto", {"tipo": "xyz", "trecho": "pode fechar"}),
     # entrada invalida: o catalogo devolve o erro generico (tambem sem ordem de forma)
     ("consultar_estoque", {}),
     ("registrar_compra", {"tipo_pagamento": "xyz"}),
@@ -406,7 +409,8 @@ async def test_nenhuma_ferramenta_dita_pergunta_ou_tamanho() -> None:
     amb = await _ambiente_com_estoque()
     exercitadas: set[str] = set()
     for estado in await _estados_das_ferramentas(amb):
-        for fala in (None, "sim, pode fechar"):
+        # a terceira fala leva a ferramenta de memoria ao motivo do assunto sensivel
+        for fala in (None, "sim, pode fechar", "minha mãe está internada"):
             rodada = na_rodada(amb, f"r-{uuid4()}", fala)
             for nome, entrada in ENTRADAS:
                 r = await rodada.rodar(nome, entrada, estado)

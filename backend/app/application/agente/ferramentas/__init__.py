@@ -36,6 +36,7 @@ from . import (
     fechamento,
     foto,
     interesse,
+    memoria,
     negociacao,
     preco,
     recomendacao,
@@ -136,6 +137,7 @@ FERRAMENTAS: list[Ferramenta] = _juntar(
     recontato.FERRAMENTAS,
     concorrente.FERRAMENTAS,
     visita.FERRAMENTAS,
+    memoria.FERRAMENTAS,
 )
 
 

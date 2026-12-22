@@ -3,7 +3,8 @@
 `montar_sistema` devolve `[prefixo_estavel, bloco_da_loja]`: o prefixo e identico para todas
 as lojas (cacheavel, nada variavel) e o bloco da loja vem depois do breakpoint de cache.
 `mensagem_estado` e a mensagem de sistema do meio da conversa (data, ficha, pendencias).
-Nenhum valor monetario entra aqui: preco, troca, parcela e desconto vem so das ferramentas.
+Nenhum valor monetario da loja entra aqui: preco, troca, parcela e desconto vem so das ferramentas
+(entrada e orcamento sao o que o proprio cliente disse).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from app.domain.ficha import Ficha, Pendencia, TipoPagamento, pendencias
 from app.domain.formas_pagamento import FormasAceitas
 from app.domain.horario_loja import texto_do_horario
 from app.domain.intencoes import garantias_da_loja
+from app.domain.memoria import FatoCliente, linhas_sobre_o_cliente
 from app.domain.perfil_atendimento import Diferencial, PerfilAtendimento, Ritmo
 from app.domain.relogio_turno import LojaAberta, LojaFechada, SituacaoLoja
 
@@ -378,6 +380,7 @@ def mensagem_estado(
     agora: datetime | None = None,
     situacao: SituacaoLoja = None,
     saudacao: str | None = None,
+    fatos: tuple[FatoCliente, ...] = (),
 ) -> str:
     """Mensagem de sistema do turno: data, ficha, objetivo do turno e lembretes.
 
@@ -391,6 +394,8 @@ def mensagem_estado(
     `agora` (hora local da loja), `situacao` (aberta, fechada ou None = sem horario cadastrado) e
     `saudacao` (so na 1a resposta ou depois de mais de 6 h; None = nao cumprimente) vem do codigo
     (`domain/relogio_turno`); a hora so entra aqui, nunca no system (o cache nao muda).
+    `fatos`: o que o cliente contou sobre si (spec 075); vai no bloco "Sobre o cliente", com o uso
+    e o orcamento da ficha.
     """
     faltas = pendencias(ficha)
     linhas = [
@@ -402,6 +407,9 @@ def mensagem_estado(
         *(f"- {item}" for item in _conhecido(ficha)),
         "",
     ]
+    sobre = linhas_sobre_o_cliente(fatos, ficha.uso, ficha.orcamento_max)
+    if sobre:
+        linhas.extend(["Sobre o cliente:", *sobre, ""])
     linhas.append(objetivo)
     if faltas:
         linhas.append(

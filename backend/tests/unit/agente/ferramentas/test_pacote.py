@@ -28,6 +28,7 @@ MODULOS_MOVIDOS = {
     "retirada": ["agendar_retirada"],
     "recomendacao": ["recomendar_aparelho", "sugerir_upgrade"],
     "visita": ["marcar_visita"],
+    "memoria": ["anotar_contexto"],
 }
 MODULOS_RESERVADOS: list[str] = []
 
@@ -38,6 +39,11 @@ def test_definicoes_identicas_ao_snapshot_de_antes_da_mudanca() -> None:
     atual = [dataclasses.asdict(d) for d in CatalogoFerramentas().definicoes()]
     assert [d["nome"] for d in atual[: len(esperado)]] == [d["nome"] for d in esperado]
     assert atual[: len(esperado)] == esperado
+
+
+def test_a_ferramenta_nova_entra_no_fim_da_lista() -> None:
+    """Spec 075: o prefixo cacheado so ganha no fim; a ordem das que ja existiam nao muda."""
+    assert CatalogoFerramentas().definicoes()[-1].nome == "anotar_contexto"
 
 
 @pytest.mark.parametrize("modulo", MODULOS_RESERVADOS)

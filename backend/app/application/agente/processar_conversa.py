@@ -28,7 +28,12 @@ from app.application.agente.conversa_portas import (
 )
 from app.application.agente.descartes import ContadorDescartes, DescartesEmMemoria
 from app.application.agente.emoji_saida import ler_voz, sem_emoji_se_proibido
-from app.application.agente.estado import EstadoAtendimento, elogio_ja_feito, fatos_do_lead
+from app.application.agente.estado import (
+    EstadoAtendimento,
+    elogio_ja_feito,
+    fatos_do_estado,
+    fatos_do_lead,
+)
 from app.application.agente.ferramentas import CatalogoFerramentas
 from app.application.agente.imagem import anexar_imagens
 from app.application.agente.pergunta_pagamento import rotulos_ao_cliente
@@ -797,6 +802,7 @@ class _Turno:
             situacao=hora.situacao,
             # a abertura enviada neste turno ja cumprimentou (spec 056, EQ-442)
             saudacao=None if self._abertura_enviada else hora.saudacao,
+            fatos=fatos_do_estado(estado),
         )
         return MensagemLLM("system", [BlocoTexto(texto_estado)])
 
