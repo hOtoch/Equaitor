@@ -1,6 +1,6 @@
 # Domínio (regras de negócio)
 
-> Código: `backend/app/domain/` (72 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `memoria.py`, da spec 075, `visita.py`, da spec 073, `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, `escolha.py`, da spec 069, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (84 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
+> Código: `backend/app/domain/` (74 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `aceite.py` e `aceite_da_pergunta.py`, da spec 076, `memoria.py`, da spec 075, `visita.py`, da spec 073, `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, `escolha.py`, da spec 069, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (86 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
 
 ## Visão geral (para quem não é técnico)
 
@@ -35,6 +35,7 @@ Pense no domínio como a **calculadora e o livro de regras da loja**. A IA pergu
 | "Esta conversa está esperando por mim? É nova para o vendedor? Quantas mensagens ele ainda não viu? (spec 047)" | `pendencia.py` (`pendencia_de`, `precisa_de_voce`) |
 | "Em que dias e horas a loja abre? Como digo isso ao cliente? O horário que a loja escreveu antes dá para converter? (spec 053)" | `horario_loja.py` (`GradeLoja`, `converter_texto_livre`, `texto_do_horario`) |
 | "Quantas conversas a IA atendeu enquanto a loja estava fechada, e o que saiu delas? (spec 053)" | `fora_do_horario.py` (`resumir_fora_do_horario`, `fora_do_horario`, `espera_ate_abrir`) |
+| "O cliente disse que sim? E sim a quê? (spec 076)" | `aceite.py` (`afirmacao_curta`), `aceite_da_pergunta.py` (`valores_aceitos`) |
 
 Fluxo resumido de uma venda, do ponto de vista do domínio:
 
@@ -99,6 +100,8 @@ Tudo em dinheiro usa o tipo `Dinheiro` (sempre `Decimal` com 2 casas, arredondan
 | `backend/app/domain/abertura.py` | Spec 056: `texto_da_abertura` (o texto fixo da primeira resposta: saudação da hora, apresentação e a pergunta do nome), `EMOJI_DE_CUMPRIMENTO`, `pedido_alem_do_cumprimento` (o pedido da 1ª mensagem, sem o cumprimento; `None` se só houve cumprimento) e `e_pergunta_de_cumprimento`; `separar_abertura` e seus helpers **saíram**; ver a seção 19 |
 | `backend/app/domain/intencoes.py` | `extrair_perguntas` (o que o cliente quer saber, por regras), `responder_faq` (resposta do FAQ com os dados da loja, inclusive nota fiscal e moeda) e `garantias_da_loja` (garantia por tipo); ver a seção 13; no M27, `VALOR_TROCA` e `FOTO` (ver a seção 13); na spec 073, `quer_ver_na_loja` (seção 50) |
 | `backend/app/domain/evidencia.py` | Prova de que o cliente informou um campo da ficha: `Assunto`, `fala_cita`, `assuntos_perguntados`, `afirma_troca`; spec 071: `ParteUsado`, `partes_citadas`, `afirma_sem_avarias`; ver a seção 15 |
+| `backend/app/domain/aceite.py` | Spec 076: o vocabulário de "sim" do cliente, um lugar só (`GrupoAceite`, `grupos_do_aceite`, `afirmacao_curta`, `MARCADORES_DE_RESPOSTA`, `MARCADORES_DE_ACEITE`); ver a seção 52 |
+| `backend/app/domain/aceite_da_pergunta.py` | Spec 076: o valor único (capacidade, condição, cor) que a IA perguntou e o cliente aceitou (`ValoresAceitos`, `valores_aceitos`); ver a seção 52 |
 | `backend/app/domain/onboarding.py` | Onboarding guiado e liberação do agente: `SituacaoAgente`, as 11 `Aba`s (10 obrigatórias e 1 opcional), `RespostasNegocio`, `avaliar_abas`, transições `enviar`/`liberar`/`suspender`, `ia_pode_responder` (com a pausa do dono, spec 044); na spec 029, a garantia vira pendência da aba `loja` (`PENDENCIA_GARANTIA`); ver as seções 17 e 32 e [onboarding.md](onboarding.md) |
 | `backend/app/domain/perfil_atendimento.py` | Perfil de atendimento da loja (a voz por cima do método da Power), só por formulário: enums, `RespostasAtendimento` (com `cumprimentos`, `despedidas`, `frases`, `rapport`), `VersaoPerfil` e suas transições (`recusar`, `substituir`), filtros, `perfil_vigente`, o aceite do dono (`TEXTO_ACEITE`, `exigir_aceite`); sem teste automático nem limite diário desde a spec 045; ver a seção 18 e [perfil-atendimento.md](perfil-atendimento.md) |
 | `backend/app/domain/repeticao.py` | Perguntas repetidas (M22): `AssuntoPergunta`, `assuntos_da_resposta`, `respondeu`, `cita_cor`, `ignoradas`, `padrao`; ver a seção 22; no M27, `frases_repetidas` e `sem_frases` (ver a seção 22); no M34, `podem_ser_perguntados_de_novo`; na spec 037, `AssuntoPergunta.CONDICAO` e `CAMPO_DO_ASSUNTO`; na spec 050, `escolheu_condicao` e a condição respondida só quando não é pergunta (seção 39) |
@@ -522,7 +525,7 @@ Funções puras sobre texto (sem acento e sem caixa, `_normalizar`), em `backend
 | `Assunto` (`StrEnum`) | `troca`, `data`, `pagamento`, `parcelas`, `bandeira`, `entrada`. O `.value` é o que vai gravado em `EstadoAtendimento.assuntos_perguntados` |
 | `fala_cita(assunto, fala)` | A fala do cliente toca no assunto? Usa `_NA_FALA` (regex por assunto: "compro hoje", "dia 15", "sábado" para `data`; "pix", "12x", "à vista" para `pagamento`; "visa", "master" para `bandeira`; "entrada", "sinal" para `entrada`; "troc", "usad", "pra dar" para `troca`). "Quero o cinza" não cita nenhum |
 | `assuntos_perguntados(resposta)` | Os assuntos das frases terminadas em `?` da resposta da IA (`_FRASE`, `_NA_PERGUNTA`): "quando", "como vai pagar", "em quantas vezes", "qual a bandeira", "qual o valor da entrada", "troca/usado". Só frases com `?` contam: o cliente vai responder a elas |
-| `afirma_troca(fala, *, perguntou)` | O cliente disse que **tem** aparelho para a troca? Negativa ("não tenho", "sem troca") nunca conta (`_NEGA_TROCA`). Vale se citou a troca, se disse "tenho um iPhone..." (`_TENHO_APARELHO`) ou, quando a IA perguntou da troca (`perguntou=True`), se respondeu "sim"/"tenho"/"pode ser" ou o próprio aparelho (`_AFIRMA`, `_APARELHO`) |
+| `afirma_troca(fala, *, perguntou)` | O cliente disse que **tem** aparelho para a troca? Negativa ("não tenho", "sem troca") nunca conta (`_NEGA_TROCA`). Vale se citou a troca, se disse "tenho um iPhone..." (`_TENHO_APARELHO`) ou, quando a IA perguntou da troca (`perguntou=True`), se respondeu "sim"/"tenho"/"pode ser" ou o próprio aparelho (`_AFIRMA`, `_APARELHO`). **Spec 076:** com `perguntou=True` também vale a fala que é inteira um "sim" (`afirmacao_curta(fala, com_elogio=False)`: "serve", "blz", "demorou"); um elogio sozinho ("top", "legal") não afirma a troca (seção 52) |
 | `ParteUsado` (`StrEnum`, spec 071) | `tela`, `traseira`, `carcaca`, `bateria`, `camera`, `peca`: as partes do aparelho usado que `registrar_usado` grava |
 | `partes_citadas(texto)` (spec 071) | As partes que o texto cita, sem acento e sem caixa (`_PARTES`): "tela"/"frente"/"display"; "traseira"/"traseiro"/"vidro de trás"/"atrás"; "carcaça"/"lateral"/"arranhão"/"amassado"/"marca de uso"; "bateria"/"87%"/"saúde"; "câmera"; "peça"/"trocada"/"original". Devolve `frozenset[ParteUsado]` |
 | `afirma_sem_avarias(fala)` (spec 071) | Fala genérica de aparelho sem nada ("perfeito", "sem nada", "tudo ok/certo", "intacto", "zerado", "impecável", "nenhum risco/defeito", "sem arranhão/trincado/marca/amassado/dano", "defeito nenhum"). Negada ("não tá perfeito", `_NEGA_SEM_AVARIAS`) é falso. Só prova tela, traseira e carcaça sem danos, na aplicação |
@@ -642,13 +645,13 @@ Os padrões ficam em **dados** (tupla de regex), fáceis de ajustar sem mexer na
 |---|---|
 | `AssuntoPergunta` (`StrEnum`) | `capacidade`, `condicao` (spec 037: "novo ou seminovo?"), `cor`, `orcamento`, `data`, `pagamento`, `parcelas`, `troca`, `estado_usado`, `retirada`. O `.value` vai gravado em `EstadoAtendimento.perguntas_anteriores` |
 | `assuntos_da_resposta(texto)` | Assuntos das frases terminadas em `?` (regex `_NA_PERGUNTA` sobre o texto sem acento), sem repetir, na ordem do enum dentro de cada frase. Quando uma palavra puxa dois assuntos, fica o mais específico (`ESTADO_USADO` sobre `TROCA`, `RETIRADA` sobre `DATA`, `ORCAMENTO` sobre `PAGAMENTO`; `PARCELAS` sem forma de pagar tira `PAGAMENTO`) |
-| `respondeu(assunto, falas)` | Alguma fala do cliente traz o dado do assunto: capacidade (64/128/256/512, "1 tera", "256gb"), nome de cor, valor ("R$", "5 mil"), `fala_cita` de `evidencia.py` para data, pagamento e parcelas, `fala_cita` ou `afirma_troca` para troca, palavras de estado (tela, bateria, %, arranhado) e dia/hora para a retirada. Negativa ("não", "nenhum"), "tanto faz" e fala **inteira** afirmativa ("sim", "tem sim", "isso mesmo", "pode ser", "ok, pode"; `_AFIRMATIVA`) contam como resposta em qualquer assunto; "tem desconto no pix?" é outra pergunta e não conta. No estado do usado também "inteira", "intacta", "perfeita", "ok" e número de bateria ("87", "87%", "está com 85"; "iPhone 13" e "o de 128" não) |
+| `respondeu(assunto, falas)` | Alguma fala do cliente traz o dado do assunto: capacidade (64/128/256/512, "1 tera", "256gb"), nome de cor, valor ("R$", "5 mil"), `fala_cita` de `evidencia.py` para data, pagamento e parcelas, `fala_cita` ou `afirma_troca` para troca, palavras de estado (tela, bateria, %, arranhado) e dia/hora para a retirada. Negativa ("não", "nenhum"), "tanto faz" e fala **inteira** afirmativa ("sim", "tem sim", "isso mesmo", "pode ser", "ok, pode"; `_AFIRMATIVA`) contam como resposta em qualquer assunto; "tem desconto no pix?" é outra pergunta e não conta. No estado do usado também "inteira", "intacta", "perfeita", "ok" e número de bateria ("87", "87%", "está com 85"; "iPhone 13" e "o de 128" não). **Spec 076:** além de `_AFIRMATIVA`, conta `afirmacao_curta(fala)` (todo o vocabulário, inclusive elogio, em qualquer assunto; seção 52) |
 | `cita_cor(fala)` | A fala traz o nome de uma cor ("quero o azul"); "sim" ou "tanto faz a cor" não. Era usado pelo elogio (`turno/aprovacao.py`, removido no M29); hoje **sem uso** na aplicação (a leitura de cores da fala é `domain/cores.py::cores_da_fala`) |
 | `ignoradas(anteriores, falas)` | Assuntos perguntados na última resposta da IA e não respondidos nas falas do turno (sem repetir) |
 | `padrao(assunto)` *(removida na spec 052)* | Era a instrução do padrão a assumir (`_PADRAO`) no texto da nota do turno. Saiu: a nota agora é um fato (`_ASSUMIDO` em `turno/repeticao.py`, "o cliente não respondeu; a loja assumiu Y") e o assunto ignorado entra em `pular` na `SituacaoTurno` do decisor. As regras do M34 e da spec 037 (capacidade, condição e cor assumem a mais cara; a data segue travando) continuam valendo, só que como fato |
 | `podem_ser_perguntados_de_novo(ignorados, falas)` (M34) | Dos assuntos ignorados, devolve a data (`_TRAVAM_O_PRECO`; até a spec 037 também a capacidade) quando alguma fala do cliente `pede_preco`; senão `()`. O gancho `repeticao` e o `pergunta_final` os tiram da lista de ignorados, para a pergunta poder sair de novo (sem ela o preço não sai) |
 
-Importa de `evidencia.py` (`Assunto`, `fala_cita`, `afirma_troca`): é a única dependência interna nova do domínio.
+Importa de `evidencia.py` (`Assunto`, `fala_cita`, `afirma_troca`): é a única dependência interna nova do domínio. Desde a spec 076 importa também de `aceite.py` (`MARCADORES_DE_RESPOSTA`, `afirmacao_curta`).
 
 **Frase repetida (M27, spec 015).** Além da pergunta, agora o fiscal olha **frase com valor ou aviso**. Caso real de 2026-12-07: da resposta 14 à 20 a IA repetiu a estimativa da troca, com a redação diferente a cada vez; por isso o critério é o valor e o aviso, não o texto igual.
 
@@ -972,7 +975,7 @@ Funções e tipos puros, sem IO (`backend/app/domain/proximo_passo.py`):
 | `SituacaoTurno` | A entrada do decisor: `ficha`, `nome_conhecido` (nome no estado **ou** primeiro nome do perfil do WhatsApp), `nome_perguntado`, `ritmo` (da voz da loja; sem perfil, `DIRETO`), `uso_perguntado`, `pular` (pendências cujo assunto o cliente ignorou), `formas_aceitas`, `estilo` (tom e emoji da pergunta-modelo, spec 050) e `candidatos` |
 | `Objetivo` | A saída: `passo`, `modo`, `pergunta_modelo` (no tom do turno; `None` com `NENHUM`), `detalhe` e `motivo`. `pergunta_opcional` (spec 066); `cobra_pergunta` = passo diferente de `NENHUM` **e** sem `pergunta_opcional`; `proibe_pergunta` = `NENHUM` com um dos motivos que proíbem |
 | `decidir(situacao) -> Objetivo` | A ordem de prioridade abaixo |
-| `texto_do_objetivo(objetivo) -> str` | O bloco que o LLM lê, na mensagem de estado e no resultado de cada ferramenta: "OBJETIVO DO TURNO: <descrição do passo> (<detalhe>)." e a linha `Pergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): "<pergunta-modelo>"`. Com `NENHUM` e pergunta proibida: "...; não faça nenhuma pergunta nesta resposta."; sem proibição: "...não há pergunta obrigatória." |
+| `texto_do_objetivo(objetivo) -> str` | O bloco que o LLM lê, na mensagem de estado e no resultado de cada ferramenta: "OBJETIVO DO TURNO: <descrição do passo> (<detalhe>)." e a linha `Pergunta (modelo; adapte as palavras sem mudar o assunto e não faça outra pergunta): "<pergunta-modelo>"`. Com `NENHUM` e pergunta proibida: "...; não faça nenhuma pergunta nesta resposta."; sem proibição: "...não há pergunta obrigatória.". **Spec 076:** a instrução da pergunta-modelo pede "com o motivo de perguntar" (`_COMO_PERGUNTAR`), exceto quando o passo preferido é `COR`, `CAPACIDADE` ou `CONDICAO` (`_PASSOS_SEM_MOTIVO`, `_COMO_PERGUNTAR_SEM_MOTIVO`) |
 | `candidato_da_ficha(ficha, origem) -> Candidato \| None` | O candidato da primeira pendência que vale perguntar; `None` com a ficha completa. É o que as ferramentas devolvem quando o próximo passo é só "o que falta na ficha" |
 | `passo_da_pendencia(pendencia, ficha) -> Passo` | O passo que cobre a pendência (`APARELHO_MODELO` vira `MODELO`, `ESTOQUE_CONFIRMADO` vira `COR`, `TEM_TROCA` vira `TROCA`...). Com a cor já dada, ou "tanto faz" na cor, o que falta do estoque é `ESCOLHER_OPCAO` |
 | `ja_resolvido(candidato, ficha) -> bool` | EQ-389 (revisão do PR #490): diz se a ficha já responde o que o candidato perguntaria (`COR`/`ESCOLHER_OPCAO` com o sku confirmado, `CAPACIDADE`, `CONDICAO`, `OFERECER_EQUIVALENTE` só quando a ficha tem um modelo diferente do `pedido` e do `na_ficha` do candidato (o aparelho que a ficha tinha quando a oferta nasceu; o `consultar_estoque` grava o iPhone conhecido sem estoque antes de oferecer o equivalente; sem `pedido` a oferta nunca cai), `USO`, `ORCAMENTO` com `ficha.orcamento_max` preenchido (spec 060: quem já disse o valor não ouve a pergunta de novo), e os passos de pendência quando ela sumiu de `pendencias(ficha)`). O `decidir` descarta, antes das regras, os candidatos novos e o passo adiado já resolvidos; `ACEITA_OFERTA`, `HORARIO_RETIRADA`, `FICHA_CORRETA`, `VALOR_CONCORRENTE` e `NENHUM` nunca contam como resolvidos |
@@ -1198,7 +1201,7 @@ Quem usa: `application/agente/turno/objetivo.py` (monta `preco_dito`, confere o 
 | `capacidades_citadas`, `cita_capacidade` | "256gb", "256 giga", "1tb" (= 1024) e o número solto só se for capacidade comum (64, 128, 256, 512, 1024) |
 | `cita_condicao` | "novo/lacrado" ou "seminovo/usado", sem "não/nunca/nem/sem/nada" nas 3 palavras antes |
 | `cita_cor(fala, cor, modelo)` | Pela família ("preto" para "Black"/"Space Black", via `cores.py`) ou pelo nome do cadastro (`chave_cor`), sem a cor recusada ("nada de preto") |
-| `ler_escolha(fala, oferecidos)` | Pergunta, fala vazia ou sem oferecidos: `NaoEscolheu`. Senão junta os achados: um só modelo citado entre os oferecidos (refinado por capacidade, condição e cor ditas), posição ("o primeiro", "a segunda", "o último", "opção 2") e "o mais barato / mais em conta / menor preço". Se todos apontam o mesmo SKU: `Escolheu`; se apontam SKUs diferentes ou o cliente cita mais de um modelo oferecido: `NaoEscolheu`. Sem achado: `Parecido` quando cita um iPhone que é só o começo do nome de um oferecido e não é oferecido ("16" x "16e", `_bases_do_modelo`); com **um** só oferecido, aceite curto (até 5 palavras) escolhe esse; senão `NaoEscolheu` |
+| `ler_escolha(fala, oferecidos)` | Pergunta, fala vazia ou sem oferecidos: `NaoEscolheu`. Senão junta os achados: um só modelo citado entre os oferecidos (refinado por capacidade, condição e cor ditas), posição ("o primeiro", "a segunda", "o último", "opção 2") e "o mais barato / mais em conta / menor preço". Se todos apontam o mesmo SKU: `Escolheu`; se apontam SKUs diferentes ou o cliente cita mais de um modelo oferecido: `NaoEscolheu`. Sem achado: `Parecido` quando cita um iPhone que é só o começo do nome de um oferecido e não é oferecido ("16" x "16e", `_bases_do_modelo`); com **um** só oferecido, aceite curto (até 5 palavras) escolhe esse; senão `NaoEscolheu`. **Spec 076:** com um só oferecido, também escolhe a fala que é inteira um "sim" (`afirmacao_curta`, sem limite de palavras e inclusive elogio; seção 52) |
 | `ignoradas` (`repeticao.py`) | Ganhou a exceção das opções: `_perguntou_das_opcoes` ("quais tem disponível?", "quais cores tem?", "tem de quanto?", "que capacidades...") isenta a cor e a capacidade da lista de perguntas ignoradas (a condição já tinha a sua). Evita que o gancho `repeticao` grave "tanto faz" sem o cliente dizer (caso de 2026-12-19) |
 
 ```mermaid
@@ -1213,12 +1216,12 @@ flowchart TD
     F -- sim --> N
     F -- nao --> G{"iPhone que e so o comeco<br/>do nome de um oferecido?"}
     G -- sim --> P["Parecido"]
-    G -- nao --> H{"um oferecido so<br/>e aceite curto?"}
+    G -- nao --> H{"um oferecido so<br/>e aceite curto ou<br/>fala inteira afirmativa?"}
     H -- sim --> E
     H -- nao --> N
 ```
 
-Sem migration, sem dependência nova. `escolha.py` importa só `aparelho`, `catalogo`, `cores`, `estoque` e (dentro de `cita_cor`) `valores`.
+Sem migration, sem dependência nova. `escolha.py` importa só `aceite` (spec 076), `aparelho`, `catalogo`, `cores`, `estoque` e (dentro de `cita_cor`) `valores`.
 
 ### 50. Visita à loja: pedido, validação e lembrete (`visita.py`, `intencoes.py`, `proximo_passo.py`, spec 073)
 
@@ -1252,6 +1255,55 @@ Sem migration, sem dependência nova. `escolha.py` importa só `aparelho`, `cata
 | `linhas_sobre_o_cliente(fatos, uso, orcamento_max)` | "- Para quem: ...", "- Motivo: ...", "- Ocasião: ...", "- Preferência: ...", depois "- Uso: ..." e "- Orçamento: até R$ ..."; sem nada, lista vazia |
 
 Quem chama: `anotar_contexto` e `prompt.mensagem_estado` ([agente.md](agente.md)), o resumo do handoff, o follow-up e o detalhe do lead.
+
+### 52. O "sim" do cliente e o valor que ele aceitou (`aceite.py`, `aceite_da_pergunta.py`, spec 076)
+
+**Visão leiga:** caso real de 2026-12-22 (simulador). A IA disse "desse modelo só temos 256GB, essa capacidade serve para o presente?" e o cliente respondeu "serve". A capacidade não entrou na ficha (o código só gravava o que o cliente escrevia com todas as letras) e a IA ainda recebeu o aviso de que ele não tinha respondido, porque havia quatro listas de "sim" que discordavam. Agora existe **um dicionário de "sim"** que as quatro regras consultam, e um segundo leitor que olha a **última pergunta da IA**: se ela perguntou sobre uma opção só e o cliente concordou, aquele valor conta como escolhido. Se a pergunta tinha duas opções, era aberta ou era sobre outro assunto, esse leitor não grava nada: perguntar de novo custa menos que gravar o que o cliente não escolheu.
+
+**O vocabulário (`aceite.py`).** Puro (`re`, `unicodedata`), não importa nenhuma das regras que o usam.
+
+| Grupo (`GrupoAceite`) | Formas (sem acento e sem caixa no código) |
+|---|---|
+| `DIRETO` | sim, ok, okay, okey, beleza, pode ser, pode sim, dá sim, isso, isso mesmo, claro, certo, tenho, serve, fechado, fechou, tá bom, está bom, tá ótimo, está ótimo, perfeito, com certeza, combinado, positivo, essa mesma, esse mesmo, quero, vou querer, por mim tudo bem, e os emojis 👍 ✅ 👌 🤝 🙌 🤙 💪 |
+| `GIRIA` | ss, simm, blz, uhum, aham, bora, demorou, de boa, tranquilo, suave, show, tmj |
+| `ELOGIO` | top, legal, massa, ótimo, ótima, maravilha, adorei |
+
+| Peça | O que faz |
+|---|---|
+| `grupos_do_aceite(fala) -> frozenset[GrupoAceite]` | Os grupos da fala quando ela **inteira** é afirmação. Pode haver enchimento em volta ("então", "por favor", "por gentileza", "pfv", "pf", "obrigado", "obrigada", "obg", "valeu", "pra mim", "para mim"), que sozinho não afirma nada. Letra repetida vale ("simmm", "blzz"; "isso" exige os dois "s"), tom de pele do emoji é ignorado. Qualquer outra palavra, "?" ou negação: vazio |
+| `afirmacao_curta(fala, *, com_elogio=True) -> bool` | A fala inteira é um "sim". Com `com_elogio=False`, elogio sozinho não conta ("top, sim" ainda conta) |
+| `MARCADORES_DE_RESPOSTA`, `MARCADORES_DE_ACEITE` | Pedaços de regex das formas que valem **no meio** de uma frase ("sim, tá tudo certo"): resposta a pergunta (`sim\|isso\|tenho\|claro\|uhum\|aham`) e aceite do que foi mostrado (`sim\|isso\|bora\|fechado\|fechou\|serve\|beleza\|ok\|okay`) |
+
+**Quem usa o vocabulário.** Cada regra soma o vocabulário às formas que já tinha; as antigas continuam valendo.
+
+| Regra | Onde | Além do vocabulário, também aceita | Elogio conta? |
+|---|---|---|---|
+| Pergunta respondida | `repeticao.py::_respondeu_uma` | A fala inteira de `_AFIRMATIVA` (marcadores de resposta, "s", "tem", "exato", "pode", "ser", "blz", "certo", "certinho", "mesmo", "tá", "está", "senhor") | Sim |
+| Troca afirmada (só com `perguntou=True`) | `evidencia.py::afirma_troca` | No meio da frase: marcadores de resposta, "vou dar", "quero dar", "bora", "pode ser"; ou o nome de um aparelho | **Não** |
+| Escolha do único oferecido | `escolha.py::ler_escolha` | Até 5 palavras: marcadores de aceite, "esse", "essa", "pode", "quero" no começo, ou os verbos de `_ACEITE` | Sim |
+| Aceite da ficha e da oferta única | `application/agente/aceite.py::parece_aceite` | No meio de fala curta: marcadores de aceite, "pode", "confirmo", "correto", "perfeito", "combinado", "tudo certo" e outros, sem negação nem pedido | Sim (como mensagem inteira) |
+
+**O valor aceito (`aceite_da_pergunta.py`).** `valores_aceitos(fala, ultima_resposta, modelo) -> ValoresAceitos(capacidade_gb, condicao, cor)`. `modelo` é o da ficha; na dúvida, tudo vazio.
+
+```mermaid
+flowchart TD
+    A["fala do cliente + ultima resposta da IA"] --> B{"a fala inteira e um sim?"}
+    B -- nao --> V["ValoresAceitos vazio"]
+    B -- sim --> C{"a resposta tem exatamente<br/>uma pergunta?"}
+    C -- nao --> V
+    C -- sim --> D{"de sim ou nao, sobre<br/>a oferta e sem outro assunto?"}
+    D -- nao --> V
+    D -- sim --> E{"a resposta cita outro modelo<br/>(ou outra marca, com iPhone na ficha)?"}
+    E -- sim --> V
+    E -- nao --> F["por atributo: o valor unico da pergunta;<br/>se ela nao cita, o unico da resposta"]
+```
+
+- **A pergunta conta** (`_sobre_a_oferta`) quando não tem "qual", "quais", "quanto", "quando", "como", "onde", "o que", " ou ", "que dia/cor/capacidade..." (`_NAO_E_DE_SIM_OU_NAO`), não fala de visita, entrega, hoje, amanhã, vendedor, foto, preço, desconto e afins nem pede algo que a resposta não oferece ("quer ver outra cor?", "precisa de mais memória?"; `_OUTRO_ASSUNTO`), não fala do aparelho do cliente ("seu iPhone", `_DO_CLIENTE`) e `assuntos_da_resposta` não acha assunto fora de capacidade, condição e cor. Além disso, precisa ser sobre um desses três, ou genérica ("serve", "atende", "pode ser", "quer esse/essa"), ou direta sobre um valor que ela cita ("você quer o de 256GB?", "vai ser o preto?", `_PELO_VALOR`).
+- **O texto é limpo antes** (`_SEM_VALOR`, `_afirmados`): saem preço em R$, "12 meses", "4G/5G", memória RAM e a cor de capa, película e cabo; não contam os trechos que negam ("não temos de 512GB", "esgotado", "acabou") nem os que falam do aparelho do cliente.
+- **Um valor por atributo** (`_unico`): vale o citado na pergunta; se ela não cita, o único da resposta inteira. Dois valores do mesmo atributo: nenhum. Por isso "Só tenho 256GB preto. Essa cor serve?" aceita a cor **e** a capacidade. "Preto" e "black" contam como uma cor só (`chave_cor`).
+- **Quem chama:** só `ferramentas/prova_escolha.py::provar_interesse` ([agente.md](agente.md), "O "sim" do cliente, do jeito que ele fala (spec 076)"). O **modelo** não tem essa prova.
+
+Sem migration, sem dependência externa nova, sem chamada a LLM.
 
 ## Fluxos principais (com diagramas)
 
@@ -1348,6 +1400,7 @@ graph LR
 | `abertura` | `application/agente/turno/abertura.py` (`texto_da_abertura`, spec 056), `turno/objetivo.py` e `perguntas_resposta.py` (`e_pergunta_de_cumprimento`) |
 | `retirada` | `application/agente/ferramentas/retirada.py` (`validar_*`, `pergunta_da_retirada`), `ferramentas/fechamento.py` (via `pergunta_da_retirada_na_loja`) |
 | `evidencia` | `application/agente/ferramentas/usado.py`, `ferramentas/compra.py`, `processar_conversa.py` |
+| `aceite`, `aceite_da_pergunta` | `aceite`: `domain/{repeticao,evidencia,escolha,aceite_da_pergunta}.py` e `application/agente/aceite.py`; `aceite_da_pergunta`: `application/agente/ferramentas/prova_escolha.py` (spec 076) |
 | `repeticao` | `application/agente/turno/repeticao.py`, `ferramentas/recomendacao.py`, `processar_conversa.py` (`_marcar_perguntas`) |
 | `ficha`, `kanban` | `application/agente/estado.py`, `processar_conversa.py`, `conversa_portas.py`, adaptadores `db/painel.py`, `db/processamento.py`, schemas do painel |
 | `formas_pagamento` | `application/agente/pergunta_pagamento.py`, `prompt.py`, `application/config/*` |
@@ -1364,7 +1417,7 @@ graph LR
 | `fora_do_horario` | `application/metricas.py` (`resumir_fora_do_horario`, via `MetricasAgente`) |
 | `onboarding` | `application/onboarding/*`, `application/auth/*`, `adapters/outbound/db/onboarding.py`, `adapters/inbound/http/{onboarding,schemas_onboarding,auth,erros}.py`, `scripts/liberar_loja.py` |
 
-Dependências **internas** do domínio (só entre arquivos do próprio `app.domain`): `valores` reexporta `aparelho`, `bandeira`, `dinheiro`; `ficha` importa `estoque.Condicao`; `formas_pagamento` importa `ficha.TipoPagamento`; `followup` importa `kanban.Etapa`; `horario_loja` importa `retirada.FaixaHorario`; `intencoes` importa `horario_loja`; `fora_do_horario` importa `metricas.FUSO`, `relogio_turno` e `retirada`; `oferta` e `parser_sku` importam `estoque`/`valores`. Documentos relacionados: [agente.md](agente.md), [atendimento-handoff.md](atendimento-handoff.md), [estoque-erp.md](estoque-erp.md), [config-loja.md](config-loja.md), [painel-api.md](painel-api.md), [../architecture.md](../architecture.md).
+Dependências **internas** do domínio (só entre arquivos do próprio `app.domain`): `repeticao`, `evidencia` e `escolha` importam `aceite` (spec 076); `aceite_da_pergunta` importa `aceite`, `catalogo`, `cores`, `escolha`, `estoque`, `perguntas_resposta`, `repeticao` e `valores`; `valores` reexporta `aparelho`, `bandeira`, `dinheiro`; `ficha` importa `estoque.Condicao`; `formas_pagamento` importa `ficha.TipoPagamento`; `followup` importa `kanban.Etapa`; `horario_loja` importa `retirada.FaixaHorario`; `intencoes` importa `horario_loja`; `fora_do_horario` importa `metricas.FUSO`, `relogio_turno` e `retirada`; `oferta` e `parser_sku` importam `estoque`/`valores`. Documentos relacionados: [agente.md](agente.md), [atendimento-handoff.md](atendimento-handoff.md), [estoque-erp.md](estoque-erp.md), [config-loja.md](config-loja.md), [painel-api.md](painel-api.md), [../architecture.md](../architecture.md).
 
 ## Configuração (variáveis de ambiente / config da loja que afetam o módulo)
 
@@ -1393,6 +1446,7 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 | Arquivo | Cobre |
 |---|---|
 | `test_memoria.py` | Spec 075: prova do trecho, assuntos sensíveis e controles negativos, limites e substituição, linhas do bloco |
+| `test_aceite.py`, `test_aceite_da_pergunta.py` | Spec 076: a tabela dos três grupos vale em todas as regras (`test_todas_as_regras_concordam`), elogio não afirma a troca, pergunta, negação e ressalva não são "sim"; o que prova e o que não prova em `valores_aceitos` (duas opções, pergunta aberta, outro assunto, valor negado, outro modelo) |
 | `test_perfil_atendimento.py`, `test_palavroes.py`, `test_estilo.py` | Filtros, validação dos campos novos e palavrões, `exigir_aceite`, transições, `perfil_vigente` (com `versao_id`) e restauração do anterior; tabela de verdade do estilo do turno (sem perfil a linha é igual à de `linha_de_registro`) |
 | `test_dinheiro.py` | arredondamento half-up, parse pt-BR, formatação, operadores, `float` rejeitado, propriedades de soma/subtração |
 | `test_aparelho.py`, `test_capacidade.py`, `test_bandeira.py` | normalização de modelo, `Capacidade` (GB/TB), `Bandeira.parse` |
@@ -1428,7 +1482,7 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 | `test_opcao_padrao.py` | Spec 066: `capacidade_pelo_uso` (fotos, vídeos e jogos pedem a menor de 256GB para cima, sem nenhuma a maior; trabalho, presente e sem uso dão `None`), `opcao_padrao` por campo (capacidade pelo uso ou a menor, condição de menor preço, cor de menor preço com empate pela de mais unidades), lista vazia e campo inválido levantam `ValueError`, `frase_assumida(pelo_uso=)` e `decidir_preco(usos=)` com `PrecoExato.capacidade_pelo_uso` |
 | `test_proximo_passo_pergunta_opcional.py` | Spec 066: `pergunta_livre` vira `Objetivo.pergunta_opcional` (só com passo diferente de `NENHUM`), `cobra_pergunta` falso com ela, `PERGUNTA_OPCIONAL` no `texto_do_objetivo` antes da pergunta-modelo |
 | `test_preco_aparelho_a_partir_de.py` | Spec 059: `libera_no_segundo_pedido` (0, 1 e 2 pedidos), `menor_preco` (o mais barato, empate na menor capacidade, cor recusada fora, só recusadas usa todas, lista vazia levanta), `decidir_preco(segundo_pedido=True)` (sem capacidade, condição ou com cores de preços diferentes vira `APartirDe`; a ordem capacidade, condição, cor; a data não segura; o uso continua primeiro; "tanto faz" segue pela opção padrão (spec 066: a mais em conta); produto definido é o mesmo exato de antes) |
-| `test_proximo_passo.py` | Spec 052: `decidir` (a ordem de prioridade regra a regra, o caso de 2026-12-17 nos ritmos direto e consultivo (spec 056: sem os modos da 1ª resposta), nome do perfil do WhatsApp nunca vira `NOME`, o último candidato vence, `pular`), a pergunta-modelo de cada passo nos três tons, `texto_do_objetivo`, `candidato_da_ficha` e `passo_da_pendencia` |
+| `test_proximo_passo.py` | Spec 052: `decidir` (a ordem de prioridade regra a regra, o caso de 2026-12-17 nos ritmos direto e consultivo (spec 056: sem os modos da 1ª resposta), nome do perfil do WhatsApp nunca vira `NOME`, o último candidato vence, `pular`), a pergunta-modelo de cada passo nos três tons, `texto_do_objetivo`, `candidato_da_ficha` e `passo_da_pendencia`; spec 076: `test_motivo_so_quando_faz_sentido` (sem motivo em cor, capacidade e condição) |
 | `test_proximo_passo_alternativas.py`, `test_assunto_pergunta.py` | Spec 067: contrato de `PASSOS_LIVRES` e `MAX_ALTERNATIVAS`; `alternativas_do_turno` (ordem natural, até 2, o preferido nunca é alternativa de si mesmo, `NOME` só se não conhecido nem perguntado, `DATA` exige o modelo, troca e pagamento só com `preco_dito`, só a próxima etapa do aparelho, `pular` e `ja_resolvido` respeitados, sem alternativas com preço travado, usado, escolha de opção, concorrente e paradas); `texto_do_objetivo` com a linha das alternativas e idêntico sem elas; `assunto_da_pergunta` por assunto (palavras inteiras, sem acento, "se chama" é nome) e `None` sem palavra conhecida; spec 068: `assuntos_da_pergunta` ("dia a dia" é uso, "bom dia" e "de novo" não são data nem condição, cor e capacidade na mesma pergunta, "pra que eu já te passe" não é uso, ordem natural sem repetir, `()` sem assunto) |
 | `test_proximo_passo_uso_antes.py` | Spec 063: `_uso_antes` pelo `decidir` (só a marca e a recomendação sem orçamento: uso, com o orçamento adiado; `MARCA` e `ORCAMENTO` de origem `recomendacao`; modelo na ficha, uso dito ou perguntado e `ORCAMENTO` de origem `estoque` não mudam; o adiado volta no turno seguinte) |
 | `test_cores.py` | M34: `lista_de_cores` (sem repetir, maiúscula, ordem por unidades), `formatar_lista_cores`, `cor_mais_barata`; spec 063: `juntar_em_frase` (uma, duas, três e vazio); M29: `cores_da_fala` (caso de 2026-12-08: "nada de preto" e "tem rosa ou azul?"; "tem azul não?" não recusa; "preto nem branco"; verbo depois da cor recusada fecha a recusa, `test_verbo_depois_da_cor_recusada_fecha_a_recusa`), `familia_da_cor`, `cor_ao_cliente` (Pink/Black/Blue em português, Desert Titanium igual) |
@@ -1548,6 +1602,10 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - **`uso` entra no bloco "Sobre o cliente" sem o filtro sensível (spec 075).** É texto livre da IA gravado pelas ferramentas de interesse; vai ao estado, ao aviso ao vendedor e ao follow-up como está.
 - **Correção de `motivo` e `preferencia` não apaga o antigo (spec 075).** O PRD diz que o fato corrigido do mesmo tipo é trocado; o código (como a tech-spec) só substitui em `para_quem` e `ocasiao`, e acumula até 3 nos outros dois. Fato repetido também não volta a ser o mais novo.
 - **`MAX_FATOS` nunca corta hoje (spec 075).** A soma de `POR_TIPO` é 8, igual a `MAX_FATOS`.
+- **`ler_escolha` sozinha não olha a pergunta (spec 069 e 076).** Com um oferecido, ela devolve `Escolheu` para qualquer fala afirmativa. Quem barra o "sim" a outro assunto ("Tem aparelho para dar na troca?") é `aceite_da_pergunta.sim_a_outro_assunto`, chamada em `prova_escolha.escolha_do_turno`; pergunta sem assunto reconhecido ainda escolhe.
+- **O vocabulário único não engole as listas antigas (spec 076).** "pode fechar", "tudo certo" e "isso aí" confirmam a ficha (`parece_aceite`) mas não são `afirmacao_curta`, então não provam valor em `valores_aceitos`; "pode fechar" e "tudo certo" também não contam como resposta em `respondeu`. Forma nova de "sim" entra em `_VOCABULARIO` (`aceite.py`), não na regex de uma regra, com o caso em `test_aceite.py`.
+- **Elogio "responde" a pergunta sem gravar nada (spec 076).** "top" à pergunta da troca conta como respondida (`respondeu`), então não há nota de "não respondeu", mas `afirma_troca` é falso e a ficha fica sem a troca. O decisor volta a perguntar porque a pendência continua.
+- **`valores_aceitos` é lista de palavras (spec 076).** "Fechamos assim?" e "Quer que eu separe?" não provam nada, e uma pergunta com "hoje", "preço", "valor" ou "quer ... outra" é descartada mesmo quando é sobre a capacidade. Errar para o lado de perguntar de novo é de propósito.
 
 ## Specs relacionadas
 
@@ -1599,3 +1657,4 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - [071-correcoes-conversa-iphone17](../specs/071-correcoes-conversa-iphone17/prd.md): `ParteUsado`, `partes_citadas` e `afirma_sem_avarias` em `domain/evidencia.py` (seção 15) (tarefa EQ-544, subtarefa EQ-546) ([tech-spec](../specs/071-correcoes-conversa-iphone17/tech-spec.md)).
 - [073-visita-na-loja](../specs/073-visita-na-loja/prd.md): `domain/visita.py`, `quer_ver_na_loja`, `Passo.HORARIO_VISITA` e os equivalentes da mesma marca primeiro (seções 23 e 50) (tarefa EQ-559, subtarefa EQ-560) ([tech-spec](../specs/073-visita-na-loja/tech-spec.md)).
 - [075-memoria-da-pessoa](../specs/075-memoria-da-pessoa/prd.md): `domain/memoria.py` (seção 51) (tarefa EQ-484, subtarefa EQ-575) ([tech-spec](../specs/075-memoria-da-pessoa/tech-spec.md)).
+- [076-aceite-do-cliente](../specs/076-aceite-do-cliente/prd.md): `domain/aceite.py` (vocabulário único de "sim"), `domain/aceite_da_pergunta.py` (`valores_aceitos`; seção 52) e a pergunta sem motivo em cor, capacidade e condição (`domain/proximo_passo.py`) (tarefa EQ-599, subtarefas EQ-600 a EQ-602) ([tech-spec](../specs/076-aceite-do-cliente/tech-spec.md)).
