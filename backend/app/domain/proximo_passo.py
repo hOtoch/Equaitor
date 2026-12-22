@@ -581,8 +581,7 @@ def decidir(s: SituacaoTurno) -> Objetivo:
        `NUNCA_PERGUNTADAS`);
     7. a ficha completa (spec 077, a oferta vem antes da ficha): com acordo ou pedido confirmado,
        `NENHUM` sem motivo; ficha mostrada, `FICHA_CORRETA`; oferta no ar sem aceite,
-       `ACEITA_OFERTA`; oferta aceita ou ainda nao feita, `NENHUM` pedindo a proposta. Proposta
-       apresentada sem sinal de oferta continua `FICHA_CORRETA`.
+       `ACEITA_OFERTA`; oferta aceita ou ainda nao feita, `NENHUM` pedindo a proposta.
 
     Antes de tudo, cai o candidato (novo ou adiado) que a ficha ja resolveu (`ja_resolvido`).
 
