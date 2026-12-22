@@ -1076,11 +1076,11 @@ class _Turno:
             # a resposta vai sair: a frase de retorno cumpriu o papel (spec 054)
             await self._aplicar_estado(replace(self._estado, frase_retorno=None))
         perguntada = self._estado.capacidade_perguntada
-        if perguntada is not None and perguntada.refazer:
-            # a resposta vai sair: o cliente ve a oferta do parecido (spec 078)
-            await self._aplicar_estado(
-                replace(self._estado, capacidade_perguntada=replace(perguntada, refazer=False))
-            )
+        if perguntada is not None:
+            # a resposta vai sair: o cliente ve a oferta do parecido, ou "aceita outra capacidade?"
+            # (spec 078)
+            vista = replace(perguntada, refazer=False, outra_perguntada=self._perguntou_outra())
+            await self._aplicar_estado(replace(self._estado, capacidade_perguntada=vista))
         if self._estado.pedido_antes_do_nome:
             # a resposta vai sair: o pedido da 1a mensagem (so a abertura a respondeu) foi tratado
             await self._aplicar_estado(replace(self._estado, pedido_antes_do_nome=None))
@@ -1422,6 +1422,15 @@ class _Turno:
         if not res.erro:
             self._feitas[chave] = self._estado
         return ResultadoFerramenta(id_, json.dumps(conteudo, ensure_ascii=False), res.erro)
+
+    def _perguntou_outra(self) -> bool:
+        """O objetivo da resposta e "voce aceita outra capacidade?" (spec 078)."""
+        o = self._objetivo
+        return (
+            o is not None
+            and o.passo is Passo.CAPACIDADE
+            and bool(o.detalhe.get("recusada") and o.detalhe.get("pedida"))
+        )
 
     async def _refazer_a_oferta_da_recusa(self) -> str | None:
         """O orcamento entrou depois de o gancho escolher o aparelho parecido (spec 078): a oferta e

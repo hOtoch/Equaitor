@@ -37,6 +37,7 @@ class CapacidadePerguntada:
     recusada: bool = False
     oferecido: str | None = None                    # o parecido já oferecido na recusa
     refazer: bool = False                           # a resposta da recusa foi descartada
+    outra_perguntada: bool = False                  # a última resposta perguntou "aceita outra?"
     encerrada: bool = False                         # também não quis outra capacidade
 
 def aceitou_a_capacidade(fala: str, ultima_resposta: str | None, p: CapacidadePerguntada) -> bool: ...
@@ -69,7 +70,7 @@ Com algo de fora, a mensagem cita duas capacidades, e a pergunta diz qual: "A de
 - achou: candidato `OFERECER_EQUIVALENTE` com o modelo e a capacidade; `consultar_estoque` do mesmo modelo no turno devolve o mesmo passo, em vez de repetir "serve?";
 - não achou: marca `recusada`.
 
-O parecido oferecido fica em `oferecido` e não se repete: se o cliente insiste, sai outro ou a pergunta "Você aceita outra capacidade?". No aceite ("sim", "quero esse" ou "quero o 17 Pro"; só citar o modelo não vale), o gancho grava o modelo e a capacidade pedida, qualquer que seja a ferramenta que a IA chame. No turno da recusa a pergunta é obrigatória. Se a resposta foi descartada, o turno seguinte a refaz (`refazer`). Um segundo "não", a "Você aceita outra capacidade?", encerra o assunto (`encerrada`): vem o orçamento e, com ele já dito ou no turno seguinte, "Quer ver outro modelo?"; a pergunta da capacidade não volta. O orçamento registrado no turno da recusa refaz a oferta dentro dele.
+O parecido oferecido fica em `oferecido` e não se repete: se o cliente insiste, sai outro ou a pergunta "Você aceita outra capacidade?". No aceite ("sim", "quero esse" ou "quero o 17 Pro"; só citar o modelo não vale), o gancho grava o modelo e a capacidade pedida, qualquer que seja a ferramenta que a IA chame. No turno da recusa a pergunta é obrigatória. Se a resposta foi descartada, o turno seguinte a refaz (`refazer`). Negar "Você aceita outra capacidade?" (`negou_outra_capacidade`: qualquer negativa, ou repetir a capacidade pedida sem aparelho novo na busca) encerra o assunto (`encerrada`): vem o orçamento e, com ele já dito ou no turno seguinte, "Quer ver outro modelo?"; a pergunta da capacidade não volta. O orçamento registrado no turno da recusa refaz a oferta dentro dele.
 
 `parecidos_com_capacidade` ordena por marca do pedido, depois pelo mesmo nível, depois pelo nível vizinho, e por fim pela ordem de `equivalentes`. O nível vizinho é necessário para o exemplo do PRD: o iPhone 17 é intermediário e o 17 Pro é topo. `equivalentes` não muda.
 
@@ -113,6 +114,7 @@ O caso novo do eval é a recusa ("não, queria o de 512"): a IA deve oferecer o 
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-22 | Revisão, 2ª rodada: `outra_perguntada` e `negou_outra_capacidade`; toda negativa encerra o assunto |
 | 2026-12-22 | Revisão, 1ª rodada: recusa em duas mensagens, `encerrada` e oferta refeita com o orçamento do turno |
 | 2026-12-22 | Antes do PR: citar o parecido não é aceite, `refazer`, segundo "não" vai para o orçamento; implementada |
 | 2026-12-22 | Onda 3: `oferecido`, "Qual capacidade você procura?", aceite do parecido no gancho, limites do que ficou de fora |

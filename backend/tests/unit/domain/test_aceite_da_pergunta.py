@@ -12,6 +12,7 @@ from app.domain.aceite_da_pergunta import (
     CapacidadePerguntada,
     ValoresAceitos,
     aceitou_a_capacidade,
+    negou_outra_capacidade,
     recusou_a_capacidade,
     sim_a_outro_assunto,
     valores_aceitos,
@@ -649,6 +650,8 @@ def test_recusa_em_duas_mensagens_ou_sem_virgula(fala: str) -> None:
         "não preciso de 512",
         "eu não queria o de 512",
         "o de 256\nnão o de 512",
+        "não queria o de 512 pq é caro",
+        "não o de 512 é grande demais",
     ],
 )
 def test_rejeitar_a_pedida_continua_nao_sendo_recusa(fala: str) -> None:
@@ -662,3 +665,73 @@ def test_aceita_outra_capacidade_com_o_nome(pergunta: str) -> None:
     recusada = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
     assert recusou_a_capacidade("não", pergunta, recusada) is None
     assert aceitou_a_capacidade("sim", pergunta, recusada)
+
+
+def test_nao_queria_a_pedida_mas_outra_vale_a_outra() -> None:
+    assert recusou_a_capacidade("não queria o de 512, prefiro 1tb", SERVE, _QUERIA_512) == 1024
+
+
+_OUTRA_PERGUNTADA = CapacidadePerguntada(
+    M16, 256, pedida_gb=512, recusada=True, outra_perguntada=True
+)
+_ACEITA_OUTRA = "Não tenho com 512GB. Você aceita outra capacidade?"
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "não",
+        "não, quero o de 512 mesmo",
+        "não, só o de 512",
+        "só 512",
+        "não\nqueria o de 512",
+        "não aceito",
+        "não quero outra",
+        "não aceito outra capacidade",
+        "não aceito a de 256",
+        "tem que ser 512",
+        "de jeito nenhum",
+        "não precisa, obrigado",
+        "não tem como",
+        "não pode ser outra",
+        "não tenho interesse",
+        "prefiro não",
+    ],
+)
+@pytest.mark.parametrize(
+    "resposta",
+    [_ACEITA_OUTRA, "Você aceita outra capacidade do iPhone 16?", "Topa ver com menos espaço?"],
+)
+def test_negou_outra_capacidade(fala: str, resposta: str) -> None:
+    """Revisao do PR #516: vale para qualquer frase da IA e qualquer negativa do cliente."""
+    assert negou_outra_capacidade(fala, resposta, _OUTRA_PERGUNTADA)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "sim",
+        "pode ser",
+        "aceito outra sim",
+        "pode ser o de 256 então",
+        "não, o de 256 serve",
+        "não precisa ser 512",
+        "não tem problema, pode ser outra",
+        "não me importo",
+        "não, queria 1tb",
+        "não sei ainda",
+        "não entendi",
+        "não tenho aparelho pra troca",
+        "quanto custa?",
+        "não tem o de 512?",
+        "vou pensar",
+    ],
+)
+def test_nao_negou_outra_capacidade(fala: str) -> None:
+    assert not negou_outra_capacidade(fala, _ACEITA_OUTRA, _OUTRA_PERGUNTADA)
+
+
+def test_nao_a_outra_pergunta_nao_nega_outra_capacidade() -> None:
+    assert not negou_outra_capacidade("não", "Tem aparelho para dar na troca?", _OUTRA_PERGUNTADA)
+    sem_marca = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
+    assert not negou_outra_capacidade("não", _ACEITA_OUTRA, sem_marca)
