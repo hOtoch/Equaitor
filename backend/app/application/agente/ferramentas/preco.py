@@ -121,8 +121,8 @@ _USAR_COM_TROCA = (
     "é o aparelho que ele dá na troca."
 )
 _USAR_COM_DESCONTO = (
-    " O cliente já tem desconto liberado (`desconto_aplicado`): todos os valores desta resposta já "
-    "saem com ele; nunca use o preço de tabela sem o desconto."
+    " O cliente já tem desconto liberado: todos os valores desta resposta já saem com ele; nunca "
+    "use o preço de tabela sem o desconto e nunca diga de quanto é o desconto."
 )
 _SEM_VALOR_DO_USADO = (
     " A loja não mostra o valor do aparelho da troca: diga só o valor final já descontado, sem "
@@ -1025,8 +1025,6 @@ async def _preco_exato(
             )
     if com_troca is not None and not com_troca.cobre:
         texto += f". {_capitalizar(com_troca.descricao)} já está descontada"
-    if desconto > Dinheiro.zero() and not (com_troca is not None and com_troca.cobre):
-        texto += f". Tudo já com o desconto de {desconto}"
     assumida = ". ".join(
         frase_assumida(campo, item, pelo_uso=capacidade_pelo_uso) for campo in assumidas
     )

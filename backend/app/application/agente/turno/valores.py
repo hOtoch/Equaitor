@@ -9,6 +9,10 @@ as origens permitidas (`domain/valores_conferidos`, conta exata: arredondado e e
 - o que o cliente falou: as falas do turno, `estado.valores_do_cliente` e `ficha.orcamento_max`;
 - os numeros dos textos do perfil da loja (endereco, CEP...), que vao ao prompt.
 
+O tamanho do desconto NAO e origem (spec 077): sai dos resultados e do estado (as chaves que a IA
+nao recebe) e do que ja foi dito. Continua valendo o que o cliente disse, o que vem escrito num
+`texto_pronto` do turno e o mesmo numero vindo de outro dado.
+
 Tres partes, na ordem do turno:
 
 - `antes` (entrada): grava em `estado.valores_do_cliente` os valores das falas do turno (maximo 20,
@@ -28,7 +32,11 @@ from decimal import Decimal
 from typing import Any
 
 from app.application.agente.estado import EstadoAtendimento
-from app.application.agente.texto_resposta import e_mensagem_pronta, frase_reserva_em
+from app.application.agente.texto_resposta import (
+    e_mensagem_pronta,
+    frase_reserva_em,
+    sem_tamanho_do_desconto,
+)
 from app.application.agente.turno.tipos import ContextoTurno, ResultadoEntrada, SaidaProcessada
 from app.domain.abertura import e_pergunta_de_cumprimento
 from app.domain.perguntas_resposta import perguntas_da_resposta
@@ -51,7 +59,7 @@ _MAX_NA_NOTA = 12
 def _valores_das_ferramentas(resultados: Sequence[dict[str, Any]]) -> frozenset[Decimal]:
     achados: list[Decimal] = []
     for r in resultados:
-        achados.extend(valores_no_json(r.get("saida")))
+        achados.extend(valores_no_json(sem_tamanho_do_desconto(r.get("saida"))))
     return frozenset(achados)
 
 
@@ -74,17 +82,22 @@ def _permitidos(
     """Todas as origens permitidas para um valor da resposta."""
     ficha = estado.ficha.orcamento_max
     do_cliente = [v for fala in ctx.textos for v in valores_do_cliente(fala)]
+    do_estado = (estado.preco_mostrado, estado.ultima_proposta, estado.acordo, estado.confirmacao)
+    limpos = [sem_tamanho_do_desconto(dados) for dados in do_estado]
+    # o tamanho do desconto (o do estado e o que saiu dos dados acima) nao vale nem como ja dito
+    do_desconto = {estado.desconto.liberado.valor}
+    for inteiro, limpo in zip(do_estado, limpos, strict=True):
+        do_desconto.update(set(valores_no_json(inteiro)) - set(valores_no_json(limpo)))
+    # estado antigo (sem `valores_ditos` gravado): a ultima resposta da IA tambem vale
+    ditos = valores_permitidos(
+        estado.valores_ditos, valores_da_resposta(estado.ultima_resposta_ia or "")
+    )
     return valores_permitidos(
         _valores_das_ferramentas(resultados),
-        estado.valores_ditos,
-        # estado antigo (sem `valores_ditos` gravado): a ultima resposta da IA tambem vale
-        valores_da_resposta(estado.ultima_resposta_ia or ""),
+        ditos - do_desconto,
         estado.valores_do_cliente,
         [] if ficha is None else [ficha.valor],
-        valores_no_json(estado.preco_mostrado),
-        valores_no_json(estado.ultima_proposta),
-        valores_no_json(estado.acordo),
-        valores_no_json(estado.confirmacao),
+        *(valores_no_json(dados) for dados in limpos),
         do_cliente,
         _valores_do_perfil(ctx),
     )

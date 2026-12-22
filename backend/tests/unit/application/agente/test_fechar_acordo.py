@@ -311,9 +311,9 @@ async def test_sem_retirada_devolve_o_passo_do_horario() -> None:
     assert r.passo.detalhe == {"dia": "hoje", "funcionamento": "das 9h às 18h"}
 
 
-async def test_regressao_2026_12_11_mensagem_final_traz_a_linha_do_desconto_da_ficha() -> None:
-    """Caso real de 2026-12-11 (anonimizado): a ficha tinha "Desconto: R$ 100,00" e a mensagem
-    final do fechamento omitiu a linha (o valor final ja vinha descontado, sem dizer por que)."""
+async def test_mensagem_final_com_desconto_nao_diz_de_quanto_ele_e() -> None:
+    """Spec 077 (2026-12-22): a linha "Desconto:" (que o caso de 2026-12-11 pedia) saiu da ficha e
+    do fechamento; o valor final ja vem com o desconto."""
     amb = await criar_ambiente()
     estado = await _com_proposta(amb)
     estado, _ = await amb.seq(
@@ -321,7 +321,10 @@ async def test_regressao_2026_12_11_mensagem_final_traz_a_linha_do_desconto_da_f
     )
     r = await amb.rodar("fechar_acordo", {}, await agendar(amb, await confirmar(amb, estado)))
     assert not r.erro, r.conteudo
-    assert "Desconto: R$ 50,00" in r.conteudo["mensagem_ao_cliente"]
+    msg = r.conteudo["mensagem_ao_cliente"]
+    assert "esconto" not in msg and "R$ 50,00" not in msg
+    assert estado.ultima_proposta is not None
+    assert estado.ultima_proposta["forma_escolhida"]["valor_parcela"] in msg
 
 
 async def test_mensagem_final_sem_desconto_nao_tem_a_linha() -> None:

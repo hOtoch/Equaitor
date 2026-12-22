@@ -247,7 +247,7 @@ async def test_desconto_pedido_antes_da_proposta_nao_e_negociado_e_entra_na_prim
     assert "Confere" not in c.canal.textos[0]
     await c.turno("não tenho troca, crédito mastercard 10x, compro hoje")
     assert c.canal.textos[1].startswith("Confere seu pedido:")
-    assert "Desconto: R$ 50,00" in c.canal.textos[1]
+    assert "esconto" not in c.canal.textos[1] and "R$ 50,00" not in c.canal.textos[1]
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert not estado.handoff_solicitado
 

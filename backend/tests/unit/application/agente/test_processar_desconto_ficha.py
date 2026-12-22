@@ -92,7 +92,8 @@ async def test_desconto_aceite_e_ficha_final_uma_vez_so() -> None:
 
     await c.turno("pode ser, fechado")
     fichas = [t for t in c.canal.textos if "Confere seu pedido" in t]
-    assert len(fichas) == 1 and "Desconto: R$ 50,00" in fichas[0]
+    assert len(fichas) == 1 and "esconto" not in fichas[0]
+    assert str(Dinheiro.de(3420)) in fichas[0]
     assert "R$ 3.420,00" in fichas[0]
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert not estado.ficha_desatualizada and estado.confirmacao is not None

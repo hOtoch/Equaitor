@@ -33,7 +33,7 @@ def _bloco_do_estado(estado: EstadoAtendimento) -> str:
         hoje=HOJE,
         estoque_consultado=False,
         proposta_apresentada=False,
-        desconto_liberado=None,
+        desconto_liberado=False,
         handoff_solicitado=False,
         objetivo="OBJETIVO DO TURNO: nada.",
         fatos=fatos_do_estado(estado),

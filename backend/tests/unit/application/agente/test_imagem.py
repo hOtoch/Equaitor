@@ -345,7 +345,7 @@ def test_prompt_pede_print_de_bateria_e_menciona_a_leitura_de_imagem() -> None:
         hoje=date(2026, 11, 20),
         estoque_consultado=True,
         proposta_apresentada=False,
-        desconto_liberado=None,
+        desconto_liberado=False,
         handoff_solicitado=False,
         objetivo=texto_do_objetivo(
             Objetivo(
