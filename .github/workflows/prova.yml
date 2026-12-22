@@ -1,0 +1,31 @@
+name: Prova
+
+# Confere a secao "## Prova" do corpo do PR (spec 074). Separado do ci.yml para rodar de novo
+# quando so o texto do PR muda, sem repetir a bateria (o ci.yml continua so em push).
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  prova:
+    name: Prova
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conferir a prova do PR
+        env:
+          # o corpo e texto livre: entra por variavel, nunca interpolado no shell
+          CORPO: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '%s' "$CORPO" > "$RUNNER_TEMP/corpo.md"
+          python3 backend/scripts/prova_pr.py --base "$BASE" --head "$HEAD" --corpo "$RUNNER_TEMP/corpo.md"

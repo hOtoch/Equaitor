@@ -42,6 +42,7 @@ markers = [
     "integration: testes que precisam de Postgres/Redis (excluir com -m 'not integration')",
     "erp: testes contra o ERP simulado real em localhost:8090 (pulam se estiver fora)",
     "autenticacao_real: nao substitui a dependencia loja_autorizada (testa a autorizacao de verdade)",
+    "conversa: teste de conversa, com 2 ou mais turnos do ProcessarConversa (prova do PR)",
 ]
 
 [tool.ruff]

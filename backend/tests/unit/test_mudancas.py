@@ -71,6 +71,28 @@ def test_arquivo_fora_do_backend_testado_pelo_backend_liga_o_backend(
     assert m.jobs_ci([arquivo]) == jobs
 
 
+@pytest.mark.parametrize(
+    ("arquivo", "jobs"),
+    [
+        (".claude/hooks/travas.py", {"backend"}),
+        (".claude/settings.json", {"backend"}),
+        (".github/workflows/prova.yml", {"backend", "infra"}),
+    ],
+)
+def test_arquivo_do_fluxo_testado_pelo_backend_liga_o_backend(arquivo: str, jobs: set[str]) -> None:
+    """Spec 074: as travas e a conferencia da prova tem testes no backend."""
+    assert m.jobs_ci([arquivo]) == jobs
+    assert m.implantavel([arquivo]) is False
+
+
+def test_retro_liga_o_backend_mesmo_sendo_md() -> None:
+    """Spec 074: um teste do backend le o `docs/retro.md` de verdade."""
+    assert m.jobs_ci(["docs/retro.md"]) == {"backend"}
+    assert m.jobs_ci(["docs/retro.md", "docs/index.md"]) == {"backend"}
+    assert m.implantavel(["docs/retro.md"]) is False
+    assert m.conversa_mudou(["docs/retro.md"]) is False
+
+
 def test_varias_pastas_somam_jobs() -> None:
     assert m.jobs_ci(["frontend/a.ts", "backend/app/x.py"]) == {"frontend", "backend"}
 
