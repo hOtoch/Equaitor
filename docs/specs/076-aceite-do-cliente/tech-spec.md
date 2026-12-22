@@ -66,6 +66,8 @@ As formas que hoje valem no meio de uma frase continuam valendo; as listas antig
 
 - Endpoints: nenhum. Estado: nenhum campo novo (`ultima_resposta_ia` já existe).
 
+**Uma capacidade só em estoque** (ajuste do teste do dono, 2026-12-22): `_passo_da_etapa` marca `detalhe["capacidade_unica"]`; o objetivo pergunta "Essa capacidade serve pra você?" em vez de "qual capacidade você prefere?" e sai sem alternativas (spec 067), porque a IA fundia a data na mesma pergunta. "Atende" e "atende sim" entram no vocabulário.
+
 ## Dados e migrations
 Nenhuma.
 
@@ -111,3 +113,4 @@ Caminhos a partir de `backend/`.
 | 2026-12-22 | Doc-sync apontou que o "sim" à troca ainda escolhia o único oferecido (caminho da spec 069): entra `sim_a_outro_assunto`. Implementada (EQ-600 a EQ-602) |
 | 2026-12-22 | Revisão do PR #514, rodada 1: a pergunta passa a ser reconhecida pela forma da oferta, e não por exclusão; "essa condição" é a condição do aparelho; proposta da IA não prova; a pergunta sobre um atributo prova só ele |
 | 2026-12-22 | Revisão do PR #514, rodada 2: o trecho antes da pergunta também é reconhecido pela forma (vocabulário fechado); tirar o preço não leva o fim da frase; pergunta da troca nunca escolhe o oferecido |
+| 2026-12-22 | Teste do dono: com uma capacidade só, a pergunta é "serve?", sem assunto alternativo; "atende" entra na lista de "sim" |

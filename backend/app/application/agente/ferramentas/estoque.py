@@ -1055,7 +1055,10 @@ def _passo_da_etapa(
             },
         )
     if etapa == "capacidades":
-        return Candidato(Passo.CAPACIDADE, "estoque")
+        capacidades = conteudo.get("capacidades", [])
+        unica = len(capacidades) == 1 and not conteudo.get("outras_capacidades")
+        detalhe = {"capacidade_unica": str(capacidades[0]["capacidade"])} if unica else {}
+        return Candidato(Passo.CAPACIDADE, "estoque", detalhe)
     if etapa == "condicoes":
         return Candidato(Passo.CONDICAO, "estoque")
     if etapa == "cores" and conteudo.get("cores"):

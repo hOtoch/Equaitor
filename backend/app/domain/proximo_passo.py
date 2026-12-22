@@ -239,6 +239,7 @@ _COM_TOM: Final[dict[Passo, Pergunta]] = {
 
 _ESCOLHA_DA_OPCAO: Final = "Qual dessas opções prefere?"  # a mesma de `pergunta_pendente`
 _SERVE_A_OPCAO_UNICA: Final = "Serve pra você?"
+_SERVE_A_CAPACIDADE_UNICA: Final = "Essa capacidade serve pra você?"
 _FRASES_FIXAS: Final[dict[Passo, str]] = {
     Passo.NOME: "Como posso te chamar?",
     Passo.ORCAMENTO: "Qual valor você pretende investir?",
@@ -271,6 +272,8 @@ def _pergunta_modelo(passo: Passo, detalhe: Mapping[str, str], s: SituacaoTurno)
     if passo is Passo.HORARIO_RETIRADA and detalhe.get("opcoes"):
         # a ferramenta sugeriu dias e horarios: a pergunta e qual deles (eval real de 2026-12-17)
         return "Qual dessas opções fica melhor para você?"
+    if passo is Passo.CAPACIDADE and detalhe.get("capacidade_unica"):
+        return _SERVE_A_CAPACIDADE_UNICA
     estilo = s.estilo
     fonte, tom, emoji = (
         (estilo.fonte, estilo.tom, estilo.emoji) if estilo is not None else (None, None, None)
@@ -529,8 +532,9 @@ def _livres_pendentes(s: SituacaoTurno) -> dict[Passo, Mapping[str, str]]:
 def alternativas_do_turno(s: SituacaoTurno, preferido: Objetivo) -> tuple[Alternativa, ...]:
     """Spec 067: ate `MAX_ALTERNATIVAS` passos livres pendentes, na ordem natural, diferentes do
     preferido. Vazio quando o preferido nao e livre (usado, escolha de opcao, concorrente,
-    paradas...), vem do preco travado (`detalhe["motivo"] == "preco"`) ou nao ha outro livre
-    pendente.
+    paradas...), vem do preco travado (`detalhe["motivo"] == "preco"`), e a confirmacao da unica
+    capacidade da loja (`detalhe["capacidade_unica"]`, spec 076: a IA fundia os dois assuntos numa
+    pergunta) ou nao ha outro livre pendente.
 
     Regras: `NOME` (nao conhecido e nao perguntado); `USO` (as condicoes do uso de hoje:
     consultivo, nem dito nem perguntado, aparelho ainda nao escolhido); so a PROXIMA etapa do
@@ -539,6 +543,8 @@ def alternativas_do_turno(s: SituacaoTurno, preferido: Objetivo) -> tuple[Altern
     ficha ja resolveu e os assuntos de `pular` ficam de fora.
     """
     if preferido.passo not in PASSOS_LIVRES or preferido.detalhe.get("motivo") == "preco":
+        return ()
+    if preferido.detalhe.get("capacidade_unica"):
         return ()
     s = replace(s, candidatos=tuple(c for c in s.candidatos if not ja_resolvido(c, s.ficha)))
     pendentes = _livres_pendentes(s)
@@ -726,7 +732,16 @@ def _detalhe_legivel(detalhe: Mapping[str, str]) -> str:
         f"{k}: {v}"
         for k, v in detalhe.items()
         if k
-        not in {"motivo", "pagamento", "opcoes", "pedido", "na_ficha", "ja_escreveu", "dia_dito"}
+        not in {
+            "motivo",
+            "pagamento",
+            "opcoes",
+            "pedido",
+            "na_ficha",
+            "ja_escreveu",
+            "dia_dito",
+            "capacidade_unica",
+        }
     ]
     return f" ({'; '.join(itens)})" if itens else ""
 
@@ -763,7 +778,10 @@ def texto_do_objetivo(o: Objetivo) -> str:
     """O bloco que o LLM le (mensagem de estado e resultado de ferramenta)."""
     if o.passo is Passo.NENHUM:
         return "\n".join(_linhas_do_nenhum(o))
-    cabeca = f"OBJETIVO DO TURNO: {_DESCRICAO[o.passo]}{_detalhe_legivel(o.detalhe)}"
+    descricao = _DESCRICAO[o.passo]
+    if unica := o.detalhe.get("capacidade_unica"):
+        descricao += f" (a loja só tem a de {unica}: veja se serve, sem outra escolha na pergunta)"
+    cabeca = f"OBJETIVO DO TURNO: {descricao}{_detalhe_legivel(o.detalhe)}"
     if ja_escreveu := o.detalhe.get("ja_escreveu"):
         # EQ-435: o pedido da 1a mensagem (respondida so pela abertura) ainda nao foi registrado
         cabeca += (

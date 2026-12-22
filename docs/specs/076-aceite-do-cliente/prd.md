@@ -41,7 +41,7 @@ O cliente final, no WhatsApp e no chat web. O vendedor recebe a ficha mais compl
 | Grupo | Exemplos |
 |---|---|
 | Já valiam em alguma lista | sim, ok, beleza, pode ser, isso, claro, certo, tenho |
-| Concordância direta | serve, fechado, fechou, tá bom, tá ótimo, perfeito, com certeza, pode sim, dá sim, combinado, positivo, essa mesma, esse mesmo, quero, quero sim, vou querer, por mim tudo bem, 👍 |
+| Concordância direta | serve, atende, fechado, fechou, tá bom, tá ótimo, perfeito, com certeza, pode sim, dá sim, combinado, positivo, essa mesma, esse mesmo, quero, quero sim, vou querer, por mim tudo bem, 👍 |
 | Gíria e abreviação | ss, simm, blz, uhum, aham, bora, demorou, de boa, tranquilo, suave, show, tmj |
 | Elogio curto | top, legal, massa, ótimo, maravilha, adorei |
 
