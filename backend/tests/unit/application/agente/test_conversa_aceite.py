@@ -100,3 +100,22 @@ async def test_sim_a_troca_nao_grava_capacidade() -> None:
     assert estado.ficha.interesse.capacidade is None
     _, resultado = _do_segundo_turno(c)
     assert resultado["nao_registrado"] == ["capacidade"]
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    "pergunta",
+    [
+        "Tenho o de 256GB. Você tem cor preferida?",
+        "Só temos o de 256GB. Posso te mostrar outros modelos, pode ser?",
+        "Só temos o de 256GB. Posso confirmar com a equipe, pode ser?",
+    ],
+)
+async def test_sim_a_outra_proposta_nao_grava_capacidade(pergunta: str) -> None:
+    """Revisao do PR #514 (rodada 1)."""
+    c = await _conversa(pergunta)
+
+    await c.turno("blz")
+
+    estado = await c.atendimento.obter(c.loja_id, c.lead_id)
+    assert estado.ficha.interesse.capacidade is None
