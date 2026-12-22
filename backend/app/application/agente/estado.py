@@ -54,6 +54,7 @@ def _capacidade_perguntada_de_dict(dados: dict[str, Any] | None) -> CapacidadePe
         recusada=bool(dados.get("recusada", False)),
         oferecido=dados.get("oferecido"),
         refazer=bool(dados.get("refazer", False)),
+        encerrada=bool(dados.get("encerrada", False)),
     )
 
 
@@ -62,7 +63,7 @@ def recusa_nao_vista(
 ) -> CapacidadePerguntada | None:
     """A resposta foi descartada (spec 078): a recusa do cliente fica, mas o que o codigo respondeu
     a ela neste turno (o parecido, a outra pergunta) ainda nao foi visto e sai no proximo."""
-    if agora is None or not agora.recusada or agora == antes:
+    if agora is None or not agora.recusada or agora.encerrada or agora == antes:
         return agora
     return replace(agora, oferecido=None if antes is None else antes.oferecido, refazer=True)
 

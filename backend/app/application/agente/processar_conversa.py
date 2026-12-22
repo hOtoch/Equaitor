@@ -36,6 +36,7 @@ from app.application.agente.estado import (
     recusa_nao_vista,
 )
 from app.application.agente.ferramentas import CatalogoFerramentas
+from app.application.agente.ferramentas.estoque import ORIGEM_DA_RECUSA
 from app.application.agente.imagem import anexar_imagens
 from app.application.agente.pergunta_pagamento import rotulos_ao_cliente
 from app.application.agente.prompt import (
@@ -59,6 +60,7 @@ from app.application.agente.turno import (
     ResumoRodada,
     ganchos_padrao,
 )
+from app.application.agente.turno.capacidade_unica import refazer_a_oferta
 from app.application.agente.turno.cor_mais_barata import cor_em_duvida
 from app.application.agente.turno.invariante import motivo_sem_resposta
 from app.application.agente.turno.objetivo import (
@@ -1387,6 +1389,7 @@ class _Turno:
             await self._evento(
                 str(ev.get("tipo", "ferramenta")), {k: v for k, v in ev.items() if k != "tipo"}
             )
+        orcamento = self._estado.ficha.orcamento_max
         if res.estado != self._estado:
             self._estado = res.estado
             await c._atendimento.salvar(
@@ -1395,6 +1398,9 @@ class _Turno:
         await self._recalcular_etapa()
         if res.passo is not None:
             self._candidatos_ferramentas.append(res.passo)
+        velha = None
+        if self._estado.ficha.orcamento_max != orcamento:
+            velha = await self._refazer_a_oferta_da_recusa()
         if (parou := candidato_da_ferramenta(nome, erro=res.erro)) is not None:
             self._candidatos_ferramentas.append(parou)
         pronta = res.conteudo.get("mensagem_ao_cliente") if not res.erro else None
@@ -1408,10 +1414,37 @@ class _Turno:
         conteudo = sem_tamanho_do_desconto(
             sem_frase_reserva({k: v for k, v in res.conteudo.items() if k != "proxima_pergunta"})
         )
+        if velha is not None:  # a nota do inicio do turno ainda manda oferecer esse aparelho
+            conteudo["oferta_refeita"] = (
+                f"O {velha} não cabe no orçamento que o cliente disse: não o ofereça."
+            )
         conteudo["objetivo"] = texto_do_objetivo(self._decidir())
         if not res.erro:
             self._feitas[chave] = self._estado
         return ResultadoFerramenta(id_, json.dumps(conteudo, ensure_ascii=False), res.erro)
+
+    async def _refazer_a_oferta_da_recusa(self) -> str | None:
+        """O orcamento entrou depois de o gancho escolher o aparelho parecido (spec 078): a oferta e
+        refeita dentro dele e a antiga sai dos candidatos. Devolve o aparelho que nao vale mais."""
+
+        def _da_recusa(cs: list[Candidato]) -> bool:
+            return any(x.origem == ORIGEM_DA_RECUSA for x in cs)
+
+        if self._estado_antes is None or not _da_recusa(self._candidatos_antes):
+            return None
+        antiga = self._estado.capacidade_perguntada
+        try:
+            r = await refazer_a_oferta(self._contexto_turno(), self._estado_antes, self._estado)
+        except Exception:
+            log.exception("a oferta do parecido nao foi refeita")
+            return None
+        for lista in (self._candidatos_antes, self._candidatos_ferramentas):
+            lista[:] = [x for x in lista if x.origem != ORIGEM_DA_RECUSA]
+        self._candidatos_antes.extend(r.candidatos)
+        await self._aplicar_estado(r.estado)
+        nova = r.estado.capacidade_perguntada
+        oferecido = None if antiga is None else antiga.oferecido
+        return oferecido if nova is not None and nova.oferecido != oferecido else None
 
     def _chamada_repetida(
         self, id_: str, nome: str, entrada: dict[str, Any], chave: tuple[str, str]

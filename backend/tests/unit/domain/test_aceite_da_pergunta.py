@@ -619,3 +619,46 @@ def test_negacao_curta_vale_para_outras_formas_da_pergunta(resposta: str) -> Non
 def test_negacao_a_aceita_outra_capacidade() -> None:
     recusada = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
     assert recusou_a_capacidade("não", "Você aceita outra capacidade?", recusada) is None
+
+
+_QUERIA_512 = CapacidadePerguntada(M16, 256, pedida_gb=512)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "não\nqueria o de 512",
+        "não serve\npreciso de 512",
+        "não\nquero 512",
+        "não\no de 512",
+        "não queria o de 512",
+        "não o de 512",
+        "não eu queria o de 512",
+    ],
+)
+def test_recusa_em_duas_mensagens_ou_sem_virgula(fala: str) -> None:
+    """Revisao do PR #516: o turno junta as mensagens com quebra de linha, e "nao" + "queria o de
+    512" virava "nao queria o de 512"."""
+    assert recusou_a_capacidade(fala, SERVE, _QUERIA_512) == 512
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "não quero o de 512",
+        "não preciso de 512",
+        "eu não queria o de 512",
+        "o de 256\nnão o de 512",
+    ],
+)
+def test_rejeitar_a_pedida_continua_nao_sendo_recusa(fala: str) -> None:
+    assert recusou_a_capacidade(fala, SERVE, _QUERIA_512) is False
+
+
+@pytest.mark.parametrize(
+    "pergunta", ["Você aceita outra capacidade, Ana?", "Ana, você aceita outra capacidade?"]
+)
+def test_aceita_outra_capacidade_com_o_nome(pergunta: str) -> None:
+    recusada = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
+    assert recusou_a_capacidade("não", pergunta, recusada) is None
+    assert aceitou_a_capacidade("sim", pergunta, recusada)

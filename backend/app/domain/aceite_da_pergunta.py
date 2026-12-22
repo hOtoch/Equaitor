@@ -53,6 +53,8 @@ class CapacidadePerguntada:
     """O aparelho parecido, com a `pedida_gb`, ja oferecido na recusa."""
     refazer: bool = False
     """A resposta do turno da recusa foi descartada: o cliente ainda nao a viu."""
+    encerrada: bool = False
+    """Ele tambem nao quis outra capacidade: a pergunta nao volta, e o passo e ver outro modelo."""
 
 
 # --- a pergunta --------------------------------------------------------------------------------
@@ -495,6 +497,8 @@ def _oferece_a_capacidade(resposta: str, pergunta: str, gb: int) -> bool:
 def _aceita_outra(pergunta: str, gb: int) -> bool:
     """ "Voce aceita outra capacidade?" (ou "aceita o de 256GB?"), depois da recusa."""
     partes = _oracoes(_limpar_pergunta(pergunta))
+    if len(partes) > 1 and len(_nucleo(partes[-1]).split()) == 1:
+        partes = partes[:-1]  # "voce aceita outra capacidade, ana?"
     return (
         bool(partes)
         and _ACEITA_OUTRA.fullmatch(_nucleo(partes[-1])) is not None
@@ -568,17 +572,34 @@ def _sem_a_capacidade(texto: str, gb: int) -> str:
     return re.sub(rf"(?:\b(?:[oa]|de|ess[ea]) )*\b{numero}\b", " ", texto)
 
 
-def _capacidades_na_recusa(texto: str, gb: int) -> tuple[set[int], bool]:
+def _nao_e_quer(oracao: str, numero: int) -> bool:
+    """ "nao queria o de 512" e "nao o de 512", de quem pediu 512: o "nao" responde a pergunta, sem
+    a virgula. "Nao quero o de 512" e "eu nao queria" sao rejeicao mesmo."""
+    return (
+        re.match(rf"nao (?:eu )?(?:queria )?(?:um |[oa] )?(?:de )?{numero}\b", oracao) is not None
+    )
+
+
+def _capacidades_na_recusa(texto: str, gb: int, pedida_gb: int | None) -> tuple[set[int], bool]:
     """(as outras capacidades que ele quer, se ele aceita a `gb`), oracao por oracao, sem as que
     falam do aparelho dele. Pergunta ("o de 512 nao tem?") nunca e rejeicao."""
     queridas: set[int] = set()
     aceita = False
     for frase in _ORACAO_DA_FALA.findall(texto):
-        for oracao in _ENTRE_ORACOES_DA_FALA.split(frase.strip()):
+        for i, oracao in enumerate(_ENTRE_ORACOES_DA_FALA.split(frase.strip())):
             if _APARELHO_DELE.search(oracao):
                 continue
-            for citada in capacidades_citadas(oracao):
+            citadas = capacidades_citadas(oracao)
+            for citada in citadas:
                 numero = citada // 1024 if citada >= 1024 else citada
+                if (
+                    not (aceita or i)  # "o de 256, nao o de 512" ja respondeu
+                    and citada == pedida_gb
+                    and len(citadas) == 1
+                    and _nao_e_quer(oracao, numero)
+                ):
+                    queridas.add(citada)
+                    continue
                 rejeitada = not oracao.endswith("?") and bool(
                     _REJEITA.search(oracao)
                     or (citada == gb and _NAO_NO_FIM.search(oracao))
@@ -626,10 +647,12 @@ def recusou_a_capacidade(
     passou a perguntar outra coisa) ou a negacao curta ("nao", "nao serve") a essa pergunta."""
     if not ultima_resposta:
         return False
-    texto = " ".join(_VALOR_EM_DINHEIRO.sub(" ", _normalizar(fala)).split())
+    # cada mensagem do cliente e uma linha: a quebra separa as oracoes, como a virgula
+    linhas = (_VALOR_EM_DINHEIRO.sub(" ", _normalizar(linha)) for linha in fala.splitlines())
+    texto = ", ".join(" ".join(linha.split()) for linha in linhas if linha.strip())
     if _cita_outro_modelo(texto, p.modelo):
         return False  # mudou de aparelho: nao e a capacidade
-    queridas, aceita = _capacidades_na_recusa(texto, p.capacidade_gb)
+    queridas, aceita = _capacidades_na_recusa(texto, p.capacidade_gb, p.pedida_gb)
     if aceita:
         return False
     if queridas:

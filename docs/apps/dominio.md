@@ -1337,7 +1337,7 @@ Quem junta as duas com o vocabulário de "sim" é `application/agente/aceite.py:
 
 **Visão leiga:** quando só dá para oferecer uma capacidade, o código anota o que mandou perguntar e, na resposta do cliente, decide três coisas: ele **aceitou**, ele **recusou** (e qual quer), ou falou de outra coisa. Na dúvida, não grava.
 
-`CapacidadePerguntada(modelo, capacidade_gb, pedida_gb=None, fora=(), recusada=False, oferecido=None, refazer=False)`; `fora` é uma tupla de `(capacidade, motivo)`, com o motivo `"orcamento"` ou `"cor_recusada:<cor>"`.
+`CapacidadePerguntada(modelo, capacidade_gb, pedida_gb=None, fora=(), recusada=False, oferecido=None, refazer=False, encerrada=False)`; `fora` é uma tupla de `(capacidade, motivo)`, com o motivo `"orcamento"` ou `"cor_recusada:<cor>"`.
 
 | Função | O que decide |
 |---|---|
@@ -1359,7 +1359,7 @@ flowchart TD
     E -- não --> F
 ```
 
-**No decisor (`proximo_passo.py`).** `SituacaoTurno.capacidade_perguntada` vale enquanto a capacidade está em aberto (`_capacidade_em_aberto`). O passo `CAPACIDADE` leva `detalhe_da_capacidade(p)` (`capacidade_unica`, `fora`, `recusada`, `pedida`, `oferecido`; nunca preço). A pergunta-modelo é "Essa capacidade serve pra você?"; com algo de fora, "A de 256GB serve pra você?"; recusada, "Você aceita outra capacidade?" ou, sem pedida, "Qual capacidade você procura?". `_sobre_a_capacidade_unica` escreve o que a IA lê e só diz "a loja só tem" quando `fora` está vazio. `OFERECER_EQUIVALENTE` com `detalhe["capacidade"]` pergunta "Quer conferir o <modelo> de <capacidade>?". Quem liga tudo ao turno: [agente.md](agente.md), "Quando a loja só tem uma capacidade (spec 078)".
+**No decisor (`proximo_passo.py`).** `SituacaoTurno.capacidade_perguntada` vale enquanto a capacidade está em aberto (`_capacidade_em_aberto`). O passo `CAPACIDADE` leva `detalhe_da_capacidade(p)` (`capacidade_unica`, `fora`, `recusada`, `pedida`, `oferecido`; nunca preço). A pergunta-modelo é "Essa capacidade serve pra você?"; com algo de fora, "A de 256GB serve pra você?"; recusada, "Você aceita outra capacidade?" ou, sem pedida, "Qual capacidade você procura?"; encerrada, o passo vira `MODELO` com "Quer ver outro modelo?". `_sobre_a_capacidade_unica` escreve o que a IA lê e só diz "a loja só tem" quando `fora` está vazio. `OFERECER_EQUIVALENTE` com `detalhe["capacidade"]` pergunta "Quer conferir o <modelo> de <capacidade>?". Quem liga tudo ao turno: [agente.md](agente.md), "Quando a loja só tem uma capacidade (spec 078)".
 
 ## Fluxos principais (com diagramas)
 

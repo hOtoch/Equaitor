@@ -752,3 +752,158 @@ async def test_segundo_nao_nao_repete_a_pergunta_da_outra_capacidade(
     lido = _mensagem_de_estado(c, 3)
     assert "Qual valor você pretende investir?" in lido
     assert _ACEITA_OUTRA not in lido
+
+
+_OUTRO_MODELO = "Quer ver outro modelo?"
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("com_consulta", [False, True])
+async def test_recusa_em_duas_mensagens_oferece_o_parecido(
+    monkeypatch: pytest.MonkeyPatch, com_consulta: bool
+) -> None:
+    """Revisao do PR #516: "nao" e "queria o de 512" em mensagens separadas, no mesmo turno."""
+    itens = [*_ITENS_17, _ITEM_PRO_512]
+    monkeypatch.setattr(apoio_ferramentas, "ITENS_PADRAO", itens)
+    c = await criar_cenario(
+        [
+            _consulta("a1", _PEDE_17_512),
+            texto(_SO_256),
+            *([_consulta("b1", _PEDE_17_512)] if com_consulta else []),
+            texto(_OFERTA_DO_PRO),
+        ],
+        ganchos=ganchos_sem_troca_presumida(),
+        nome_contato="Ana",
+    )
+    await _estoque_da_loja(c, itens)
+    await c.turno("quero o iphone 17 de 512gb")
+
+    c.cliente_diz("não")
+    await c.turno("queria o de 512")
+
+    assert _PERGUNTA_DO_PARECIDO in _mensagem_de_estado(c, 2)
+    if com_consulta:
+        assert _PERGUNTA_DO_PARECIDO in _resultado(c, 3)["objetivo"]
+
+
+@pytest.mark.conversa
+async def test_segundo_nao_com_orcamento_dito_oferece_outro_modelo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Revisao do PR #516: com o orcamento ja na ficha, "aceita outra capacidade?" voltava em todos
+    os turnos."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        _registra("b1", {**_SO_O_17, "orcamento_max": 7000}),
+        texto("Não tenho com 512GB. Você aceita outra capacidade?"),
+        texto("Entendi. Quer ver outro modelo?"),
+        _consulta("d1", _SO_O_17),
+        texto("Tudo bem! Fico à disposição."),
+        texto("Certo."),
+        fala="não, queria o de 512, até 7 mil",
+    )
+    assert (await _estado(c)).ficha.orcamento_max is not None
+
+    await c.turno("não")
+    lido = _mensagem_de_estado(c, 4)
+    assert _OUTRO_MODELO in lido
+    assert PERGUNTA_OPCIONAL not in lido
+    assert _ACEITA_OUTRA not in lido
+
+    await c.turno("não")
+    assert _ACEITA_OUTRA not in _mensagem_de_estado(c, 5)
+    assert _ACEITA_OUTRA not in _resultado(c, 6)["objetivo"]  # nem consultando de novo
+    assert (await _estado(c)).ficha.interesse.capacidade is None
+
+
+@pytest.mark.conversa
+async def test_segundo_nao_sem_orcamento_nao_volta_a_capacidade_depois_da_resposta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        texto("Não tenho com 512GB. Você aceita outra capacidade?"),
+        texto("Entendi. Qual valor você pretende investir?"),
+        _registra("d1", {**_SO_O_17, "orcamento_max": 7000}),
+        texto("Quer ver outro modelo?"),
+        texto("Vou te mostrar."),
+    )
+    await c.turno("não")
+    assert "Qual valor você pretende investir?" in _mensagem_de_estado(c, 3)
+
+    await c.turno("uns 7 mil")
+    objetivo = _resultado(c, 5)["objetivo"]
+    assert _OUTRO_MODELO in objetivo
+    assert "recomendar_aparelho" in objetivo
+    assert _ACEITA_OUTRA not in _mensagem_de_estado(c, 4)
+
+    await c.turno("sim")  # outro modelo: nao aceita os 256GB
+    estado = await _estado(c)
+    assert estado.ficha.interesse.capacidade is None
+    assert _ACEITA_OUTRA not in _mensagem_de_estado(c, 6)
+
+
+@pytest.mark.conversa
+async def test_depois_do_segundo_nao_ainda_pode_ficar_com_a_de_256(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        texto("Não tenho com 512GB. Você aceita outra capacidade?"),
+        texto("Entendi. Qual valor você pretende investir?"),
+        _consulta("d1", _PEDE_17_256),
+        texto("Anotado! Qual cor você prefere?"),
+    )
+    await c.turno("não")
+    await c.turno("tá, vai o de 256 então")
+
+    assert (await _estado(c)).ficha.interesse.capacidade == Capacidade(256)
+
+
+_ITEM_GALAXY_512 = replace(
+    item("S25-512-PRETO", "Galaxy S25", 512, "Preto", 5999),
+    modelo=ModeloAparelho.de("Galaxy S25", "Samsung"),
+)
+_COM_8_MIL: dict[str, Any] = {**_PEDE_17_512, "orcamento_max": 8000}
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    "chamadas",
+    [
+        [("registrar_interesse", _COM_8_MIL)],
+        [("registrar_interesse", _COM_8_MIL), ("consultar_estoque", _PEDE_17_512)],
+        [("consultar_estoque", _PEDE_17_512), ("registrar_interesse", _COM_8_MIL)],
+    ],
+    ids=["so_registra", "registra_e_consulta", "consulta_e_registra"],
+)
+@pytest.mark.parametrize("cabe_outro", [False, True], ids=["nada_cabe", "outro_cabe"])
+async def test_orcamento_dito_na_recusa_refaz_a_oferta(
+    monkeypatch: pytest.MonkeyPatch, chamadas: list[tuple[str, dict[str, Any]]], cabe_outro: bool
+) -> None:
+    """Revisao do PR #516: o gancho escolhia o 17 Pro antes de a IA registrar "ate 8 mil", e a
+    oferta acima do orcamento seguia (PRD 078, casos de borda)."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, _ITEM_PRO_512, *([_ITEM_GALAXY_512] if cabe_outro else [])],
+        RespostaRoteirizada(
+            chamadas=[chamada(f"b{i}", nome, e) for i, (nome, e) in enumerate(chamadas)]
+        ),
+        texto("Entendi."),
+        fala="não, queria o de 512, posso pagar até 8 mil",
+    )
+
+    objetivo = _resultado(c, 3)["objetivo"]
+    assert _PERGUNTA_DO_PARECIDO not in objetivo
+    assert (
+        "Quer conferir o Samsung Galaxy S25 de 512GB?" if cabe_outro else _ACEITA_OUTRA
+    ) in objetivo
+    p = (await _estado(c)).capacidade_perguntada
+    assert p is not None
+    assert p.recusada
+    assert p.oferecido == ("Galaxy S25" if cabe_outro else None)
+    ultimos = resultados_json(c.llm.chamadas[3].mensagens[-1])
+    assert any("iPhone 17 Pro não cabe" in r.get("oferta_refeita", "") for r in ultimos)

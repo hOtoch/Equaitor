@@ -252,6 +252,7 @@ _SERVE_A_OPCAO_UNICA: Final = "Serve pra você?"
 _SERVE_A_CAPACIDADE_UNICA: Final = "Essa capacidade serve pra você?"
 _ACEITA_OUTRA_CAPACIDADE: Final = "Você aceita outra capacidade?"
 _QUAL_CAPACIDADE: Final = "Qual capacidade você procura?"
+_OUTRO_MODELO: Final = "Quer ver outro modelo?"
 _FRASES_FIXAS: Final[dict[Passo, str]] = {
     Passo.NOME: "Como posso te chamar?",
     Passo.ORCAMENTO: "Qual valor você pretende investir?",
@@ -291,6 +292,8 @@ def _pergunta_modelo(passo: Passo, detalhe: Mapping[str, str], s: SituacaoTurno)
         if detalhe.get("fora"):  # a mensagem cita as duas: a pergunta diz qual delas
             return f"A de {detalhe['capacidade_unica']} serve pra você?"
         return _SERVE_A_CAPACIDADE_UNICA
+    if passo is Passo.MODELO and detalhe.get(OUTRO_MODELO):
+        return _OUTRO_MODELO
     estilo = s.estilo
     fonte, tom, emoji = (
         (estilo.fonte, estilo.tom, estilo.emoji) if estilo is not None else (None, None, None)
@@ -365,6 +368,11 @@ def _capacidade_em_aberto(s: SituacaoTurno) -> CapacidadePerguntada | None:
     return p
 
 
+OUTRO_MODELO: Final = "outro_modelo"
+"""Marca no detalhe do `MODELO` (spec 078): ele recusou a unica capacidade deste modelo e tambem
+nao aceita outra; o que resta e outro aparelho."""
+
+
 def _motivo_de_fora(motivo: str) -> str:
     tipo, _, cor = motivo.partition(":")
     if tipo == "orcamento":
@@ -404,7 +412,11 @@ def _objetivo(
 ) -> Objetivo:
     d = dict(detalhe or {})
     if passo is Passo.CAPACIDADE and (perguntada := _capacidade_em_aberto(s)):
-        d.update(detalhe_da_capacidade(perguntada))
+        if perguntada.encerrada:  # venha de onde vier, a pergunta que ele ja negou nao volta
+            passo, da_ficha = Passo.MODELO, False
+            d = {OUTRO_MODELO: perguntada.modelo}
+        else:
+            d.update(detalhe_da_capacidade(perguntada))
     if passo is Passo.MODELO and s.pedido_pendente:
         d["ja_escreveu"] = s.pedido_pendente
     preferido = Objetivo(
@@ -823,6 +835,7 @@ def _detalhe_legivel(detalhe: Mapping[str, str]) -> str:
             "pedida",
             "oferecido",
             DUAS_CORES,
+            OUTRO_MODELO,
         }
     ]
     return f" ({'; '.join(itens)})" if itens else ""
@@ -892,6 +905,12 @@ def texto_do_objetivo(o: Objetivo) -> str:
     descricao = _DESCRICAO[o.passo]
     if o.detalhe.get("capacidade_unica"):
         descricao += f" ({_sobre_a_capacidade_unica(o.detalhe)})"
+    if recusado := o.detalhe.get(OUTRO_MODELO):
+        descricao = (
+            f"saber se o cliente quer ver outro modelo (ele não quis o {recusado} na capacidade "
+            "que há; não pergunte da capacidade de novo; se ele topar ou já tiver dito quanto quer "
+            "gastar, chame recomendar_aparelho)"
+        )
     cabeca = f"OBJETIVO DO TURNO: {descricao}{_detalhe_legivel(o.detalhe)}"
     if ja_escreveu := o.detalhe.get("ja_escreveu"):
         # EQ-435: o pedido da 1a mensagem (respondida so pela abertura) ainda nao foi registrado
