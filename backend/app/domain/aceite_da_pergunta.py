@@ -51,6 +51,8 @@ class CapacidadePerguntada:
     """O cliente nao quer esta: a pergunta passa a ser se aceita outra capacidade."""
     oferecido: str | None = None
     """O aparelho parecido, com a `pedida_gb`, ja oferecido na recusa."""
+    refazer: bool = False
+    """A resposta do turno da recusa foi descartada: o cliente ainda nao a viu."""
 
 
 # --- a pergunta --------------------------------------------------------------------------------

@@ -5,7 +5,7 @@ E o que as ferramentas leem e devolvem; o orquestrador persiste via `Repositorio
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -53,7 +53,18 @@ def _capacidade_perguntada_de_dict(dados: dict[str, Any] | None) -> CapacidadePe
         fora=fora,
         recusada=bool(dados.get("recusada", False)),
         oferecido=dados.get("oferecido"),
+        refazer=bool(dados.get("refazer", False)),
     )
+
+
+def recusa_nao_vista(
+    antes: CapacidadePerguntada | None, agora: CapacidadePerguntada | None
+) -> CapacidadePerguntada | None:
+    """A resposta foi descartada (spec 078): a recusa do cliente fica, mas o que o codigo respondeu
+    a ela neste turno (o parecido, a outra pergunta) ainda nao foi visto e sai no proximo."""
+    if agora is None or not agora.recusada or agora == antes:
+        return agora
+    return replace(agora, oferecido=None if antes is None else antes.oferecido, refazer=True)
 
 
 def pergunta_do_modelo(p: CapacidadePerguntada, modelo: ModeloAparelho) -> bool:

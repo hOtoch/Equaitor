@@ -708,6 +708,7 @@ def _pergunta_da_capacidade(
             pedida_gb=pedida_gb or antes.pedida_gb,
             recusada=antes.recusada,
             oferecido=antes.oferecido,
+            refazer=antes.refazer,
         )
     if antes is not None and do_modelo:
         return replace(antes, fora=fora) if capacidades == {antes.capacidade_gb} else None
@@ -724,6 +725,8 @@ def _recusou_agora(estado: EstadoAtendimento, ctx: ContextoFerramentas) -> str |
     fala = ctx.fala_do_cliente
     if p is None or not p.recusada or p.oferecido is None or p.pedida_gb is None or fala is None:
         return None
+    if p.refazer:
+        return p.oferecido  # a resposta da recusa nao saiu: a oferta e a deste turno
     if cita_modelo(estado.ultima_resposta_ia or "", p.oferecido):
         return None
     if recusou_a_capacidade(fala, estado.ultima_resposta_ia, p) is False:
