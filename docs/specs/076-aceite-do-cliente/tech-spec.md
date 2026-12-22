@@ -47,12 +47,12 @@ def valores_aceitos(fala: str, ultima_resposta: str | None, modelo: str | None) 
 1. `afirmacao_curta(fala)` é verdadeira.
 2. A última resposta tem exatamente uma pergunta, de sim ou não: sem "qual", "quais", "quanto", "quando", "como", "onde", "o que", nem " ou ".
 3. A última oração da pergunta **oferece o aparelho**, reconhecida pela forma: "[o de 256GB] serve/te atende", "quer/vai ser/fica com o preto", "pode ser", "tudo bem". Todas as palavras dela são conhecidas; o que não encaixa não prova nada. Também não pode haver outro assunto (troca, data, pagamento, estado do usado, retirada, orçamento, visita, entrega, foto, preço, desconto, vendedor, aparelho do cliente). "Essa condição" é novo ou seminovo.
-4. Que valor vale: se a oração cita valores, só os dela; se nomeia o atributo ("essa cor serve?"), só ele, com valor único na resposta; se é genérica ("serve?", "pode ser?"), os valores únicos da resposta, desde que a frase logo antes ofereça um valor. Valor negado ou de proposta da IA ("vou ver se chega o de 512GB") não conta. Dois valores do mesmo atributo: nenhum.
+4. Que valor vale: se a oração cita valores, só os dela; se nomeia o atributo ("essa cor serve?"), só ele, com valor único na resposta; se é genérica ("serve?", "pode ser?"), os valores únicos das ofertas da resposta, desde que o trecho logo antes seja uma oferta. **Oferta** é o trecho em que toda palavra é conhecida ("só temos o de 256GB preto no momento", "sai por R$ ..."); palavra de fora ("já verifico o de 512GB") e o trecho não prova. Valor negado não conta. Dois valores do mesmo atributo: nenhum.
 5. Resposta que cita um modelo diferente do `modelo` da ficha, ou outra marca com um iPhone na ficha: vazio.
 
 `provar_interesse` aceita `capacidade`, `condicao` e `cor` iguais aos `ValoresAceitos` quando o modelo da entrada é o da ficha. O modelo em si continua exigindo a prova de hoje. `provar_item` e `consultar_estoque` herdam a regra, porque chamam `provar_interesse`.
 
-`sim_a_outro_assunto(fala, ultima_resposta)` (mesmo módulo): com um só aparelho oferecido, um "sim" à pergunta da troca, da data ou do pagamento não escolhe o aparelho (`escolha_do_turno`). "Esse mesmo" e a pergunta que oferece o aparelho ("quer levar esse em 12 vezes?") continuam escolhendo.
+`sim_a_outro_assunto(fala, ultima_resposta)` (mesmo módulo): com um só aparelho oferecido, um "sim" à pergunta da troca, da data ou do pagamento não escolhe o aparelho (`escolha_do_turno`). "Esse mesmo" e a pergunta que oferece o aparelho ("quer levar esse em 12 vezes?") continuam escolhendo, menos quando a pergunta é da troca: ali "esse" pode ser o aparelho do cliente.
 
 **Uso do vocabulário:**
 | Regra | Antes | Depois |
@@ -110,3 +110,4 @@ Caminhos a partir de `backend/`.
 | 2026-12-22 | Implementação: pergunta direta sobre o valor também prova; mais assuntos excluídos; teste `test_pedidos_preco.py` ajustado; a frase do gancho nas conversas modelo (spec 063) passa a dizer "quando cabe, diz por quê" |
 | 2026-12-22 | Doc-sync apontou que o "sim" à troca ainda escolhia o único oferecido (caminho da spec 069): entra `sim_a_outro_assunto`. Implementada (EQ-600 a EQ-602) |
 | 2026-12-22 | Revisão do PR #514, rodada 1: a pergunta passa a ser reconhecida pela forma da oferta, e não por exclusão; "essa condição" é a condição do aparelho; proposta da IA não prova; a pergunta sobre um atributo prova só ele |
+| 2026-12-22 | Revisão do PR #514, rodada 2: o trecho antes da pergunta também é reconhecido pela forma (vocabulário fechado); tirar o preço não leva o fim da frase; pergunta da troca nunca escolhe o oferecido |

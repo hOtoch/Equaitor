@@ -89,6 +89,17 @@ async def test_serve_grava_a_capacidade_perguntada() -> None:
 
 
 @pytest.mark.conversa
+async def test_serve_depois_do_preco_grava_a_capacidade() -> None:
+    """Revisao do PR #514 (rodada 2): a oferta que terminava no preco nao provava nada."""
+    c = await _conversa("Só temos o de 256GB, por R$ 5.430,00. Serve?")
+
+    await c.turno("serve")
+
+    estado = await c.atendimento.obter(c.loja_id, c.lead_id)
+    assert estado.ficha.interesse.capacidade == Capacidade(256)
+
+
+@pytest.mark.conversa
 async def test_sim_a_troca_nao_grava_capacidade() -> None:
     c = await _conversa(
         "O de 256GB sai por R$ 5.430,00. Você tem algum aparelho para dar na troca?"
@@ -109,6 +120,7 @@ async def test_sim_a_troca_nao_grava_capacidade() -> None:
         "Tenho o de 256GB. Você tem cor preferida?",
         "Só temos o de 256GB. Posso te mostrar outros modelos, pode ser?",
         "Só temos o de 256GB. Posso confirmar com a equipe, pode ser?",
+        "Já verifico o de 256GB pra você, tudo bem?",
     ],
 )
 async def test_sim_a_outra_proposta_nao_grava_capacidade(pergunta: str) -> None:

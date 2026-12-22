@@ -228,3 +228,133 @@ def test_sim_que_ainda_escolhe_o_unico_oferecido(fala: str, resposta: str | None
 )
 def test_sim_a_outro_assunto(resposta: str) -> None:
     assert sim_a_outro_assunto("sim", f"O iPhone 16e sai por R$ 3.609,05. {resposta}")
+
+
+@pytest.mark.parametrize(
+    ("resposta", "esperado"),
+    [
+        ("Só temos o de 256GB, por R$ 5.430,00. Serve?", ValoresAceitos(capacidade_gb=256)),
+        ("O de 256GB preto sai por R$ 5.430,00. Pode ser?", ValoresAceitos(256, None, "preto")),
+        ("O de 256GB preto sai por R$ 5.430. Pode ser?", ValoresAceitos(256, None, "preto")),
+        (
+            "Tenho sim, no momento só o iPhone 16 de 128GB preto seminovo, com bateria em 89%. "
+            "Serve pra você?",
+            ValoresAceitos(128, Condicao.SEMINOVO, "preto"),
+        ),
+        (
+            "Boa, Ana! Hoje só temos o de 256GB lacrado. Pode ser?",
+            ValoresAceitos(256, Condicao.NOVO),
+        ),
+    ],
+)
+def test_oferta_que_termina_no_preco_prova(resposta: str, esperado: ValoresAceitos) -> None:
+    """Revisao do PR #514 (rodada 2): tirar o preco levava junto o ponto final da frase."""
+    assert valores_aceitos("serve", resposta, M16) == esperado
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Já verifico o de 512GB pra você, tudo bem?",
+        "Já verifico só o de 512GB pra você, tudo bem?",
+        "Preciso checar o de 512GB com a loja, tudo bem?",
+        "Confirmo com a equipe o de 512GB e já te falo, pode ser?",
+        "Estou verificando o de 512GB. Tudo bem?",
+        "Estou verificando se tem o de 512GB. Tudo bem?",
+        "Temos que confirmar o de 512GB. Pode ser?",
+        "Acho que temos o de 512GB na outra loja, pode ser?",
+        "O de 512GB fica disponível semana que vem. Pode ser?",
+        "Já verifico o de 512GB. Essa capacidade serve?",
+        "Só temos o de 256GB preto. Quer uma capinha transparente?",
+        "Só temos o de 256GB preto. Quer uma?",
+        "Só temos o de 256GB. Tudo bem pra você se eu confirmar com a equipe?",
+        "Só temos o de 256GB. Serve pra gente continuar?",
+        "Só temos o de 256GB. Vamos?",
+    ],
+)
+def test_so_o_que_a_ia_oferece_prova(resposta: str) -> None:
+    """Revisao do PR #514 (rodada 2): o que vem antes de "pode ser?" tambem tem de ser oferta."""
+    assert valores_aceitos("sim", resposta, M16) == ValoresAceitos()
+
+
+def test_nome_de_quem_ganha_o_presente_nao_vira_cor() -> None:
+    aceitos = valores_aceitos("serve", "Só temos o de 256GB. Serve para a Rosa?", M16)
+    assert aceitos == ValoresAceitos(capacidade_gb=256)
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "O iPhone 16e 128GB seminovo sai por R$ 3.609,05. Tem aparelho para dar na troca?",
+        "O 16e seminovo sai por R$ 3.609,05, tem aparelho para dar na troca?",
+        "Você quer dar esse seu aparelho na troca?",
+        "Dá pra levar esse por R$ 3.609,05 no Pix. Tem aparelho para dar na troca?",
+        "Quer dar ele na troca?",
+        "Você quer usar ele como parte do pagamento?",
+        "Você vai adorar esse aparelho. Tem algum aparelho para dar na troca?",
+        "Quer saber quanto esse fica no cartão?",
+    ],
+)
+@pytest.mark.parametrize("fala", ["sim", "esse mesmo"])
+def test_pergunta_da_troca_nunca_escolhe(fala: str, resposta: str) -> None:
+    """Revisao do PR #514 (rodada 2)."""
+    # fora da troca, "esse mesmo" aponta o aparelho e escolhe
+    assert sim_a_outro_assunto(fala, resposta) or (fala != "sim" and "troca" not in resposta)
+
+
+PROPOSTAS_E_OUTRAS_PERGUNTAS = [
+    "Te aviso quando chegar o de 512GB, pode ser?",
+    "Vou reservar o de 512GB, tudo bem?",
+    "Separo o de 512GB e te confirmo, combinado?",
+    "Amanhã chega o de 512GB. Serve?",
+    "Temos o de 512GB chegando sexta. Pode ser?",
+    "Talvez tenha o de 512GB. Serve?",
+    "Pode ser que tenha o de 512GB. Tudo bem?",
+    "O de 512GB depende do fornecedor. Pode ser?",
+    "Você comentou do de 512GB. Tudo bem?",
+    "Você tem um de 512GB. Tudo bem?",
+    "Só temos o de 256GB preto. Quer um carregador?",
+    "Só temos o de 256GB preto. Quer uma película também?",
+    "Só temos o de 256GB preto. Quer ver?",
+    "Só temos o de 256GB preto. Quer simular?",
+    "Só temos o de 256GB preto. Quer falar com um vendedor?",
+    "Só temos o de 256GB preto. Quer que eu mande a foto dele?",
+    "Só temos o de 256GB preto. Te mando as condições, beleza?",
+    "Só temos o de 256GB preto. Enquanto isso te passo o endereço, ok?",
+    "Só temos o de 256GB preto. O pagamento é na loja. Tudo bem?",
+    "Só temos o de 256GB preto. A loja abre às 9h. Tudo bem?",
+    "Só temos o de 256GB preto, mas posso ver outro. Tudo bem?",
+    "Só temos o de 256GB preto. Quer dar uma olhada?",
+    "Só temos o de 256GB preto. Prefere outra cor?",
+    "Só temos o de 256GB preto. Você quer mais espaço?",
+    "Só temos o de 256GB preto. Você quer esperar?",
+    "Se eu conseguir o de 512GB, serve?",
+    "Se chegar o de 512GB, tudo bem?",
+    "Na outra loja tem o de 512GB, serve?",
+    "Não sei se temos o de 512GB. Serve?",
+]
+
+
+@pytest.mark.parametrize("resposta", PROPOSTAS_E_OUTRAS_PERGUNTAS)
+def test_varredura_do_que_nao_e_oferta(resposta: str) -> None:
+    assert valores_aceitos("sim", resposta, M16) == ValoresAceitos()
+
+
+@pytest.mark.parametrize(
+    ("resposta", "esperado"),
+    [
+        (
+            "Ana, no momento só tenho o iPhone 16 lacrado de 256GB na cor Mist Blue, que é azul. "
+            "Serve pra você?",
+            256,
+        ),
+        ("Tenho o seminovo de 128GB por R$ 3.324,05 ou até 12x de R$ 330,00. Pode ser?", 128),
+        ("Hoje temos ele em 256GB. Tudo bem pra você?", 256),
+        ("Só tenho o de 256GB. Essa opção funciona pra você?", 256),
+        ("Só tenho o de 256GB. Essa capacidade está boa pra você?", 256),
+        ("Só tenho o de 256GB. Essa capacidade serve para trabalhar?", 256),
+        ("O de 256GB sai por R$ 5.984,05 à vista, com 1 ano de garantia. Pode ser?", 256),
+    ],
+)
+def test_varredura_do_que_e_oferta(resposta: str, esperado: int) -> None:
+    assert valores_aceitos("sim", resposta, M16).capacidade_gb == esperado
