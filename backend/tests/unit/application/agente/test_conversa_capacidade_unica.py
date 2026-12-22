@@ -5,13 +5,19 @@ reais, LLM fake.
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from app.adapters.outbound.llm.fake import RespostaRoteirizada
 from app.application.agente.estado import EstadoAtendimento
-from app.domain.valores import Capacidade
+from app.application.config.entradas import EntradaLinhaEstoque
+from app.domain.aceite_da_pergunta import CapacidadePerguntada
+from app.domain.estoque import ItemEstoque
+from app.domain.proximo_passo import PERGUNTA_OPCIONAL
+from app.domain.valores import Capacidade, ModeloAparelho
 
 from . import apoio_ferramentas
 from .apoio_ferramentas import item
@@ -264,3 +270,381 @@ async def test_conversa_do_presente() -> None:
     assert estado.ficha.interesse.capacidade == Capacidade(256)
     assert "nao_registrado" not in _resultado(c, 3)
     assert "não respondeu à pergunta da capacidade" not in _mensagem_de_estado(c, 2)
+
+
+# --- a recusa e o que ficou de fora (EQ-619) ------------------------------------------------------
+
+_17 = "iPhone 17"
+_17_PRO = "iPhone 17 Pro"
+_PEDE_17_512: dict[str, Any] = {"modelo": _17, "capacidade": "512GB", "cor": None}
+_PEDE_17_256: dict[str, Any] = {"modelo": _17, "capacidade": "256GB", "cor": None}
+_SO_O_17: dict[str, Any] = {"modelo": _17, "capacidade": None, "cor": None}
+_PRO_512: dict[str, Any] = {"modelo": _17_PRO, "capacidade": "512GB", "cor": None}
+_ITENS_17 = [
+    item("IP17-256-PRETO", _17, 256, "Preto", 6299),
+    item("IP17-256-BRANCO", _17, 256, "Branco", 6299),
+]
+_ITEM_PRO_512 = item("IP17P-512-AZUL", _17_PRO, 512, "Azul", 10999)
+_OFERECER = "oferecer o modelo equivalente que a loja tem"
+_PERGUNTA_DO_PARECIDO = "Quer conferir o iPhone 17 Pro de 512GB?"
+_ACEITA_OUTRA = "Você aceita outra capacidade?"
+_QUAL_CAPACIDADE = "Qual capacidade você procura?"
+_OFERTA_DO_PRO = "Tenho o iPhone 17 Pro com 512GB. Quer conferir?"
+
+
+async def _estoque_da_loja(c: Cenario, itens: list[ItemEstoque]) -> None:
+    """A config da loja com o mesmo estoque da fonte, como em producao."""
+    await c.amb.casos.atualizar_estoque(
+        c.loja_id,
+        [
+            EntradaLinhaEstoque(
+                sku=i.sku,
+                marca=i.modelo.marca,
+                modelo=i.modelo.nome,
+                capacidade_gb=int(i.capacidade),
+                cor=i.cor or "",
+                condicao=i.condicao.value,
+                preco_pix=i.preco_pix.valor,
+                quantidade=i.quantidade,
+                bateria_pct=i.bateria_pct,
+            )
+            for i in itens
+        ],
+    )
+
+
+async def _recusa_o_256(
+    monkeypatch: pytest.MonkeyPatch,
+    itens: list[ItemEstoque],
+    *depois: RespostaRoteirizada,
+    fala: str = "não, queria o de 512",
+) -> Cenario:
+    """Turno 1: pede o iPhone 17 de 512GB, so ha 256GB. Turno 2: a recusa. `depois`: o roteiro a
+    partir do turno da recusa (as respostas do LLM de indice 2 em diante)."""
+    monkeypatch.setattr(apoio_ferramentas, "ITENS_PADRAO", itens)
+    c = await criar_cenario(
+        [
+            RespostaRoteirizada(
+                chamadas=[
+                    chamada("a1", "registrar_interesse", _PEDE_17_512),
+                    chamada("a2", "consultar_estoque", _PEDE_17_512),
+                ]
+            ),
+            texto(_SO_256),
+            *depois,
+        ],
+        ganchos=ganchos_sem_troca_presumida(),
+        nome_contato="Ana",
+    )
+    await _estoque_da_loja(c, itens)
+    await c.turno("quero o iphone 17 de 512gb")
+    await c.turno(fala)
+    return c
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    "antes_do_texto",
+    [
+        [],
+        [_consulta("b1", _PEDE_17_512)],
+        [_consulta("b1", _SO_O_17)],
+        [
+            RespostaRoteirizada(
+                chamadas=[
+                    chamada("b1", "registrar_interesse", _PEDE_17_512),
+                    chamada("b2", "consultar_estoque", _PEDE_17_512),
+                ]
+            )
+        ],
+        [_registra("b1", _PEDE_17_512)],
+        [_consulta("b1", _PRO_512)],
+    ],
+    ids=[
+        "sem_ferramenta",
+        "consulta_512",
+        "consulta_sem_capacidade",
+        "registra_e_consulta",
+        "so_registra",
+        "consulta_o_parecido",
+    ],
+)
+async def test_recusa_oferece_o_parecido(
+    monkeypatch: pytest.MonkeyPatch, antes_do_texto: list[RespostaRoteirizada]
+) -> None:
+    """PRD 078, regra 3: "nao, queria o de 512" leva ao aparelho parecido com 512GB, com ou sem a
+    IA chamar ferramenta."""
+    c = await _recusa_o_256(
+        monkeypatch, [*_ITENS_17, _ITEM_PRO_512], *antes_do_texto, texto(_OFERTA_DO_PRO)
+    )
+
+    lido = _mensagem_de_estado(c, 2)
+    assert _OFERECER in lido
+    assert _PERGUNTA_DO_PARECIDO in lido
+    assert PERGUNTA_OPCIONAL not in lido
+    assert _PERGUNTA_GUARDADA not in lido
+    assert "Não fale de preço" in lido
+    if antes_do_texto:
+        chamada_final = len(c.llm.chamadas) - 1
+        objetivo = _resultado(c, chamada_final)["objetivo"]
+        assert _PERGUNTA_DO_PARECIDO in objetivo
+        assert _PERGUNTA_GUARDADA not in objetivo
+
+    estado = await _estado(c)
+    assert estado.capacidade_perguntada == CapacidadePerguntada(
+        _17, 256, pedida_gb=512, recusada=True, oferecido=_17_PRO
+    )
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("aceite", ["sim", "quero esse", "quero o 17 pro", "pode ser"])
+async def test_aceita_o_parecido_e_a_capacidade_vai_junto(
+    monkeypatch: pytest.MonkeyPatch, aceite: str
+) -> None:
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, _ITEM_PRO_512],
+        texto(_OFERTA_DO_PRO),
+        _consulta("c1", {"modelo": _17_PRO, "capacidade": None, "cor": None}),
+        texto("Separei o de 512GB. Para quando você quer?"),
+    )
+
+    await c.turno(aceite)
+
+    interesse = (await _estado(c)).ficha.interesse
+    assert interesse.modelo is not None and interesse.modelo.nome == _17_PRO
+    assert interesse.capacidade == Capacidade(512)
+    assert _ACEITA_OUTRA not in _mensagem_de_estado(c, 3)
+    assert _PERGUNTA_GUARDADA not in _resultado(c, 4)["objetivo"]
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("fala", ["não", "quanto custa?", "não quero o 17 pro", "vou pensar"])
+async def test_nao_ou_silencio_nao_repete_o_parecido(
+    monkeypatch: pytest.MonkeyPatch, fala: str
+) -> None:
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, _ITEM_PRO_512],
+        texto(_OFERTA_DO_PRO),
+        texto("Entendi."),
+    )
+
+    await c.turno(fala)
+
+    lido = _mensagem_de_estado(c, 3)
+    assert _OFERECER not in lido
+    assert _PERGUNTA_DO_PARECIDO not in lido
+    assert _ACEITA_OUTRA in lido
+    assert "já foi oferecido o iPhone 17 Pro de 512GB" in lido
+    assert "nem em aparelho parecido" not in lido
+    interesse = (await _estado(c)).ficha.interesse
+    assert interesse.modelo is not None and interesse.modelo.nome == _17
+    assert interesse.capacidade is None
+
+
+@pytest.mark.conversa
+async def test_volta_para_o_de_256_depois_do_parecido(monkeypatch: pytest.MonkeyPatch) -> None:
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, _ITEM_PRO_512],
+        texto(_OFERTA_DO_PRO),
+        _registra("c1", _PEDE_17_256),
+        texto("Anotado! Qual cor?"),
+    )
+
+    await c.turno("tá, vai o de 256 então")
+
+    estado = await _estado(c)
+    assert estado.ficha.interesse.capacidade == Capacidade(256)
+    assert estado.capacidade_perguntada is None
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    "antes_do_texto", [[], [_consulta("b1", _PEDE_17_512)]], ids=["sem_ferramenta", "consulta"]
+)
+async def test_recusa_sem_parecido(
+    monkeypatch: pytest.MonkeyPatch, antes_do_texto: list[RespostaRoteirizada]
+) -> None:
+    """Sem nenhum parecido: pergunta se aceita outra capacidade, e o "sim" grava a unica."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        *antes_do_texto,
+        texto("Não tenho com 512GB. Você aceita outra capacidade?"),
+        _consulta("c1", _SO_O_17),
+        texto("Anotado! Qual cor você prefere?"),
+    )
+
+    lido = _mensagem_de_estado(c, 2)
+    assert _ACEITA_OUTRA in lido
+    assert _OFERECER not in lido
+    assert PERGUNTA_OPCIONAL not in lido
+    if antes_do_texto:
+        assert _ACEITA_OUTRA in _resultado(c, 3)["objetivo"]
+
+    await c.turno("sim")
+
+    assert (await _estado(c)).ficha.interesse.capacidade == Capacidade(256)
+
+
+@pytest.mark.conversa
+async def test_nao_sem_dizer_qual_pergunta_a_capacidade(monkeypatch: pytest.MonkeyPatch) -> None:
+    """PRD 078, regra 3: so "nao", sem nenhuma capacidade pedida antes (pediu uma condicao que nao
+    ha, e o modelo so tem 256GB)."""
+    monkeypatch.setattr(apoio_ferramentas, "ITENS_PADRAO", _ITENS_17)
+    c = await criar_cenario(
+        [
+            _consulta("a1", {**_SO_O_17, "condicao": "seminovo"}),
+            texto("Seminovo não tenho; do iPhone 17 tenho o de 256GB. A de 256GB serve?"),
+            texto("Entendi. Qual capacidade você procura?"),
+        ],
+        ganchos=ganchos_sem_troca_presumida(),
+        nome_contato="Ana",
+    )
+    await _estoque_da_loja(c, _ITENS_17)
+
+    await c.turno("quero o iphone 17 seminovo")
+    assert (await _estado(c)).capacidade_perguntada == CapacidadePerguntada(_17, 256)
+    await c.turno("não")
+
+    lido = _mensagem_de_estado(c, 2)
+    assert _QUAL_CAPACIDADE in lido
+    assert _ACEITA_OUTRA not in lido
+    assert _PERGUNTA_GUARDADA not in lido
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    ("de_512", "fala", "motivo"),
+    [
+        (
+            item("IP17-512-PRETO", _17, 512, "Preto", 11000),
+            "quero o iphone 17 de 512gb, até 7 mil",
+            "a de 512GB passa do orçamento dele",
+        ),
+        (
+            item("IP17-512-ROSA", _17, 512, "Rosa", 11000),
+            "quero o iphone 17 de 512gb, nada de rosa",
+            "a de 512GB só tem em rosa, cor que ele não quer",
+        ),
+    ],
+    ids=["orcamento", "cor_recusada"],
+)
+async def test_fora_do_orcamento_cita_as_duas(
+    monkeypatch: pytest.MonkeyPatch, de_512: ItemEstoque, fala: str, motivo: str
+) -> None:
+    """PRD 078, regra 4: a IA recebe as duas capacidades e o motivo, sem o preco do que saiu."""
+    monkeypatch.setattr(apoio_ferramentas, "ITENS_PADRAO", [*_ITENS_17, de_512])
+    pede = {**_PEDE_17_512, "orcamento_max": 7000 if "7 mil" in fala else None}
+    c = await criar_cenario(
+        [
+            RespostaRoteirizada(
+                chamadas=[
+                    chamada("a1", "registrar_interesse", pede),
+                    chamada("a2", "consultar_estoque", _PEDE_17_512),
+                ]
+            ),
+            texto("O de 512GB fica de fora; tenho o de 256GB. A de 256GB serve pra você?"),
+            _registra("b1", _PEDE_17_256),
+            texto("Anotado! Qual cor você prefere?"),
+        ],
+        ganchos=ganchos_sem_troca_presumida(),
+        nome_contato="Ana",
+    )
+
+    await c.turno(fala)
+
+    lido = _resultado(c, 1)
+    assert lido["fora_da_oferta"] == motivo
+    assert motivo in lido["objetivo"]
+    assert "A de 256GB serve pra você?" in lido["objetivo"]
+    assert "só tem a de" not in lido["objetivo"]
+    assert "11000" not in json.dumps(lido, ensure_ascii=False)
+    assert "11.000" not in json.dumps(lido, ensure_ascii=False)
+
+    await c.turno("serve")
+
+    assert (await _estado(c)).ficha.interesse.capacidade == Capacidade(256)
+
+
+@pytest.mark.conversa
+async def test_recusa_do_que_passa_do_orcamento_nao_diz_que_nao_tem(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A de 512GB do proprio 17 passa do orcamento e o Pro de 512GB cabe: oferece o Pro e a IA
+    fica sabendo que o 17 de 512GB existe."""
+    monkeypatch.setattr(
+        apoio_ferramentas,
+        "ITENS_PADRAO",
+        [
+            *_ITENS_17,
+            item("IP17-512-PRETO", _17, 512, "Preto", 11000),
+            item("IP17P-512-AZUL", _17_PRO, 512, "Azul", 7500),
+        ],
+    )
+    pede = {**_PEDE_17_512, "orcamento_max": 7000}
+    c = await criar_cenario(
+        [
+            RespostaRoteirizada(
+                chamadas=[
+                    chamada("a1", "registrar_interesse", pede),
+                    chamada("a2", "consultar_estoque", _PEDE_17_512),
+                ]
+            ),
+            texto("A de 256GB serve pra você?"),
+            texto(_OFERTA_DO_PRO),
+        ],
+        ganchos=ganchos_sem_troca_presumida(),
+        nome_contato="Ana",
+    )
+
+    await c.turno("quero o iphone 17 de 512gb, até 7 mil")
+    await c.turno("não, queria o de 512")
+
+    lido = _mensagem_de_estado(c, 2)
+    assert _PERGUNTA_DO_PARECIDO in lido
+    assert "a de 512GB passa do orçamento dele" in lido
+    assert "11.000" not in lido and "11000" not in lido
+
+
+@pytest.mark.conversa
+async def test_insistir_na_pedida_depois_da_oferta_nao_repete_o_parecido(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A consulta nao pode desfazer o objetivo do gancho e oferecer o mesmo aparelho de novo."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, _ITEM_PRO_512],
+        texto(_OFERTA_DO_PRO),
+        _consulta("c1", _PEDE_17_512),
+        texto("Do 17 só tenho 256GB livre. Você aceita outra capacidade?"),
+    )
+
+    await c.turno("não, queria o de 512 mesmo")
+
+    objetivo = _resultado(c, 4)["objetivo"]
+    assert _ACEITA_OUTRA in objetivo
+    assert _PERGUNTA_DO_PARECIDO not in objetivo
+
+
+@pytest.mark.conversa
+async def test_parecido_de_outra_marca_vai_com_a_marca(monkeypatch: pytest.MonkeyPatch) -> None:
+    galaxy = replace(
+        item("S25-512-PRETO", "Galaxy S25", 512, "Preto", 5999),
+        modelo=ModeloAparelho.de("Galaxy S25", "Samsung"),
+    )
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, galaxy],
+        texto("Tenho o Samsung Galaxy S25 com 512GB. Quer conferir?"),
+        texto("Separei."),
+    )
+
+    assert "Quer conferir o Samsung Galaxy S25 de 512GB?" in _mensagem_de_estado(c, 2)
+
+    await c.turno("sim")
+
+    modelo = (await _estado(c)).ficha.interesse.modelo
+    assert modelo is not None and (modelo.nome, modelo.marca) == ("Galaxy S25", "Samsung")

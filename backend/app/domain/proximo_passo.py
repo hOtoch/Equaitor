@@ -251,6 +251,7 @@ _ESCOLHA_DA_OPCAO: Final = "Qual dessas opções prefere?"  # a mesma de `pergun
 _SERVE_A_OPCAO_UNICA: Final = "Serve pra você?"
 _SERVE_A_CAPACIDADE_UNICA: Final = "Essa capacidade serve pra você?"
 _ACEITA_OUTRA_CAPACIDADE: Final = "Você aceita outra capacidade?"
+_QUAL_CAPACIDADE: Final = "Qual capacidade você procura?"
 _FRASES_FIXAS: Final[dict[Passo, str]] = {
     Passo.NOME: "Como posso te chamar?",
     Passo.ORCAMENTO: "Qual valor você pretende investir?",
@@ -285,7 +286,8 @@ def _pergunta_modelo(passo: Passo, detalhe: Mapping[str, str], s: SituacaoTurno)
         return "Qual dessas opções fica melhor para você?"
     if passo is Passo.CAPACIDADE and detalhe.get("capacidade_unica"):
         if detalhe.get("recusada"):
-            return _ACEITA_OUTRA_CAPACIDADE
+            # sem saber qual ele quer, pergunta-se qual (PRD 078, regra 3)
+            return _ACEITA_OUTRA_CAPACIDADE if detalhe.get("pedida") else _QUAL_CAPACIDADE
         if detalhe.get("fora"):  # a mensagem cita as duas: a pergunta diz qual delas
             return f"A de {detalhe['capacidade_unica']} serve pra você?"
         return _SERVE_A_CAPACIDADE_UNICA
@@ -319,6 +321,8 @@ def _pergunta_modelo(passo: Passo, detalhe: Mapping[str, str], s: SituacaoTurno)
         return _HORA_DA_VISITA
     if passo is Passo.OFERECER_EQUIVALENTE:
         modelo = detalhe.get("modelo")
+        if modelo and (capacidade := detalhe.get("capacidade")):
+            modelo = f"{modelo} de {capacidade}"  # spec 078: o parecido da recusa
         return f"Quer conferir o {modelo}?" if modelo else "Quer conferir esse modelo?"
     if passo is Passo.ACEITA_COR:
         cor = detalhe.get("cor")
@@ -370,17 +374,22 @@ def _motivo_de_fora(motivo: str) -> str:
     return "não atende ao que ele pediu"
 
 
-def _detalhe_da_capacidade(p: CapacidadePerguntada) -> dict[str, str]:
+def texto_de_fora(fora: tuple[tuple[int, str], ...]) -> str:
+    """ "a de 512GB passa do orcamento dele": o que a loja tem e ficou de fora, sem preco."""
+    return "; ".join(f"a de {Capacidade(gb)} {_motivo_de_fora(motivo)}" for gb, motivo in fora)
+
+
+def detalhe_da_capacidade(p: CapacidadePerguntada) -> dict[str, str]:
     """O que o objetivo leva da capacidade perguntada (nunca o preco do que ficou de fora)."""
     detalhe = {"capacidade_unica": str(Capacidade(p.capacidade_gb))}
     if p.fora:
-        detalhe["fora"] = "; ".join(
-            f"a de {Capacidade(gb)} {_motivo_de_fora(motivo)}" for gb, motivo in p.fora
-        )
+        detalhe["fora"] = texto_de_fora(p.fora)
     if p.recusada:
         detalhe["recusada"] = "sim"
         if p.pedida_gb is not None:
             detalhe["pedida"] = str(Capacidade(p.pedida_gb))
+            if p.oferecido:
+                detalhe["oferecido"] = f"{p.oferecido} de {detalhe['pedida']}"
     return detalhe
 
 
@@ -395,7 +404,7 @@ def _objetivo(
 ) -> Objetivo:
     d = dict(detalhe or {})
     if passo is Passo.CAPACIDADE and (perguntada := _capacidade_em_aberto(s)):
-        d.update(_detalhe_da_capacidade(perguntada))
+        d.update(detalhe_da_capacidade(perguntada))
     if passo is Passo.MODELO and s.pedido_pendente:
         d["ja_escreveu"] = s.pedido_pendente
     preferido = Objetivo(
@@ -812,6 +821,7 @@ def _detalhe_legivel(detalhe: Mapping[str, str]) -> str:
             "fora",
             "recusada",
             "pedida",
+            "oferecido",
             DUAS_CORES,
         }
     ]
@@ -825,12 +835,20 @@ def _sobre_a_capacidade_unica(detalhe: Mapping[str, str]) -> str:
     fora = detalhe.get("fora")
     fim = "sem outra escolha na pergunta"
     if detalhe.get("recusada"):
+        pedida = detalhe.get("pedida")
         porque = ""
         if fora:
             porque = f"; ficou de fora: {fora}. Diga isso, sem o preço do que ficou de fora"
-        elif pedida := detalhe.get("pedida"):
+        if oferecido := detalhe.get("oferecido"):
+            porque += f"; já foi oferecido o {oferecido}: não ofereça de novo"
+        elif pedida and not fora:
             porque = f"; não há a de {pedida} para oferecer, nem em aparelho parecido. Diga isso"
-        return f"ele não quis a de {unica}{porque}; veja se aceita outra capacidade, {fim}"
+        veja = (
+            "veja se aceita outra capacidade"
+            if pedida
+            else ("pergunte qual capacidade ele procura")
+        )
+        return f"ele não quis a de {unica}{porque}; {veja}, {fim}"
     if fora:
         return (
             f"para o que ele pediu, a opção é a de {unica}; ficou de fora: {fora}. Cite as duas, "

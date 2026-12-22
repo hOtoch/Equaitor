@@ -35,6 +35,7 @@ class CapacidadePerguntada:
     pedida_gb: int | None = None                    # a que o cliente queria e não há
     fora: tuple[tuple[int, str], ...] = ()          # (512, "orcamento") | (512, "cor_recusada:rosa")
     recusada: bool = False
+    oferecido: str | None = None                    # o parecido já oferecido na recusa
 
 def aceitou_a_capacidade(fala: str, ultima_resposta: str | None, p: CapacidadePerguntada) -> bool: ...
 def recusou_a_capacidade(fala: str, ultima_resposta: str | None, p: CapacidadePerguntada) -> int | None | Literal[False]: ...
@@ -54,7 +55,7 @@ def parecidos_com_capacidade(
 
 As formas vagas ("pode ser?", "tudo bem?") continuam na regra de hoje (`valores_aceitos`), que exige a oferta reconhecida: "já verifico o de 256GB, tudo bem?" não é oferta. Com `capacidade_perguntada` do mesmo modelo, `valores_aceitos` só prova essa capacidade; nunca outra ("O de 512GB só existe no Pro. Serve?").
 
-**Decisor.** Com `capacidade_perguntada` e a capacidade em aberto, o passo `CAPACIDADE` sai com o detalhe `capacidade_unica`, venha do estoque, da ficha ou de um passo adiado: pergunta "Essa capacidade serve pra você?", sem alternativas. Com `recusada`, a pergunta é "Você aceita outra capacidade?"; o "sim" a ela grava a única que há. O texto do objetivo traz o que ficou de fora e o motivo, sem preço, e só diz "a loja só tem" quando `fora` está vazio.
+**Decisor.** Com `capacidade_perguntada` e a capacidade em aberto, o passo `CAPACIDADE` sai com o detalhe `capacidade_unica`, venha do estoque, da ficha ou de um passo adiado: pergunta "Essa capacidade serve pra você?", sem alternativas. Com `recusada`, a pergunta é "Você aceita outra capacidade?" (o "sim" a ela grava a única que há) ou, se ele nunca disse qual quer, "Qual capacidade você procura?". O texto do objetivo traz o que ficou de fora e o motivo, sem preço, e só diz "a loja só tem" quando `fora` está vazio.
 
 Com algo de fora, a mensagem cita duas capacidades, e a pergunta diz qual: "A de 256GB serve pra você?". Enquanto o campo valer, "qual capacidade?" também não aparece como alternativa de outro passo, e o gancho `repeticao` não pode pular a capacidade nem marcá-la como "sem preferência".
 
@@ -66,9 +67,11 @@ Com algo de fora, a mensagem cita duas capacidades, e a pergunta diz qual: "A de
 - achou: candidato `OFERECER_EQUIVALENTE` com o modelo e a capacidade; `consultar_estoque` do mesmo modelo no turno devolve o mesmo passo, em vez de repetir "serve?";
 - não achou: marca `recusada`.
 
+O parecido oferecido fica em `oferecido` e não se repete: se o cliente insiste, sai outro ou a pergunta "Você aceita outra capacidade?". No aceite ("sim", "quero esse" ou o nome do modelo), o gancho grava o modelo e a capacidade pedida, qualquer que seja a ferramenta que a IA chame. No turno da recusa a pergunta é obrigatória.
+
 `parecidos_com_capacidade` ordena por marca do pedido, depois pelo mesmo nível, depois pelo nível vizinho, e por fim pela ordem de `equivalentes`. O nível vizinho é necessário para o exemplo do PRD: o iPhone 17 é intermediário e o 17 Pro é topo. `equivalentes` não muda.
 
-**O que ficou de fora.** A consulta compara as capacidades do modelo antes e depois dos filtros. Se o cliente pediu a que saiu, e sobra uma, a consulta devolve a etapa da capacidade com `fora`, em vez de `acima_do_orcamento` ou `so_cor_recusada`. Sem nenhuma sobrando, tudo fica como hoje.
+**O que ficou de fora.** A consulta compara as capacidades do modelo antes e depois dos filtros. Se o cliente pediu a que saiu, e sobra uma, a consulta devolve a etapa da capacidade com `fora`, em vez de `acima_do_orcamento` ou `so_cor_recusada`. Sem nenhuma sobrando, ou com várias, tudo fica como hoje. Quem não disse a capacidade segue como hoje (a única é assumida), mas nas etapas de cor e condição a IA recebe `fora_da_oferta` e não lê mais que é a única do modelo. A oferta de um aparelho só (spec 059) não cita o que ficou de fora.
 
 ## Dados e migrations
 Nenhuma migration: o campo fica no JSON do estado; estado antigo lê `None`.
@@ -108,5 +111,6 @@ O caso novo do eval é a recusa ("não, queria o de 512"): a IA deve oferecer o 
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-22 | Onda 3: `oferecido`, "Qual capacidade você procura?", aceite do parecido no gancho, limites do que ficou de fora |
 | 2026-12-22 | Onda 2: a consulta com a pergunta no ar não grava a capacidade nem pula para a cor |
 | 2026-12-22 | Onda 1: "essa capacidade serve?" dispensa o número; pergunta com o número quando algo ficou de fora; quando a recusa conta; o gancho `repeticao` não pula a capacidade |

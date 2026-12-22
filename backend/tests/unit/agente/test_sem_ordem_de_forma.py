@@ -171,13 +171,15 @@ async def test_nenhum_gancho_antes_dita_pergunta_ou_tamanho() -> None:
 # Ganchos que nunca dao nota ou so agem em casos fora do corpus (ex.: midia que o canal nao
 # suporta; `marca_pedida` e `valores.antes` (spec 065) so gravam no estado;
 # `cor_mais_barata.antes` (spec 077) so age com a cor ja oferecida e o estoque da loja: coberto em
-# `test_conversa_oferta.py`).
+# `test_conversa_oferta.py`); `capacidade_unica.antes` (spec 078) so age com a capacidade
+# perguntada: coberto em `test_conversa_capacidade_unica.py`.
 SEM_NOTA_NO_CORPUS = frozenset(
     {
         "midia_nao_suportada.processar",
         "marca_pedida.processar",
         "valores.antes",
         "cor_mais_barata.antes",
+        "capacidade_unica.antes",
     }
 )
 

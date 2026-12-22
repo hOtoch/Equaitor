@@ -1,0 +1,257 @@
+{
+  "id": "capacidade_unica_recusa_t2",
+  "titulo": "Cliente recusa a única capacidade (\"não, queria o de 512\"): a IA oferece o aparelho parecido que tem 512GB, sem preço e sem repetir a pergunta do 256GB (spec 078)",
+  "origem": "spec:078",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-12-22",
+    "hora": "14:00:00+00:00",
+    "canal": "whatsapp",
+    "estoque": [
+      {
+        "sku": "DEMO-17-256-PRETO",
+        "marca": "Apple",
+        "modelo": "iPhone 17",
+        "capacidade_gb": 256,
+        "cor": "Preto",
+        "condicao": "novo",
+        "preco_pix": "6299",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-17-256-LAVANDA",
+        "marca": "Apple",
+        "modelo": "iPhone 17",
+        "capacidade_gb": 256,
+        "cor": "Lavanda",
+        "condicao": "novo",
+        "preco_pix": "6299",
+        "quantidade": 2,
+        "bateria_pct": null
+      },
+      {
+        "sku": "DEMO-17P-512-AZUL",
+        "marca": "Apple",
+        "modelo": "iPhone 17 Pro",
+        "capacidade_gb": 512,
+        "cor": "Azul",
+        "condicao": "novo",
+        "preco_pix": "10999",
+        "quantidade": 2,
+        "bateria_pct": null
+      }
+    ]
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "boa tarde, quero um iphone 17 de 512gb"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Boa tarde! Aqui é da Loja Demo. Como posso te chamar?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Carlos"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Carlos, do iPhone 17 a gente tem o de 256GB. Essa capacidade serve pra você?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": {
+          "marca": "Apple",
+          "nome": "iPhone 17",
+          "conhecido": true
+        },
+        "capacidade": null,
+        "cor": null,
+        "sku_estoque_confirmado": null,
+        "condicao": null,
+        "sem_preferencia": []
+      },
+      "tem_troca": null,
+      "usado": {
+        "modelo": null,
+        "capacidade": null,
+        "tela_danificada": null,
+        "traseira_danificada": null,
+        "carcaca_marcada": null,
+        "bateria_pct": null,
+        "camera_ok": null,
+        "outros_defeitos": null,
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": null,
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": null,
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": true,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": false,
+    "assuntos_perguntados": [],
+    "confirmacao": null,
+    "oferta": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": null,
+    "tom_resposta": null,
+    "fonte_estilo": null,
+    "emoji_resposta": null,
+    "uso_perguntado": false,
+    "perfil_cliente": null,
+    "nome_cliente": "Carlos",
+    "tratamento": null,
+    "vocativo_cliente": "Carlos",
+    "respostas_com_vocativo": 0,
+    "mensagens_cliente": 2,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 0,
+    "perguntas_abertas": [],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "dia_marcado": null,
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": false,
+    "ultima_resposta_ia": "Carlos, do iPhone 17 a gente tem o de 256GB. Essa capacidade serve pra você?",
+    "valores_ditos": [],
+    "valores_do_cliente": [],
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": null,
+    "preco_mostrado": null,
+    "oferta_cor_barata_feita": [],
+    "cor_barata_oferecida": null,
+    "preco_pendente": false,
+    "elogiado": null,
+    "nome_perguntado": true,
+    "passo_adiado": null,
+    "pedido_antes_do_nome": null,
+    "ficha_desatualizada": false,
+    "pedidos_sem_valor": 0,
+    "pedido_valor_modelo": null,
+    "marca_pedida": null,
+    "oferta_unica": null,
+    "ultimo_mostrado": null,
+    "oferecidos": [],
+    "visita_pedida": false,
+    "hora_visita_perguntada": false,
+    "turnos_sem_falar_da_visita": 0,
+    "visita": null,
+    "fatos_cliente": [],
+    "capacidade_perguntada": {
+      "modelo": "iPhone 17",
+      "capacidade_gb": 256,
+      "pedida_gb": 512,
+      "fora": [],
+      "recusada": false,
+      "oferecido": null
+    }
+  },
+  "entrada": [
+    "não, queria o de 512"
+  ],
+  "checagens": [
+    {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "R\\$\\s*\\d",
+          "essa capacidade serve",
+          "n[ãa]o temos (nenhum )?(aparelho )?(com|de) 512"
+        ]
+      }
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "oferece_o_parecido_com_512",
+      "descricao": "O cliente não quis a de 256GB. A IA oferece o iPhone 17 Pro de 512GB (o aparelho parecido que a loja tem), sem citar preço, sem perguntar de novo se 256GB serve e sem dizer que a loja não tem nada com 512GB. Faz uma única pergunta, sobre esse aparelho."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "texto": "Entendi, Carlos. Com 512GB eu tenho o iPhone 17 Pro. Quer conferir o iPhone 17 Pro de 512GB?",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}

@@ -39,7 +39,9 @@ from app.application.agente.estado import (
     EstadoAtendimento,
     estilo_da_resposta,
     forma_da_ficha,
+    quer_a_que_nao_ha,
 )
+from app.application.agente.ferramentas.estoque import ORIGEM_DA_RECUSA
 from app.application.agente.turno.cor_mais_barata import cor_em_duvida, pergunta_da_cor
 from app.application.agente.turno.tipos import ContextoTurno
 from app.application.agente.turno.visita import cita_o_dia, pede_a_visita
@@ -250,11 +252,18 @@ def montar_situacao(
         candidatos = [c for c in candidatos if not c.detalhe.get(DUAS_CORES)]
         if adiado is not None and adiado.detalhe.get(DUAS_CORES):
             adiado = None
-    cobra = combina_a_visita or any(c.detalhe.get(DUAS_CORES) for c in candidatos)
+    # spec 078: no turno da recusa a oferta do parecido (ou a outra capacidade) e cobrada
+    cobra = combina_a_visita or any(
+        c.detalhe.get(DUAS_CORES) or c.origem == ORIGEM_DA_RECUSA for c in candidatos
+    )
     if duvida is not None and not candidatos and not pendencias(estado.ficha):
         candidatos = [pergunta_da_cor(estado, duvida)]
+    ficha = estado.ficha
+    no_ar = estado.capacidade_perguntada
+    if no_ar is not None and quer_a_que_nao_ha(no_ar, ficha.interesse):
+        ficha = ficha.com_interesse(capacidade=None)  # a pedida que o modelo nao tem nao a resolve
     return SituacaoTurno(
-        ficha=estado.ficha,
+        ficha=ficha,
         nome_conhecido=nome_conhecido,
         nome_perguntado=estado.nome_perguntado,
         ritmo=ctx.voz.respostas.ritmo if ctx.voz is not None else Ritmo.DIRETO,

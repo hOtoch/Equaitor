@@ -123,8 +123,8 @@ async def test_so_cor_recusada_de_outra_capacidade_mantem_a_pergunta() -> None:
         replace(estado, cores_recusadas=("rosa",)),
     )
 
-    assert r.conteudo["so_cor_recusada"] is True
-    assert r.estado.capacidade_perguntada == _GUARDADA
+    assert r.conteudo["fora_da_oferta"] == "a de 512GB só tem em rosa, cor que ele não quer"
+    assert r.estado.capacidade_perguntada == replace(_GUARDADA, fora=((512, "cor_recusada:rosa"),))
 
 
 def _ctx_do_turno(*textos: str) -> ContextoTurno:
