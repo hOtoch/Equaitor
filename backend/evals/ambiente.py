@@ -22,6 +22,7 @@ from app.application.agente.processar_conversa import ProcessarConversa
 from app.application.agente.repositorio import RepositorioAtendimentoEmMemoria
 from app.application.agente.transcricao import RepositorioTranscricaoEmMemoria
 from app.application.agente.turno import GanchosTurno, ganchos_padrao
+from app.application.agente.turno.tipos import ContextoTurno, ResumoRodada
 from app.application.canal import Canal, CanalPort
 from app.application.config.casos_de_uso import CasosDeUsoConfig
 from app.application.config.memoria import criar_casos_em_memoria
@@ -78,6 +79,9 @@ class Ambiente:
     casos: CasosDeUsoConfig
     """A configuracao da loja demo (preco, pagamento, troca, estoque, perfil): os casos do eval a
     sobrepoem por aqui, sem abrir o `ProcessarConversa`."""
+    rodadas: list[ResumoRodada]
+    """O resumo de cada rodada do agente: as ferramentas com o resultado inteiro (o da transcricao
+    e a copia que a IA leu)."""
 
     async def cliente_fala(self, texto: str) -> None:
         """O cliente manda uma mensagem e o agente processa o turno."""
@@ -85,13 +89,18 @@ class Ambiente:
         await self.caso(self.conversa_id)
 
 
-def _ganchos_do(llm: LLMPort, reescrita: bool | None) -> GanchosTurno | None:
+def _ganchos_do(llm: LLMPort, reescrita: bool | None, rodadas: list[ResumoRodada]) -> GanchosTurno:
     """Com o FakeLLM roteirizado (modo fake) nao ha reescrita: as respostas sao fixas e uma
     chamada a mais consumiria a do turno seguinte; os ganchos colam a frase pronta como antes
     (spec 017). Com a LLM real vale a cadeia padrao, reescrita incluida. `reescrita` forca."""
     if reescrita is None:
         reescrita = not isinstance(llm, FakeLLM)
-    return None if reescrita else replace(ganchos_padrao(), verificadores=())
+
+    async def guardar(ctx: ContextoTurno, resumo: ResumoRodada) -> None:
+        rodadas.append(resumo)
+
+    ganchos = ganchos_padrao(observador=guardar)
+    return ganchos if reescrita else replace(ganchos, verificadores=())
 
 
 async def montar_ambiente(
@@ -132,6 +141,7 @@ async def montar_ambiente(
     # com a data fixa, a hora tambem: as ferramentas comparam horarios com `agora`
     parede = RelogioParedeFalso(datetime.combine(hoje, hora)) if hoje else None
     voz = perfil_atendimento or PERFIL_DO_EVAL.get()
+    rodadas: list[ResumoRodada] = []
     caso = ProcessarConversa(
         conversas=conversas,
         transcricao=transcricao,
@@ -145,8 +155,17 @@ async def montar_ambiente(
         hoje=relogio,
         relogio_parede=parede,
         perfis=LeitorPerfilFixo(voz) if voz else None,
-        ganchos=_ganchos_do(llm, reescrita),
+        ganchos=_ganchos_do(llm, reescrita, rodadas),
     )
     return Ambiente(
-        caso, conversas, transcricao, atendimento, eventos, loja_id, lead_id, conversa_id, casos
+        caso,
+        conversas,
+        transcricao,
+        atendimento,
+        eventos,
+        loja_id,
+        lead_id,
+        conversa_id,
+        casos,
+        rodadas,
     )

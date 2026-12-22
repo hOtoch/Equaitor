@@ -33,6 +33,13 @@ cola nada (caso real de 2026-12-07: a estimativa era colada em 5 respostas segui
 estimativa sai (colada ou ja no texto da IA) o gancho grava `estimativa_troca_dita`. Com preco e
 estimativa no mesmo turno entram as duas frases, na ordem preco e estimativa. Mensagem pronta de
 ferramenta (ficha, fechamento) nunca e tocada.
+Spec 077 (a oferta vem antes da ficha): quando o turno fez uma oferta (`calcular_proposta`,
+`liberar_desconto` ou `comparar_concorrente` com `texto_pronto` e `estado.oferta`), o que o cliente
+precisa ver e o valor dela, na forma escolhida: Pix e parcelado nao sao exigidos juntos. O
+verificador cobra esse valor mesmo sem pedido de preco e, se a reescrita tambem vier sem ele,
+`processar` poe o `texto_pronto` antes da pergunta (a mesma rede minima da `cor_mais_barata`): o
+cliente so aceita um valor que viu. A resposta que faz a oferta tambem precisa perguntar se ele a
+aceita (mesmo com a pergunta opcional do objetivo); a pergunta nunca e colada (spec 052).
 O valor vem da ferramenta, nunca do modelo. Roda antes dos outros ganchos de saida.
 Spec 017: a colagem e o ultimo recurso; antes dela o laco do turno roda o verificador `falta`
 (mesmas condicoes) e pede a IA que reescreva uma vez. Ao colar grava `saida_corrigida`
@@ -54,7 +61,10 @@ from typing import Any
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.texto_resposta import e_mensagem_pronta
 from app.application.agente.turno.tipos import ContextoTurno, SaidaProcessada
+from app.domain.abertura import e_pergunta_de_cumprimento
+from app.domain.perguntas_resposta import inserir_antes_da_pergunta, perguntas_da_resposta
 from app.domain.preco_aparelho import pede_preco
+from app.domain.proximo_passo import Passo
 from app.domain.valores_conferidos import valores_da_resposta, valores_no_json
 
 _STATUS_COM_VALOR = ("preco", "a_partir_de")
@@ -144,6 +154,61 @@ def _ultima_estimativa(resultados: Sequence[dict[str, Any]]) -> dict[str, Any] |
 
 
 _STATUS_SEM_VALOR = ("bloqueado", "pedir_cor")
+_FERRAMENTAS_DA_OFERTA = ("calcular_proposta", "liberar_desconto", "comparar_concorrente")
+
+
+def _oferta_do_turno(
+    estado: EstadoAtendimento, resultados: Sequence[dict[str, Any]]
+) -> tuple[str, Decimal] | None:
+    """(texto pronto, valor) da oferta que o turno fez (spec 077); None sem oferta no turno. O
+    valor e o da forma escolhida na oferta do estado, e so conta se o texto da ferramenta o traz.
+    A oferta da cor mais barata tem o gancho dela."""
+    if estado.oferta is None or estado.handoff_solicitado:
+        return None
+    forma = (estado.oferta.get("proposta") or {}).get("forma_escolhida") or {}
+    valor = _primeiro_valor(forma.get("valor_a_vista") or forma.get("valor_parcela"))
+    for r in reversed(resultados):
+        saida = r.get("saida")
+        if r.get("nome") not in _FERRAMENTAS_DA_OFERTA or r.get("erro"):
+            continue
+        if not isinstance(saida, dict) or saida.get("cor_mais_barata_oferecida"):
+            continue
+        texto = saida.get("texto_pronto")
+        if valor is not None and isinstance(texto, str) and valor in valores_da_resposta(texto):
+            return texto, valor
+    return None
+
+
+def _oferta_nao_dita(
+    estado: EstadoAtendimento, texto: str, resultados: Sequence[dict[str, Any]]
+) -> str | None:
+    """O texto pronto da oferta do turno, se a resposta nao traz o valor dela."""
+    oferta = _oferta_do_turno(estado, resultados)
+    if oferta is None or not texto.strip() or e_mensagem_pronta(texto, resultados):
+        return None
+    pronto, valor = oferta
+    return None if _ja_traz(texto, valor) else pronto
+
+
+def _falta_a_pergunta_da_oferta(
+    ctx: ContextoTurno,
+    estado: EstadoAtendimento,
+    texto: str,
+    resultados: Sequence[dict[str, Any]],
+) -> str | None:
+    """A pergunta da oferta, se a resposta que fez a oferta nao pergunta nada. Vale mesmo com a
+    pergunta opcional do objetivo (o cliente perguntou "e a vista?"): sem ela o cliente nao tem
+    o que aceitar. So com o objetivo no aceite, e nunca colada (spec 052)."""
+    objetivo = ctx.objetivo
+    if objetivo is None or objetivo.passo is not Passo.ACEITA_OFERTA:
+        return None
+    if _oferta_do_turno(estado, resultados) is None or not texto.strip():
+        return None
+    if e_mensagem_pronta(texto, resultados):
+        return None
+    if any(not e_pergunta_de_cumprimento(p) for p in perguntas_da_resposta(texto)):
+        return None
+    return objetivo.pergunta_modelo
 
 
 def _pendencia(
@@ -162,6 +227,9 @@ def _pendencia(
     """
     pendente = estado.preco_pendente
     pediu = pendente or any(pede_preco(t) for t in ctx.textos)
+    oferta = _oferta_do_turno(estado, resultados)
+    if oferta is not None and _ja_traz(texto, oferta[1]):
+        return False  # o valor que o cliente precisava saiu: o da oferta
     for r in resultados:
         saida = r.get("saida")
         if r.get("erro") or not isinstance(saida, dict):
@@ -205,7 +273,9 @@ def _achados(
     if not texto.strip():
         return None
     pediu = estado.preco_pendente or any(pede_preco(t) for t in ctx.textos)
-    consulta = _ultimo_preco(resultados) if pediu else None
+    # com a oferta no turno vale o valor dela (spec 077), nao o Pix e o parcelado da consulta
+    com_oferta = _oferta_do_turno(estado, resultados) is not None
+    consulta = _ultimo_preco(resultados) if pediu and not com_oferta else None
     estimativa = _ultima_estimativa(resultados)
     if (consulta is None and estimativa is None) or e_mensagem_pronta(texto, resultados):
         return None
@@ -255,6 +325,7 @@ def _nota_de_chamar_a_ferramenta(
         or any(pede_preco(t) for t in ctx.textos)
         or e_mensagem_pronta(texto, resultados)
         or any(r.get("nome") == "consultar_preco" for r in resultados)
+        or _oferta_do_turno(estado, resultados) is not None
     ):
         return None
     return (
@@ -272,18 +343,30 @@ async def falta(
     """Verificador (spec 017; spec 065): a nota do que a IA esqueceu, com os valores exatos.
 
     As mesmas condicoes do `processar`; a IA reescreve com as palavras dela. O valor vem da
-    ferramenta, nunca do modelo: o Pix e a parcela exatos do preco tem de estar no texto.
+    ferramenta, nunca do modelo: o Pix e a parcela exatos do preco (ou o valor da oferta, spec
+    077) tem de estar no texto.
     """
+    oferta = _oferta_nao_dita(estado, texto, resultados)
     achados = _achados(ctx, estado, texto, resultados)
-    if achados is None:
-        return _nota_de_chamar_a_ferramenta(ctx, estado, texto, resultados)
-    faltam = _o_que_falta(texto, *achados)
-    if not faltam:
+    faltam = [] if achados is None else _o_que_falta(texto, *achados)
+    if oferta is not None:
+        faltam.append(f'o valor da oferta, sem mudar nenhum número: "{oferta}"')
+    notas: list[str] = []
+    if faltam:
+        notas.append(
+            "o cliente precisa ver o valor calculado pelo sistema e a sua resposta não o traz. "
+            f"Diga-o {_PEDIDO_DA_NOTA}: " + "; ".join(faltam)
+        )
+    if pergunta := _falta_a_pergunta_da_oferta(ctx, estado, texto, resultados):
+        notas.append(
+            "a resposta faz uma oferta e não pergunta se o cliente a aceita. Termine com esta "
+            f'pergunta: "{pergunta}"'
+        )
+    if notas:
+        return ". ".join(notas)
+    if achados is not None:
         return None
-    return (
-        "o cliente precisa ver o valor calculado pelo sistema e a sua resposta não o traz. "
-        f"Diga-o {_PEDIDO_DA_NOTA}: " + "; ".join(faltam)
-    )
+    return _nota_de_chamar_a_ferramenta(ctx, estado, texto, resultados)
 
 
 async def processar(
@@ -292,7 +375,11 @@ async def processar(
     texto: str,
     resultados: Sequence[dict[str, Any]],
 ) -> SaidaProcessada:
-    """So atualiza o estado; o texto da IA sai intacto (spec 059: nada de frase colada)."""
+    """Atualiza o estado; o texto da IA sai intacto (spec 059: nada de frase colada), menos
+    quando ele nao traz o valor da oferta que o cliente vai aceitar (spec 077)."""
+    oferta = _oferta_nao_dita(estado, texto, resultados)
+    if oferta is not None:
+        texto = inserir_antes_da_pergunta(texto, oferta)
     atualizado = estado
     pendente = _pendencia(ctx, estado, texto, resultados)
     if pendente != estado.preco_pendente:

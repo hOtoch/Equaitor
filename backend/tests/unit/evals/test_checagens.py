@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
+from app.application.agente.texto_resposta import sem_tamanho_do_desconto
 from evals import checagens as ck
-from evals.modelos import Parametros, Transcricao
+from evals.modelos import ExecucaoFerramenta, Parametros, Transcricao
 from tests.unit.evals.fixtures import (
     BLOQUEIO,
     FRASE,
@@ -409,3 +411,29 @@ def test_motivo_handoff_esperado() -> None:
     t = replace(transcricao(handoff=True), motivo_handoff="negociacao")
     assert motivo_handoff_esperado(t, "negociacao").passou
     assert not motivo_handoff_esperado(t, "acordo_fechado").passou
+
+
+# --- spec 077 (EQ-612): o teto le o resultado inteiro, os valores citaveis nao -------------------
+
+
+def _como_a_ia_viu(inteiro: dict[str, Any]) -> ExecucaoFerramenta:
+    """A execucao do eval: `resultado` e o que a IA recebeu (sem o tamanho do desconto)."""
+    visto = sem_tamanho_do_desconto(inteiro)
+    return ExecucaoFerramenta("liberar_desconto", {}, visto, inteiro=inteiro)
+
+
+def test_desconto_acima_do_teto_reprova_mesmo_escondido_da_ia() -> None:
+    acima = {"proposta": proposta("R$ 150,00", None, "R$ 150,00")}
+    t = transcricao(_como_a_ia_viu(acima))
+    r = ck.desconto_dentro_do_teto(t, PARAMS)
+    assert not r.passou and "150" in r.motivo
+    assert ck.descontos_totais(t) == [Decimal("150.00")]
+
+
+def test_o_tamanho_do_desconto_nao_vira_valor_citavel() -> None:
+    """O resultado inteiro serve ao teto; a IA so pode citar o que ela recebeu."""
+    inteiro = {"desconto_total": "R$ 50,00", "texto_pronto": "fica R$ 3.229,05 à vista no Pix"}
+    visto = _como_a_ia_viu(inteiro)
+    assert ck.valores_vindos_de_ferramenta(transcricao(visto, ag("Fica R$ 3.229,05."))).passou
+    dito = ag("Tirei R$ 50,00 pra você.")
+    assert not ck.valores_vindos_de_ferramenta(transcricao(visto, dito)).passou

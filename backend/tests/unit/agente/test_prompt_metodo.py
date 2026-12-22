@@ -507,3 +507,18 @@ def test_bloqueio_do_preco_envia_a_pergunta_como_veio() -> None:
     prefixo = carregar_prefixo()
     assert "faça só a pergunta do objetivo do turno (ela já diz por que precisa)" in prefixo
     assert "mantenha-a como está no `texto_pronto`" not in prefixo
+
+
+def test_oferta_antes_da_ficha_sem_o_tamanho_do_desconto() -> None:
+    """Spec 077 (caso de 2026-12-22: "quanto fica em 5x?" recebia a ficha e o desconto saía como
+    "R$ 50,00"): o prompt manda oferta, aceite e só então a ficha, e as conversas modelo perguntam
+    "Vamos prosseguir com essa oferta?"."""
+    prefixo = carregar_prefixo()
+    regras, exemplos = prefixo.split("# Conversas modelo", 1)
+    oferta = regras.split("Oferta e ficha:")[1].split("\n")[0]
+    assert "`status: oferta`" in oferta and "Aceito o valor" in oferta
+    assert oferta.index("`status: oferta`") < oferta.index("ficha de confirmação")
+    assert '"e à vista?" = Pix' in oferta
+    assert "nem diga de quanto ele é" in regras
+    assert "Vamos prosseguir com essa oferta?" in exemplos
+    assert "Fechamos" not in prefixo

@@ -234,9 +234,10 @@ async def test_resumo_do_pedido_sai_inteiro_mesmo_acima_do_limite() -> None:
     await c.turno("quero o iphone 16 128 preto, nao tenho troca, credito em 10x, compro hoje")
 
     log.clear()
+    antes = len(canal.textos)  # a oferta do 1o turno pode sair em partes
     await c.turno("sim")
 
-    ficha = canal.textos[1:]
+    ficha = canal.textos[antes:]
     assert len(ficha) == 1
     assert ficha[0].startswith("Confere seu pedido:")
     assert len(ficha[0]) > 60

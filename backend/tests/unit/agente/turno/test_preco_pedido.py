@@ -12,6 +12,7 @@ mesmo assim, a resposta sai como esta e a falta fica registrada na Qualidade da 
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import uuid4
@@ -21,6 +22,7 @@ import pytest
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.turno import ContextoTurno, SaidaProcessada, preco_pedido
 from app.application.config.modelos import PerfilLoja
+from app.domain.proximo_passo import ModoResposta, Objetivo, Passo
 
 PEDIDO = (
     "Boa tarde. Gostaria de informações sobre o iPhone 15 Pro Max 256 GB seminovo, valor à vista."
@@ -582,3 +584,139 @@ async def test_ficha_da_proposta_apaga_a_pendencia() -> None:
     }
     saida = await _rodar_pendente("Ficha: total R$ 5.000,00", [ficha])
     assert saida.estado is not None and saida.estado.preco_pendente is False
+
+
+# --- spec 077 (EQ-612): com a oferta no turno, vale o valor dela ---------------------------------
+
+PARCELA_5X = "R$ 755,01"
+TEXTO_DA_OFERTA = (
+    "Com o seu iPhone 13 Pro Max 128GB na troca, fica *5x de até R$ 755,01 no cartão "
+    "(total até R$ 3.775,05)*."
+)
+SEM_O_VALOR = "Dá pra fazer sim. Vamos prosseguir com essa oferta?"
+COM_O_VALOR = "Em 5x fica R$ 755,01 por mês. Vamos prosseguir com essa oferta?"
+
+
+def _estado_com_oferta(**mudancas: Any) -> EstadoAtendimento:
+    forma = {"parcelas": 5, "valor_parcela": PARCELA_5X, "total_pago": "R$ 3.775,05"}
+    oferta = {"proposta": {"forma_escolhida": forma}, "rodada": "r1"}
+    return EstadoAtendimento(oferta=oferta, **mudancas)
+
+
+def _da_oferta(nome: str = "calcular_proposta", **saida: Any) -> dict[str, Any]:
+    conteudo = {"status": "oferta", "texto_pronto": TEXTO_DA_OFERTA, **saida}
+    return {"nome": nome, "entrada": {}, "saida": conteudo, "erro": False}
+
+
+async def _falta_na_oferta(
+    texto: str, resultados: list[dict[str, Any]], *textos: str, **estado: Any
+) -> str | None:
+    ctx = _ctx(*(textos or ("quanto fica em 5x?",)))
+    return await preco_pedido.falta(ctx, _estado_com_oferta(**estado), texto, resultados)
+
+
+@pytest.mark.parametrize(
+    "ferramenta", ["calcular_proposta", "liberar_desconto", "comparar_concorrente"]
+)
+async def test_falta_o_valor_da_oferta(ferramenta: str) -> None:
+    nota = await _falta_na_oferta(SEM_O_VALOR, [_da_oferta(ferramenta)])
+    assert nota is not None and TEXTO_DA_OFERTA in nota
+
+
+async def test_a_oferta_dispensa_o_pix_e_o_parcelado_juntos() -> None:
+    """ "quanto fica em 5x?": a `consultar_preco` do mesmo turno não obriga a dizer o Pix."""
+    resultados = [_preco(), _da_oferta()]
+    assert await _falta_na_oferta(COM_O_VALOR, resultados) is None
+    saida = await preco_pedido.processar(
+        _ctx("quanto fica em 5x?"), _estado_com_oferta(), COM_O_VALOR, resultados
+    )
+    assert saida.texto == COM_O_VALOR
+    assert saida.estado is None  # o preço não fica pendente para o turno seguinte
+
+
+async def test_com_a_oferta_o_preco_pendente_nao_manda_chamar_consultar_preco() -> None:
+    nota = await _falta_na_oferta(COM_O_VALOR, [_da_oferta()], "sim", preco_pendente=True)
+    assert nota is None
+
+
+async def test_processar_poe_o_valor_da_oferta_antes_da_pergunta() -> None:
+    """A rede mínima: a IA escreveu (e reescreveu) sem o valor; o cliente precisa vê-lo antes de
+    aceitar. A pergunta é a da IA, nada é colado dela."""
+    saida = await preco_pedido.processar(
+        _ctx("mas e a vista?"), _estado_com_oferta(), SEM_O_VALOR, [_da_oferta()]
+    )
+    assert saida.texto == (f"Dá pra fazer sim. {TEXTO_DA_OFERTA} Vamos prosseguir com essa oferta?")
+
+
+@pytest.mark.parametrize(
+    ("caso", "estado", "resultados"),
+    [
+        ("sem_oferta_no_estado", EstadoAtendimento(), [_da_oferta()]),
+        ("vendedor_chamado", _estado_com_oferta(handoff_solicitado=True), [_da_oferta()]),
+        ("oferta_de_turno_anterior", _estado_com_oferta(), []),
+        ("ferramenta_com_erro", _estado_com_oferta(), [{**_da_oferta(), "erro": True}]),
+        (
+            "cor_mais_barata",  # o valor é o da outra cor, garantido pelo gancho dela
+            _estado_com_oferta(),
+            [
+                _da_oferta(
+                    "liberar_desconto",
+                    cor_mais_barata_oferecida=True,
+                    texto_pronto="Na cor Rosa ele sai por R$ 4.099,00 à vista.",
+                )
+            ],
+        ),
+        (
+            "texto_pronto_sem_o_valor_da_oferta",
+            _estado_com_oferta(),
+            [_da_oferta("comparar_concorrente", texto_pronto="O nosso já sai por R$ 1,00.")],
+        ),
+    ],
+)
+async def test_sem_oferta_no_turno_nada_e_cobrado(
+    caso: str, estado: EstadoAtendimento, resultados: list[dict[str, Any]]
+) -> None:
+    ctx = _ctx("ok")
+    assert await preco_pedido.falta(ctx, estado, SEM_O_VALOR, resultados) is None, caso
+    saida = await preco_pedido.processar(ctx, estado, SEM_O_VALOR, resultados)
+    assert saida.texto == SEM_O_VALOR, caso
+
+
+def _ctx_com_objetivo(passo: Passo, *, opcional: bool = True) -> ContextoTurno:
+    objetivo = Objetivo(
+        passo=passo,
+        modo=ModoResposta.NORMAL,
+        pergunta_modelo="Vamos prosseguir com essa oferta?",
+        detalhe={},
+        motivo=None,
+        pergunta_opcional=opcional,
+    )
+    return replace(_ctx("mas e a vista?"), objetivo=objetivo)
+
+
+async def test_falta_a_pergunta_da_oferta_nova_mesmo_opcional() -> None:
+    """ "mas e à vista?" é pergunta do cliente: a do objetivo fica opcional (spec 066), mas a
+    oferta nova precisa do "vamos prosseguir?" para o cliente aceitar."""
+    nota = await preco_pedido.falta(
+        _ctx_com_objetivo(Passo.ACEITA_OFERTA),
+        _estado_com_oferta(),
+        "Em 5x fica R$ 755,01.",
+        [_da_oferta()],
+    )
+    assert nota is not None and '"Vamos prosseguir com essa oferta?"' in nota
+    assert "o valor da oferta" not in nota
+
+
+@pytest.mark.parametrize(
+    ("passo", "texto", "resultados"),
+    [
+        (Passo.NENHUM, "Em 5x fica R$ 755,01.", [_da_oferta()]),
+        (Passo.ACEITA_OFERTA, "Em 5x fica R$ 755,01. Fechamos?", [_da_oferta()]),
+        (Passo.ACEITA_OFERTA, "A garantia é de 1 ano.", []),  # sem oferta neste turno
+    ],
+)
+async def test_falta_nao_cobra_a_pergunta_da_oferta(
+    passo: Passo, texto: str, resultados: list[dict[str, Any]]
+) -> None:
+    ctx = _ctx_com_objetivo(passo)
+    assert await preco_pedido.falta(ctx, _estado_com_oferta(), texto, resultados) is None

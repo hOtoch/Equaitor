@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
@@ -94,6 +94,23 @@ def eventos_de_ferramenta(mensagens: list[Any]) -> list[ExecucaoFerramenta]:
     return saida
 
 
+def com_resultado_inteiro(
+    execucoes: list[ExecucaoFerramenta], anotadas: Iterable[Mapping[str, Any]]
+) -> list[ExecucaoFerramenta]:
+    """Poe em cada execucao (lida da transcricao, a copia que a IA recebeu) o resultado inteiro
+    anotado pela rodada, na ordem das chamadas (spec 077: o teto de desconto le o que a IA nao
+    ve)."""
+    restantes = iter(anotadas)
+    completas: list[ExecucaoFerramenta] = []
+    for e in execucoes:
+        for a in restantes:
+            if a["nome"] == e.nome and a["entrada"] == e.entrada:
+                e = replace(e, inteiro=a["saida"])
+                break
+        completas.append(e)
+    return completas
+
+
 def uso_do_agente(amb: Ambiente) -> UsoTokens:
     """Soma o uso dos eventos `llm_uso` que o agente gravou no ambiente."""
     total = UsoTokens.vazio()
@@ -165,6 +182,7 @@ class Sessao:
         self.eventos: list[Evento] = []
         self.turnos = 0
         self._vistas = vistas
+        self._rodadas_vistas = len(amb.rodadas)
         self._enviadas = 0
         self._antes = estado_inicial
 
@@ -208,7 +226,10 @@ class Sessao:
         """Junta ferramentas, textos enviados e a marca do que a rodada provocou."""
         self.turnos += 1
         transcricao_llm = await self.amb.transcricao.listar(self.conversa_id)
-        self.eventos.extend(eventos_de_ferramenta(transcricao_llm[self._vistas :]))
+        anotadas = [f for r in self.amb.rodadas[self._rodadas_vistas :] for f in r.ferramentas]
+        self._rodadas_vistas = len(self.amb.rodadas)
+        execucoes = eventos_de_ferramenta(transcricao_llm[self._vistas :])
+        self.eventos.extend(com_resultado_inteiro(execucoes, anotadas))
         self._vistas = len(transcricao_llm)
         self.eventos.extend(MensagemAgente(t) for t in self.canal.textos[self._enviadas :])
         self._enviadas = len(self.canal.textos)

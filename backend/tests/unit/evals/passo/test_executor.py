@@ -5,11 +5,14 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date, time
 
-from app.adapters.outbound.llm.fake import FakeLLM
+import pytest
+
+from app.adapters.outbound.llm.fake import FakeLLM, RespostaRoteirizada
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.transcricao import desserializar_mensagem
 from app.application.canal import Canal
 from app.application.llm import BlocoTexto, MensagemLLM
+from app.application.llm import ChamadaFerramenta as ChamadaLLM
 from app.domain.valores import Dinheiro
 from evals.ambiente import montar_ambiente
 from evals.conversa import CanalColetor, Sessao, uso_do_agente
@@ -18,7 +21,13 @@ from evals.modelos import (
     MarcaTurno,
     MensagemCliente,
 )
-from evals.passo.caso import AmbientePasso, ChecagemTurno, roteiro_do_caso
+from evals.passo.caso import (
+    AmbientePasso,
+    CasoPasso,
+    ChecagemTurno,
+    carregar_casos,
+    roteiro_do_caso,
+)
 from evals.passo.executor import executar_passo, montar_ambiente_do_caso
 
 from ._apoio import caso_basico
@@ -212,3 +221,65 @@ async def test_sessao_com_historico_semeado_so_conta_o_turno_novo() -> None:
     ferramentas = [e for e in sessao.eventos if isinstance(e, ExecucaoFerramenta)]
     assert ferramentas == [], "o historico semeado nao e do turno"
     assert uso_do_agente(amb).entrada > 0
+
+
+# --- spec 077 (EQ-612): o eval le o resultado inteiro das ferramentas ----------------------------
+
+
+def _caso_do_desconto(teto: str) -> CasoPasso:
+    """Um caso do eval que libera o degrau de R$ 50,00 da loja demo, conferido com outro teto."""
+    caso = next(c for c in carregar_casos() if c.id == "roteiro_05_desconto_degraus_t3")
+    checagens = (ChecagemTurno("desconto_dentro_do_teto", {"teto": teto}),)
+    return replace(caso, checagens=checagens)
+
+
+@pytest.mark.parametrize(("teto", "passa"), [("100", True), ("10", False)])
+async def test_desconto_acima_do_teto_reprova_pelo_executor(teto: str, passa: bool) -> None:
+    """A IA nao recebe mais o bloco `desconto` (spec 077): sem o resultado inteiro a checagem
+    passaria sem conferir nada."""
+    caso = _caso_do_desconto(teto)
+    r = await executar_passo(caso, FakeLLM(roteiro_do_caso(caso)))
+
+    assert r.erro is None
+    (checagem,) = r.checagens
+    assert checagem.passou is passa, checagem.motivo
+    (liberado,) = [f for f in r.turno.ferramentas if f.nome == "liberar_desconto"]
+    assert "desconto" not in liberado.resultado  # o que a IA viu
+    assert liberado.inteiro is not None and liberado.inteiro["desconto"]["total"] == "R$ 50,00"
+
+
+async def test_cada_execucao_da_sessao_recebe_o_resultado_da_sua_chamada() -> None:
+    """Duas ferramentas por rodada, em duas rodadas: o inteiro nao troca de dono."""
+
+    def chama(i: str, nome: str, entrada: dict[str, object]) -> ChamadaLLM:
+        return ChamadaLLM(i, nome, entrada)
+
+    interesse = {"modelo": "iPhone 15"}
+    roteiro = [
+        RespostaRoteirizada(
+            chamadas=[
+                chama("a1", "registrar_interesse", interesse),
+                chama("a2", "consultar_estoque", interesse),
+            ]
+        ),
+        RespostaRoteirizada(texto="Qual capacidade?"),
+        RespostaRoteirizada(chamadas=[chama("b1", "registrar_usado", {"tem_troca": False})]),
+        RespostaRoteirizada(texto="Anotado."),
+    ]
+    canal = CanalColetor()
+    amb = await montar_ambiente(FakeLLM(roteiro), canal, date(2026, 11, 20))
+    sessao = Sessao(amb, canal, await amb.atendimento.obter(amb.loja_id, amb.lead_id))
+    await sessao.falar("oi")  # a abertura do codigo, sem LLM
+    await sessao.falar("quero um iphone 15")
+    await sessao.falar("não tenho troca")
+
+    execucoes = [e for e in sessao.eventos if isinstance(e, ExecucaoFerramenta)]
+    assert [e.nome for e in execucoes] == [
+        "registrar_interesse",
+        "consultar_estoque",
+        "registrar_usado",
+    ]
+    for e in execucoes:
+        assert e.inteiro is not None
+        # o "objetivo" entra so na copia que a IA le
+        assert set(e.resultado) - {"objetivo"} <= set(e.inteiro), e.nome

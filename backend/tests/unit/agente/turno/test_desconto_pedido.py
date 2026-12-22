@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
+import pytest
+
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.turno import ContextoTurno, desconto_pedido, ganchos_padrao
 from app.application.config.modelos import PerfilLoja
@@ -201,3 +203,55 @@ def test_ordem_nos_ganchos_padrao() -> None:
     verificadores = [v.__module__.rsplit(".", 1)[-1] for v in g.verificadores]
     assert verificadores.index("ameaca") < verificadores.index("desconto_pedido")
     assert verificadores.index("desconto_pedido") < verificadores.index("cor_mais_barata")
+
+
+# --- spec 077 (EQ-612): a forma perguntada e o desconto sem tamanho ------------------------------
+
+SEM_TAMANHO = "Não diga de quanto é o desconto"
+OFERTA_NO_AR = {
+    "proposta": {"forma_escolhida": {"parcelas": 5, "valor_parcela": "R$ 755,01"}},
+    "rodada": "r1",
+}
+
+
+@pytest.mark.parametrize(
+    ("fala", "forma"),
+    [
+        # a fala do caso de 2026-12-22: o desconto foi calculado em 5x, a forma da ficha
+        ("se eu comprar a vista voces fazem um desconto?", "à vista (Pix)"),
+        ("tem desconto no pix?", "à vista (Pix)"),
+        ("faz um desconto em 5x?", "em 5x no cartão"),
+        ("tem desconto no cartão?", "no cartão"),
+        ("consegue um desconto no débito?", "no débito"),
+    ],
+)
+async def test_nota_cita_a_forma_que_o_cliente_perguntou(fala: str, forma: str) -> None:
+    r = await desconto_pedido.antes(_ctx(fala), _estado())
+    assert f"perguntou {forma}" in r.notas[0], r.notas[0]
+    assert SEM_TAMANHO in r.notas[0]
+
+
+@pytest.mark.parametrize("fala", [MELHORAR, "tem desconto à vista ou em 5x?"])
+async def test_nota_sem_forma_unica_nao_inventa_forma(fala: str) -> None:
+    r = await desconto_pedido.antes(_ctx(fala), _estado())
+    assert "perguntou" not in r.notas[0] and SEM_TAMANHO in r.notas[0]
+
+
+async def test_nota_de_comparar_tambem_manda_nao_dizer_o_tamanho() -> None:
+    r = await desconto_pedido.antes(_ctx("faz 3.300 no pix?"), _estado())
+    assert "comparar_concorrente" in r.notas[0] and SEM_TAMANHO in r.notas[0]
+    assert "perguntou à vista (Pix)" in r.notas[0]
+
+
+async def test_falta_tambem_manda_a_forma_e_nao_dizer_o_tamanho() -> None:
+    for fala in ("tem desconto a vista?", "faz 3.300 a vista?"):
+        nota = await desconto_pedido.falta(_ctx(fala), _estado(), "Posso ver.", [])
+        assert nota is not None and "perguntou à vista (Pix)" in nota, fala
+        assert "sem dizer de quanto é o desconto" in nota
+
+
+async def test_com_a_oferta_no_ar_o_preco_ja_foi_mostrado() -> None:
+    """A oferta é o preço que o cliente viu, mesmo sem `consultar_preco` antes dela."""
+    estado = _estado(None, oferta=OFERTA_NO_AR)
+    r = await desconto_pedido.antes(_ctx(MELHORAR), estado)
+    assert "liberar_desconto" in r.notas[0]

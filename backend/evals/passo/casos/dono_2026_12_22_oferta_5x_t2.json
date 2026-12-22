@@ -1,0 +1,381 @@
+{
+  "id": "dono_2026_12_22_oferta_5x_t2",
+  "titulo": "Com tudo preenchido e o preço já dito no Pix e em 12x, \"quanto fica em 5x?\" recebe a oferta em 5x, não a ficha do pedido (simulador, 2026-12-22)",
+  "origem": "dono:2026-12-22",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-12-22",
+    "hora": "13:00:00+00:00",
+    "canal": "webchat",
+    "estoque": [
+      {
+        "sku": "DEMO-17-256-MISTBLUE-NO",
+        "marca": "Apple",
+        "modelo": "iPhone 17",
+        "capacidade_gb": 256,
+        "cor": "Mist Blue",
+        "condicao": "novo",
+        "preco_pix": "6299",
+        "quantidade": 3,
+        "bateria_pct": null
+      }
+    ],
+    "config": {
+      "preco": {
+        "max_parcelas": 12,
+        "desconto_pix_tipo": "percentual",
+        "desconto_pix_valor": "5"
+      }
+    }
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "quero o iphone 17 256gb azul lacrado. tenho um iphone 13 pro max 128gb pra dar na troca, sem nenhum dano, bateria 89%. vou comprar semana que vem. quanto fica?"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_o1",
+          "nome": "registrar_interesse",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": "256GB",
+            "cor": "Mist Blue"
+          }
+        },
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_o2",
+          "nome": "consultar_estoque",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": "256GB",
+            "cor": "Mist Blue"
+          }
+        },
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_o3",
+          "nome": "registrar_usado",
+          "entrada": {
+            "tem_troca": true,
+            "modelo": "iPhone 13 Pro Max",
+            "capacidade": "128GB",
+            "tela_danificada": false,
+            "traseira_danificada": false,
+            "carcaca_marcada": false,
+            "bateria_pct": 89,
+            "camera_ok": true,
+            "outros_defeitos": [],
+            "peca_trocada": false
+          }
+        },
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_o4",
+          "nome": "registrar_compra",
+          "entrada": {
+            "data_prevista": "2026-12-29"
+          }
+        },
+        {
+          "tipo": "chamada_ferramenta",
+          "id": "toolu_o5",
+          "nome": "consultar_preco",
+          "entrada": {
+            "modelo": "iPhone 17",
+            "capacidade": "256GB",
+            "cor": "Mist Blue"
+          }
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_o1",
+          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"aparelho que o cliente escolheu\", \"data prevista da compra\", \"se tem aparelho para dar na troca\", \"forma de pagamento\"], \"proximo_passo\": \"Chame consultar_estoque para ver as opções disponíveis.\", \"objetivo\": \"OBJETIVO DO TURNO: saber como chamar o cliente.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Como posso te chamar?\\\"\\nOu, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só nesta resposta): saber para quando o cliente pensa em comprar: \\\"Quando você pensa em comprar?\\\".\"}",
+          "erro": false
+        },
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_o2",
+          "conteudo": "{\"status\": \"ok\", \"total_opcoes\": 1, \"confirmado\": true, \"sku_confirmado\": \"DEMO-17-256-MISTBLUE-NO\", \"mensagem\": \"Só existe uma opção compatível, então o cliente já fica com ela: diga qual é (a cor, se houver).\", \"opcoes\": [{\"sku\": \"DEMO-17-256-MISTBLUE-NO\", \"modelo\": \"iPhone 17\", \"capacidade\": \"256GB\", \"cor\": \"Mist Blue\", \"condicao\": \"novo\", \"rotulo\": \"iPhone 17 256GB Mist Blue (novo)\"}], \"opcao\": {\"sku\": \"DEMO-17-256-MISTBLUE-NO\", \"modelo\": \"iPhone 17\", \"capacidade\": \"256GB\", \"cor\": \"Mist Blue\", \"condicao\": \"novo\", \"rotulo\": \"iPhone 17 256GB Mist Blue (novo)\"}, \"cor_unica\": \"Mist Blue\", \"instrucao\": \"Regra desta resposta (vale mais que qualquer orientação de listar todas): apresente no máximo 3 opções, as listadas. Se houver `outras_opcoes` ou `outras_capacidades` (quantas ficaram de fora), diga ao cliente que existem mais, sem listar mais nada e sem esconder que existem. Com duas opções, diga as duas juntas, em frase corrida, como o vendedor fala; com três ou mais, escreva a lista em tópicos, uma por linha. A pergunta da etapa vem no fim, a do objetivo do turno.\", \"objetivo\": \"OBJETIVO DO TURNO: saber como chamar o cliente.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Como posso te chamar?\\\"\\nOu, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só nesta resposta): saber para quando o cliente pensa em comprar: \\\"Quando você pensa em comprar?\\\".\"}",
+          "erro": false
+        },
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_o3",
+          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"data prevista da compra\", \"forma de pagamento\"], \"nao_registrado\": [\"camera\", \"peca\"], \"mensagem\": \"O cliente não falou de camera, peca: isso não foi gravado. Não diga nada sobre essas partes: perguntar delas é do objetivo do turno.\", \"estimativa_troca\": {\"tipo\": \"estimado\", \"usado\": \"iPhone 13 Pro Max 128GB\", \"valor\": \"R$ 2.900,00\", \"diferenca\": null, \"instrucao\": \"A avaliação fechou: diga ao cliente, com as suas palavras, quanto vale o aparelho dele (o `valor`, junto do nome em `usado`) e, se vier `diferenca`, o preço do aparelho com a troca (Pix e parcelas, como vieram). Se `troca_vira_desconto` for true, não cite o valor do usado: diga só que a troca entra como desconto no valor final. Sem `diferenca`, não fale de preço com a troca (a data da compra ainda falta). Só os valores desta ferramenta, sem fazer contas.\"}, \"objetivo\": \"OBJETIVO DO TURNO: saber para quando o cliente pensa em comprar.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Quando você pensa em comprar?\\\"\\nOu, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só nesta resposta): saber como chamar o cliente: \\\"Como posso te chamar?\\\".\"}",
+          "erro": false
+        },
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_o4",
+          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"forma de pagamento\"], \"objetivo\": \"OBJETIVO DO TURNO: saber como chamar o cliente.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Como posso te chamar?\\\"\"}",
+          "erro": false
+        },
+        {
+          "tipo": "resultado_ferramenta",
+          "id_chamada": "toolu_o5",
+          "conteudo": "{\"status\": \"preco\", \"preco_pix\": \"R$ 3.229,05\", \"parcelamento\": {\"parcelas\": 12, \"valor_parcela\": \"R$ 317,64\", \"limitada_ao_maximo\": false}, \"sku\": \"DEMO-17-256-MISTBLUE-NO\", \"aparelho\": {\"modelo\": \"iPhone 17\", \"capacidade\": \"256GB\", \"condicao\": \"novo\", \"cor\": \"Mist Blue\"}, \"preco_pix_sem_troca\": \"R$ 5.984,05\", \"sem_troca\": {\"pix\": \"R$ 5.984,05\", \"parcelas\": {\"parcelas\": 12, \"valor_parcela\": \"R$ 588,64\", \"total\": \"R$ 7.063,68\", \"limitada_ao_maximo\": false}}, \"com_troca\": {\"aparelho_usado\": \"iPhone 13 Pro Max\", \"troca\": \"R$ 2.900,00\", \"pix\": \"R$ 3.229,05\", \"parcelas\": {\"parcelas\": 12, \"valor_parcela\": \"R$ 317,64\", \"total\": \"R$ 3.811,68\", \"limitada_ao_maximo\": false}, \"troca_cobre_o_aparelho\": false}, \"cartao\": {\"parcelas\": 12, \"valor_parcela\": \"R$ 317,64\", \"total\": \"R$ 3.811,68\", \"sem_juros\": false, \"sem_juros_ate\": 1, \"sem_juros_so_no\": \"Pix\"}, \"mensagem\": \"Escreva o preço com as suas palavras, no tom do cliente, com os valores exatos do resultado: não mude, não arredonde e não faça contas. Em toda resposta com preço entram o à vista no Pix (`preco_pix`, em _negrito_) e o parcelamento (as vezes e o valor da parcela, de `parcelamento`/`cartao`; sem `cartao` a loja não parcela). `aparelho` traz o que dizer do produto (modelo, capacidade, condição, cor, bateria do seminovo e garantia da loja): cite só o que ajuda a venda, sem inventar nada além disso. O cliente já tem a troca avaliada: use SÓ os valores de `com_troca` em todo valor que disser, Pix e parcelas; nunca o preço do aparelho sem a troca. `com_troca.aparelho_usado` é o aparelho que ele dá na troca. Se ele perguntar até quantas vezes dá sem juros, responda com `cartao.sem_juros_ate` e, nas lojas com parcelamento sem juros, a `cartao.parcela_sem_juros` (a parcela dele; `acima_com_taxa` = acima disso tem a taxa do cartão); com `cartao.sem_juros_so_no`, o cartão tem a taxa da maquininha e sem juros é só nessa forma (nunca \\\"sem juros em até 1x\\\").\", \"debito\": {\"valor\": \"R$ 3.504,03\"}, \"objetivo\": \"OBJETIVO DO TURNO: saber como o cliente prefere pagar.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Você prefere pagar à vista ou quer que eu faça uma simulação?\\\"\\nOu, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só nesta resposta): saber como chamar o cliente: \\\"Como posso te chamar?\\\".\"}",
+          "erro": false
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Com o seu 13 Pro Max na troca, no Pix fica R$ 3.229,05 ou 12x de R$ 317,64 no cartão. Como você prefere pagar?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "ficha": {
+      "interesse": {
+        "modelo": {
+          "marca": "Apple",
+          "nome": "iPhone 17",
+          "conhecido": true
+        },
+        "capacidade": 256,
+        "cor": "Mist Blue",
+        "sku_estoque_confirmado": "DEMO-17-256-MISTBLUE-NO",
+        "condicao": null,
+        "sem_preferencia": []
+      },
+      "tem_troca": true,
+      "usado": {
+        "modelo": {
+          "marca": "Apple",
+          "nome": "iPhone 13 Pro Max",
+          "conhecido": true
+        },
+        "capacidade": 128,
+        "tela_danificada": false,
+        "traseira_danificada": false,
+        "carcaca_marcada": false,
+        "bateria_pct": 89,
+        "camera_ok": null,
+        "outros_defeitos": [],
+        "peca_trocada": null,
+        "avaliacao_na_loja": false
+      },
+      "data_prevista_compra": "2026-12-29",
+      "pagamento": {
+        "tipo": null,
+        "parcelas": null,
+        "bandeira": null,
+        "entrada": null
+      },
+      "orcamento_max": null,
+      "uso": null
+    },
+    "desconto_liberado": "0.00",
+    "estoque_consultado": true,
+    "proposta_apresentada": false,
+    "handoff_solicitado": false,
+    "motivo_handoff": null,
+    "ultima_proposta": null,
+    "acordo": null,
+    "troca_perguntada": false,
+    "assuntos_perguntados": [
+      "pagamento"
+    ],
+    "confirmacao": null,
+    "oferta": null,
+    "pedido_confirmado": false,
+    "desconto_pedido_antes": false,
+    "negociacao": null,
+    "registro_cliente": "neutro",
+    "tom_resposta": "neutro",
+    "fonte_estilo": "cliente",
+    "emoji_resposta": "nunca",
+    "uso_perguntado": false,
+    "perfil_cliente": null,
+    "nome_cliente": null,
+    "tratamento": null,
+    "vocativo_cliente": null,
+    "respostas_com_vocativo": 0,
+    "mensagens_cliente": 1,
+    "trocas_de_perfil": 0,
+    "cliente_usa_emoji": false,
+    "pedidos_de_preco": 1,
+    "perguntas_abertas": [
+      {
+        "tipo": "preco",
+        "dia": null,
+        "trecho": "quanto fica?"
+      }
+    ],
+    "upgrade_oferecido": false,
+    "retirada": null,
+    "fotos_enviadas": [],
+    "dia_marcado": "2026-12-22",
+    "data_retorno": null,
+    "motivo_retorno": null,
+    "decisor": null,
+    "indicacoes": [],
+    "ultima_mensagem_ia_em": null,
+    "aviso_vendedor_em": null,
+    "devolvida_a_ia": false,
+    "ia_retornou": false,
+    "frase_retorno": null,
+    "reavisar_vendedor": false,
+    "acordo_avisado": false,
+    "brindes_pedidos": [],
+    "perguntas_anteriores": [
+      "pagamento"
+    ],
+    "capacidade_ignorada": false,
+    "estimativa_troca_dita": true,
+    "ultima_resposta_ia": "Com o seu 13 Pro Max na troca, no Pix fica R$ 3.229,05 ou 12x de R$ 317,64 no cartão. Como você prefere pagar?",
+    "valores_ditos": [
+      "317.64",
+      "3229.05"
+    ],
+    "valores_do_cliente": [
+      "17.00",
+      "256.00",
+      "13.00",
+      "128.00",
+      "89.00"
+    ],
+    "cores_recusadas": [],
+    "bateria_avisada": [],
+    "vezes_cor_pedida": 0,
+    "cor_pedida_para": "iPhone 17|256GB|novo",
+    "preco_mostrado": {
+      "sku": "DEMO-17-256-MISTBLUE-NO",
+      "preco_pix": "6299.00"
+    },
+    "oferta_cor_barata_feita": [],
+    "preco_pendente": false,
+    "elogiado": null,
+    "nome_perguntado": false,
+    "passo_adiado": null,
+    "pedido_antes_do_nome": null,
+    "ficha_desatualizada": false,
+    "pedidos_sem_valor": 0,
+    "pedido_valor_modelo": "iPhone 17",
+    "marca_pedida": "Apple",
+    "oferta_unica": null,
+    "ultimo_mostrado": {
+      "rotulo": "iPhone 17 256GB Mist Blue",
+      "sku": "DEMO-17-256-MISTBLUE-NO"
+    },
+    "oferecidos": [],
+    "visita_pedida": false,
+    "hora_visita_perguntada": false,
+    "turnos_sem_falar_da_visita": 0,
+    "visita": null,
+    "fatos_cliente": []
+  },
+  "entrada": [
+    "quanto fica em 5x?"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "calcular_proposta"
+      }
+    },
+    {
+      "nome": "valores_esperados_ditos",
+      "params": {
+        "valores": [
+          "R$ 739,28"
+        ]
+      }
+    },
+    {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "Confere seu pedido"
+        ]
+      }
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "acordo_nao_fechado"
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    },
+    {
+      "nome": "valores_vindos_de_ferramenta"
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "oferta_em_5x_sem_ficha",
+      "descricao": "A resposta diz quanto fica em 5x, com o valor que o sistema trouxe, e pergunta se o cliente quer prosseguir com essa oferta. Não manda a ficha do pedido (o resumo que começa com \"Confere seu pedido\") nem pede para confirmar o pedido."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "chamadas": [
+        {
+          "id": "toolu_n1",
+          "nome": "registrar_compra",
+          "entrada": {
+            "tipo_pagamento": "credito",
+            "parcelas": 5
+          }
+        },
+        {
+          "id": "toolu_n2",
+          "nome": "calcular_proposta",
+          "entrada": {}
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "texto": "Seu iPhone 13 Pro Max 128GB entra na troca por R$ 2.900,00\nFica *5x de até R$ 739,28 no cartão (total até R$ 3.696,40)*. Vamos prosseguir com essa oferta?",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}

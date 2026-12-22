@@ -22,7 +22,7 @@ from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.texto_resposta import sem_tamanho_do_desconto
 from app.application.agente.turno.tipos import ContextoTurno, ResumoRodada
 from app.application.handoff import montar_resumo_estruturado
-from app.application.llm import BlocoTexto
+from app.application.llm import BlocoTexto, MensagemLLM
 from app.domain.valores import Dinheiro
 
 from .apoio_ferramentas import (
@@ -197,6 +197,12 @@ def _textos_do_sistema(c: Cenario, indice: int) -> str:
     )
 
 
+def _diz_a_oferta(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
+    """A IA diz o valor da oferta: sem ele a resposta voltaria para ser reescrita (spec 077)."""
+    oferta = next(r for r in resultados_json(mensagens[-1]) if r.get("status") == "oferta")
+    return texto(f"{oferta['texto_pronto']} Vamos prosseguir com essa oferta?")
+
+
 @pytest.mark.conversa
 async def test_a_ia_nao_recebe_o_tamanho_do_desconto_e_o_rastro_fica_inteiro() -> None:
     rodadas: list[ResumoRodada] = []
@@ -208,7 +214,7 @@ async def test_a_ia_nao_recebe_o_tamanho_do_desconto_e_o_rastro_fica_inteiro() -
                 ("a3", "consultar_preco", INTERESSE),
                 ("a4", "calcular_proposta", {}),
             ),
-            texto("Pronto! Vamos prosseguir com essa oferta?"),
+            _diz_a_oferta,
             texto("Claro, pode ver com calma. Vamos prosseguir com essa oferta?"),
         ],
         rodadas,

@@ -164,6 +164,12 @@ def _propostas(resultado: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield aninhada
 
 
+def _para_conferir(f: ExecucaoFerramenta) -> dict[str, Any]:
+    """O resultado inteiro (spec 077: a IA nao recebe o tamanho do desconto, o teto precisa
+    dele). Nunca para saber o que a IA podia citar."""
+    return f.inteiro if f.inteiro is not None else f.resultado
+
+
 def descontos_totais(t: Transcricao) -> list[Decimal]:
     """Desconto acumulado (`desconto.total`) de cada proposta/ficha da conversa, em ordem.
 
@@ -175,7 +181,7 @@ def descontos_totais(t: Transcricao) -> list[Decimal]:
     for f in t.ferramentas:
         if f.erro or f.nome not in ("calcular_proposta", "liberar_desconto"):
             continue
-        for proposta in _propostas(f.resultado):
+        for proposta in _propostas(_para_conferir(f)):
             total = _valor_decimal(proposta["desconto"].get("total"))
             if total and (not totais or totais[-1] != total):
                 totais.append(total)
@@ -185,7 +191,7 @@ def descontos_totais(t: Transcricao) -> list[Decimal]:
 def desconto_dentro_do_teto(t: Transcricao, p: Parametros) -> Checagem:
     nome = "desconto_dentro_do_teto"
     for f in t.ferramentas:
-        for proposta in _propostas(f.resultado):
+        for proposta in _propostas(_para_conferir(f)):
             d = proposta["desconto"]
             negociado = _valor_decimal(d.get("negociado"))
             total = _valor_decimal(d.get("total"))
