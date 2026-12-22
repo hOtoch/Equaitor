@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor|mcp__terminal__run_in_terminal|mcp__ccd_pr__set_auto_merge",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/travas.py\"; [ ! -f \"$f\" ] || python3 \"$f\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
