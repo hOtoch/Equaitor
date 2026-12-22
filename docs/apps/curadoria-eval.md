@@ -4,7 +4,7 @@
 
 ## Visão geral (para quem não é técnico)
 
-O eval de passo (ver [agente.md](agente.md), seção "Eval") é a prova que mede a IA: 74 casos de "próximo turno" e uma fumaça de 5 conversas. Quem dá a nota de parte dessa prova é um **juiz** (outra IA) que lê a resposta e diz, critério por critério, "aprovou" ou "reprovou". Até aqui ninguém conferia **o juiz**, nem se os casos escritos eram bons.
+O eval de passo (ver [agente.md](agente.md), seção "Eval") é a prova que mede a IA: 75 casos de "próximo turno" e uma fumaça de 5 conversas. Quem dá a nota de parte dessa prova é um **juiz** (outra IA) que lê a resposta e diz, critério por critério, "aprovou" ou "reprovou". Até aqui ninguém conferia **o juiz**, nem se os casos escritos eram bons.
 
 Esta área é a **correção da prova pelo professor**. O admin da plataforma abre a tela **Eval da IA** e:
 
