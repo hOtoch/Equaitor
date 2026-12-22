@@ -167,3 +167,37 @@ def test_sem_a_forma_tira_a_forma_da_oferta(
 )
 def test_sem_a_forma_de_outra_forma_e_none(fala: str, forma: PedidoDeForma | None) -> None:
     assert sem_a_forma(fala, forma) is None
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        # revisao do PR #515: data e quantidade nao sao parcelas
+        "compro em 10 de janeiro",
+        "compro em 10/01",
+        "sim, passo aí em 10/01",
+        "vi em 2 lojas mais barato, faz desconto?",
+        "em 3 semanas eu compro",
+        "recebo em 5.000",
+        "chego em 10 minutinhos",
+        "somos em 4 pessoas",
+    ],
+)
+def test_numero_solto_de_outra_coisa_nao_e_parcela(fala: str) -> None:
+    assert forma_perguntada(fala) is None
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "em 5",
+        "pode ser em 5?",
+        "em 5, por favor",
+        "quanto fica em 5 no cartão?",
+        "em 5 sem juros",
+        "em 5 mesmo",
+        "e em 5 fica quanto?",
+    ],
+)
+def test_numero_solto_no_fim_da_oracao_e_parcela(fala: str) -> None:
+    assert forma_perguntada(fala) == EM_5X
