@@ -263,50 +263,124 @@ def _com_o_preto_mais_barato(c: Cenario) -> None:
     fonte._itens[c.loja_id].append(item("IP17-256-PRETO", "iPhone 17", 256, "Preto", 6000))
 
 
-@pytest.mark.conversa
-@pytest.mark.parametrize(
-    ("fala", "cor"),
-    [
-        ("sim", "Preto"),
-        ("fechado", "Preto"),
-        ("quero o preto", "Preto"),
-        ("não, prefiro o azul", "Mist Blue"),
-        ("fecho no azul em 5x", "Mist Blue"),
-    ],
-)
-async def test_sim_a_cor_mais_barata_nao_aceita_a_oferta_antiga(fala: str, cor: str) -> None:
-    """Revisão do PR #515: com a oferta do azul no ar, "tem desconto?" oferece o preto; o "sim"
-    trazia a ficha do azul, no preço antigo. Agora leva ao preto, com oferta nova."""
-    c = await _cenario(
-        [
-            *_oferta_em_5x(),
-            _chama(("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})),
-            _repassa_o_texto_pronto,
-            _chama(("d1", "calcular_proposta", None)),
-            _repassa_o_texto_pronto_ou_segue,
-        ]
-    )
+QUAL_COR = "Você fica com o preto ou com o Mist Blue?"
+PEDE_DESCONTO = ("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})
+
+
+def _segue(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
+    """A IA diante do resultado de `calcular_proposta`: pergunta a cor, repassa a oferta, ou deixa
+    o sistema enviar a ficha."""
+    if any(r.get("status") == "confirmar_cor" for r in resultados_json(mensagens[-1])):
+        return texto(QUAL_COR)
+    return _repassa_o_texto_pronto_ou_segue(mensagens)
+
+
+def _ate_a_cor_mais_barata() -> list[Roteiro]:
+    return [*_oferta_em_5x(), _chama(PEDE_DESCONTO), _repassa_o_texto_pronto]
+
+
+async def _com_a_cor_oferecida(roteiro: list[Roteiro]) -> Cenario:
+    c = await _cenario([*_ate_a_cor_mais_barata(), *roteiro])
     _com_o_preto_mais_barato(c)
     await c.turno(PEDIDO)
     await c.turno(QUANTO_EM_5X)
-    do_azul = _valor(await _estado(c), "valor_parcela")
-
     await c.turno("tem desconto?")
     assert "Na cor Preto" in c.canal.textos[-1]
     assert (await _estado(c)).oferta is None
+    return c
 
+
+PROPOSTA: tuple[str, str, None] = ("d1", "calcular_proposta", None)
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("no_meio", [False, True])
+@pytest.mark.parametrize("fala", ["sim", "fechado", "vou levar"])
+async def test_sim_a_cor_mais_barata_pergunta_a_cor(fala: str, no_meio: bool) -> None:
+    """Revisão do PR #515: com a oferta do azul no ar, "tem desconto?" oferece o preto, e o "sim"
+    trazia a ficha do azul. Decisão do dono (2026-12-22): o código não troca o aparelho, a IA
+    confirma a cor antes de seguir. Vale também com outra pergunta no meio."""
+    meio = [texto(f"Tem 1 ano de garantia do fabricante. {PERGUNTA}")] if no_meio else []
+    c = await _com_a_cor_oferecida(
+        [
+            *meio,
+            _chama(PROPOSTA),
+            _segue,
+            _chama(
+                ("e1", "confirmar_item", {"sku": "IP17-256-PRETO"}),
+                ("e2", "calcular_proposta", None),
+            ),
+            _repassa_o_texto_pronto,
+        ]
+    )
+    if no_meio:
+        await c.turno("tem garantia?")
     await c.turno(fala)
-    resposta = c.canal.textos[-1]
+    assert c.canal.textos[-1] == QUAL_COR
     estado = await _estado(c)
-    assert estado.ficha.interesse.cor == cor
-    if cor == "Preto":
-        assert FICHA not in resposta and resposta.endswith(PERGUNTA), resposta
-        assert _valor(estado, "valor_parcela") != do_azul
-        assert estado.confirmacao is None
-    elif fala.startswith("fecho"):
-        assert resposta.startswith(FICHA) and "Mist Blue" in resposta  # valor do azul ja dito
-    else:
-        assert FICHA not in resposta and _valor(estado, "valor_parcela") == do_azul
+    assert estado.ficha.interesse.cor == "Mist Blue"
+    assert estado.oferta is None and estado.confirmacao is None
+
+    await c.turno("o preto")
+    resposta = c.canal.textos[-1]
+    assert (await _estado(c)).ficha.interesse.cor == "Preto"
+    assert "na cor preto" in resposta.lower() and resposta.endswith(PERGUNTA), resposta
+    assert FICHA not in resposta
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    "fala",
+    ["prefiro o azul mesmo, tem garantia?", "quero o azul. tem garantia?", "não quero o preto"],
+)
+async def test_ficar_com_a_cor_da_ficha_encerra_a_outra(fala: str) -> None:
+    """Revisão do PR #515, rodada 3: a recusa junto de uma pergunta se perdia, e "vou levar"
+    trazia o preto."""
+    c = await _com_a_cor_oferecida(
+        [texto(f"Tem 1 ano de garantia do fabricante. {PERGUNTA}"), _chama(PROPOSTA), _segue]
+    )
+    await c.turno(fala)
+    assert (await _estado(c)).cor_barata_oferecida is None
+
+    await c.turno("vou levar")
+    assert (await _estado(c)).ficha.interesse.cor == "Mist Blue"
+    assert "preto" not in c.canal.textos[-1].lower()
+    assert "5x de" in c.canal.textos[-1]
+
+
+@pytest.mark.conversa
+async def test_fecho_na_cor_da_ficha_vai_direto_para_a_ficha() -> None:
+    c = await _com_a_cor_oferecida([_chama(PROPOSTA), _segue])
+    await c.turno("fecho no azul em 5x")
+    assert c.canal.textos[-1].startswith(FICHA) and "Mist Blue" in c.canal.textos[-1]
+
+
+@pytest.mark.conversa
+async def test_pedido_confirmado_nao_muda_com_a_cor_mais_barata() -> None:
+    """Revisão do PR #515, rodada 3: com o azul fechado, "achei caro" oferecia o preto e "beleza"
+    trocava o aparelho no resumo do vendedor."""
+    c = await _cenario(
+        [
+            *_oferta_em_5x(),
+            _chama(PROPOSTA),
+            _segue,
+            _chama(("e1", "confirmar_pedido", None)),
+            *[texto("Combinado!")] * 6,
+        ]
+    )
+    _com_o_preto_mais_barato(c)
+    for fala in (PEDIDO, QUANTO_EM_5X, "sim", "sim"):
+        await c.turno(fala)
+    antes = await _estado(c)
+    assert antes.pedido_confirmado and antes.ficha.interesse.cor == "Mist Blue"
+
+    await c.turno("achei caro")
+    await c.turno("beleza, até amanhã")
+    depois = await _estado(c)
+    assert depois.pedido_confirmado
+    assert depois.ficha.interesse == antes.ficha.interesse
+    assert depois.confirmacao == antes.confirmacao
+    assert depois.cor_barata_oferecida is None
 
 
 @pytest.mark.conversa
@@ -340,13 +414,13 @@ async def test_quanto_deram_de_desconto_nao_libera_outro() -> None:
 
 @pytest.mark.conversa
 async def test_cor_mais_barata_pelo_gancho_tambem_derruba_a_oferta() -> None:
-    """A IA não chama a ferramenta: o gancho acrescenta a cor, e o "sim" vale para ela."""
+    """A IA não chama a ferramenta: o gancho acrescenta a cor, e o "sim" pede a cor."""
     c = await _cenario(
         [
             *_oferta_em_5x(),
             *[texto("Entendo, é um investimento mesmo.")] * 2,
-            _chama(("d1", "calcular_proposta", None)),
-            _repassa_o_texto_pronto_ou_segue,
+            _chama(PROPOSTA),
+            _segue,
         ]
     )
     _com_o_preto_mais_barato(c)
@@ -357,8 +431,8 @@ async def test_cor_mais_barata_pelo_gancho_tambem_derruba_a_oferta() -> None:
     assert (await _estado(c)).oferta is None
 
     await c.turno("sim")
-    assert (await _estado(c)).ficha.interesse.cor == "Preto"
-    assert FICHA not in c.canal.textos[-1] and c.canal.textos[-1].endswith(PERGUNTA)
+    assert c.canal.textos[-1] == QUAL_COR
+    assert (await _estado(c)).ficha.interesse.cor == "Mist Blue"
 
 
 async def test_cor_mais_barata_descartada_devolve_a_oferta() -> None:
@@ -408,78 +482,45 @@ async def test_outras_parcelas_nao_aceitam_a_oferta_em_5x(fala: str) -> None:
     assert FICHA not in resposta
 
 
-def _com_pergunta_no_meio(resposta_do_meio: str) -> list[Roteiro]:
-    return [
-        *_oferta_em_5x(),
-        _chama(("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})),
-        _repassa_o_texto_pronto,
-        texto(resposta_do_meio),
-        _chama(("d1", "calcular_proposta", None)),
-        _repassa_o_texto_pronto_ou_segue,
-    ]
-
-
 @pytest.mark.conversa
-@pytest.mark.parametrize("fala", ["vou levar", "fecho", "sim", "quero o preto"])
-async def test_cor_mais_barata_segue_em_aberto_depois_de_outra_pergunta(fala: str) -> None:
-    """Revisão do PR #515, rodada 2: com "tem garantia?" no meio, "vou levar" trazia a ficha do
-    azul, no preço antigo. A cor oferecida vale até o cliente aceitar, recusar ou ouvir outra."""
-    c = await _cenario(_com_pergunta_no_meio(f"Tem 1 ano de garantia do fabricante. {PERGUNTA}"))
-    _com_o_preto_mais_barato(c)
-    await c.turno(PEDIDO)
-    await c.turno(QUANTO_EM_5X)
-    await c.turno("tem desconto?")
-    await c.turno("tem garantia?")
-    assert (await _estado(c)).cor_barata_oferecida is not None
-
-    await c.turno(fala)
-    resposta = c.canal.textos[-1]
-    estado = await _estado(c)
-    assert estado.ficha.interesse.cor == "Preto"
-    assert FICHA not in resposta and resposta.endswith(PERGUNTA), resposta
-    assert "na cor preto" in resposta.lower(), resposta
-    assert estado.cor_barata_oferecida is None
-
-
-@pytest.mark.conversa
-@pytest.mark.parametrize(
-    "fala", ["o preto é feio", "vi o preto na outra loja por 5000", "quanto fica em 10x?"]
-)
+@pytest.mark.parametrize("fala", ["o preto é feio", "vi o preto na outra loja por 5000"])
 async def test_citar_a_cor_nao_troca_o_aparelho(fala: str) -> None:
-    """Sem aceite, o aparelho não muda, a ficha não sai, e a oferta diz de que cor ela é."""
-    c = await _cenario(
-        [
-            *_oferta_em_5x(),
-            _chama(("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})),
-            _repassa_o_texto_pronto,
-            _chama(("d1", "calcular_proposta", None)),
-            _repassa_o_texto_pronto_ou_segue,
-            *[texto(f"Certo. {PERGUNTA}")] * 2,
-        ]
-    )
-    _com_o_preto_mais_barato(c)
-    await c.turno(PEDIDO)
-    await c.turno(QUANTO_EM_5X)
-    await c.turno("tem desconto?")
+    c = await _com_a_cor_oferecida([_chama(PROPOSTA), _segue, *[texto(QUAL_COR)] * 2])
     await c.turno(fala)
     estado = await _estado(c)
     assert estado.ficha.interesse.cor == "Mist Blue"
-    assert estado.confirmacao is None
-    if "10x" in fala:
-        assert "na cor mist blue" in c.canal.textos[-1].lower(), c.canal.textos[-1]
+    assert estado.oferta is None and estado.confirmacao is None
 
 
 @pytest.mark.conversa
-async def test_sim_a_outro_assunto_nao_troca_a_cor() -> None:
-    """A última pergunta da IA foi da troca: o "sim" responde a ela, não à cor."""
-    c = await _cenario(
-        _com_pergunta_no_meio("Tem 1 ano de garantia. Você tem outro aparelho para dar na troca?")
+async def test_pergunta_de_preco_com_a_cor_em_duvida_diz_a_cor() -> None:
+    """A pergunta do valor é respondida, e a oferta diz de qual cor ela é."""
+    c = await _com_a_cor_oferecida([_chama(PROPOSTA), _segue])
+    await c.turno("quanto fica em 10x?")
+    resposta = c.canal.textos[-1]
+    assert "na cor mist blue" in resposta.lower() and "10x de" in resposta, resposta
+    assert FICHA not in resposta
+
+
+@pytest.mark.conversa
+async def test_confirmar_o_aparelho_da_ficha_encerra_a_duvida() -> None:
+    """O cliente fica com o primeiro sem dizer a cor: a IA confirma o aparelho da ficha e a oferta
+    sai, sem perguntar a cor para sempre."""
+    c = await _com_a_cor_oferecida(
+        [
+            _chama(PROPOSTA),
+            _segue,
+            _chama(
+                ("e1", "confirmar_item", {"sku": "IP17-256-AZUL"}),
+                ("e2", "calcular_proposta", None),
+            ),
+            _repassa_o_texto_pronto,
+        ]
     )
-    _com_o_preto_mais_barato(c)
-    await c.turno(PEDIDO)
-    await c.turno(QUANTO_EM_5X)
-    await c.turno("tem desconto?")
-    await c.turno("tem garantia?")
     await c.turno("sim")
+    assert c.canal.textos[-1] == QUAL_COR
+
+    await c.turno("o primeiro")
     estado = await _estado(c)
-    assert estado.ficha.interesse.cor == "Mist Blue" and estado.confirmacao is None
+    assert estado.cor_barata_oferecida is None and estado.oferta is not None
+    assert "na cor mist blue" in c.canal.textos[-1].lower()

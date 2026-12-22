@@ -1373,6 +1373,7 @@ async def _confirmar_item(
         estoque_consultado=True,
         bateria_avisada=avisados,
         ultimo_mostrado=aparelho_mostrado(item),
+        cor_barata_oferecida=None,  # o cliente disse com qual aparelho fica (spec 077)
     )
     # o elogio da escolha sai na resposta deste turno; o turno seguinte avisa que ja foi feito
     return _Saida(conteudo, replace(novo, elogiado=chave_aparelho(novo)))
