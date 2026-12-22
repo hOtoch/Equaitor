@@ -20,7 +20,8 @@ PR: `$ARGUMENTS`. Você é o **orquestrador**: prepara a revisão, lança o `rev
    - `git fetch origin` e worktree de revisão no HEAD do PR:
      `git worktree remove --force .worktrees/review-<pr> 2>/dev/null; git worktree add --detach .worktrees/review-<pr> origin/<branch-do-PR>`
      Anote `git -C .worktrees/review-<pr> rev-parse HEAD`: é o "HEAD revisado na rodada anterior" do prompt da próxima rodada.
-   - CI do HEAD do PR terminado (`gh pr checks <n> --watch`): o revisor confere o resultado em vez de rodar a suíte inteira.
+   - CI do HEAD do PR terminado (`gh pr checks <n> --watch`, com o check `Prova`): o revisor confere o resultado em vez de
+     rodar a suíte inteira, e confere a seção `## Prova` do corpo, incluindo cada `não se aplica: <motivo>`.
    - Tarefas do Jira para o revisor (ele não acessa o Jira): exporte o resumo e a descrição completa de cada tarefa do PR
      (`getJiraIssue`) para `.worktrees/review-<pr>-tarefas.md` (fora da worktree), uma seção `## EQ-<k> — <título>` por tarefa, sem editar o texto.
    - Postgres de teste no ar só se o revisor for rodar teste de integração para conferir algo: `bash infra/dev.sh up`.
@@ -41,7 +42,7 @@ PR: `$ARGUMENTS`. Você é o **orquestrador**: prepara a revisão, lança o `rev
      ```
 3. Confira que o veredito foi publicado: `gh pr view <n> --json reviews --jq '.reviews[-1].body' | head -1`.
 4. **APROVADO** → crie as tarefas `pos-revisao` dos IMPORTANTES e SUGESTÕES (passo 5), remova a worktree de revisão e o arquivo de tarefas e volte
-   para quem chamou (na `/executar`: avaliação local pelo dono e merge com o OK dele).
+   para quem chamou (na `/executar`: retro, avaliação local pelo dono e merge com o OK dele).
 5. **REPROVADO** → mova as tarefas do PR para `PR reprovado` no Jira (`transitionJiraIssue`; voltam a `Em análise` ao lançar a rodada seguinte) e faça a triagem de cada BLOQUEANTE:
    - Concorda → corrija com TDD: primeiro um teste que reproduz o problema (vermelho), depois a correção (verde).
      Correção pequena: você mesmo, na branch do PR. Correção grande ou várias independentes: operários em worktrees a partir do HEAD
@@ -55,10 +56,11 @@ PR: `$ARGUMENTS`. Você é o **orquestrador**: prepara a revisão, lança o `rev
    listada com as chaves num comentário do PR.
 6. Rode a bateria rápida (`/executar`, etapa 2.6). **Não rode o `doc-sync-onboarding` de novo** (ele roda uma vez por PR): se a
    correção mudou algo documentado (rota, coluna, variável, comportamento descrito), ajuste a linha do doc no mesmo commit `fix(...)`.
-   `git push`, espere o CI verde (job "skipped" conta como verde) e vá para a rodada seguinte.
+   `git push`, atualize a `## Prova` do corpo se mudou teste ou tela (`gh pr edit <n> --body-file <arquivo>`; print novo pelo
+   `evidencias.py`), espere o CI verde (job "skipped" conta como verde) e vá para a rodada seguinte.
 
 ## Depois da 3ª rodada reprovada
-Pare. Não faça merge. Mostre ao usuário os bloqueantes que restaram, o que você tentou e o que você recomenda
+Pare. Não faça merge. Registre a retro (`/executar`, 4b). Mostre ao usuário os bloqueantes que restaram, o que você tentou e o que você recomenda
 (corrigir mais uma vez, aceitar com tarefa de dívida no Jira, ou rever a spec) e pergunte com `AskUserQuestion`.
 
 ## Observação

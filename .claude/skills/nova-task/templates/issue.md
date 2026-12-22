@@ -20,6 +20,7 @@
 
 ## Testes primeiro (TDD)
 - <arquivo de teste> — <o que cobre>
+- <se mexe na conversa: teste com o marcador `conversa` (2+ turnos) — <o que cobre>>
 
 ## Onde mexer — Arquivos (posse)
 `<caminhos>`
@@ -29,7 +30,7 @@ Arquivos compartilhados sob responsabilidade desta issue: <pyproject/uv.lock, mi
 - [ ] Testes escritos antes e vistos falhando; depois verdes
 - [ ] Lint, formatação, mypy e import-linter verdes (e lint/typecheck/testes/build do frontend, se mexer nele)
 - [ ] Exatamente 1 commit: `<tipo>(<escopo>): <título> (EQ-<k>)` com `Jira: EQ-<k>`
-- [ ] Nenhuma chamada a API paga nos testes; eval fake verde (se mexer no agente)
+- [ ] Nenhuma chamada a API paga nos testes; `evals.passo --modo fake` verde (se mexer no agente)
 - [ ] Spec atualizada se algo mudou no caminho (avisar o orquestrador)
 
 Fluxo e convenções: `CLAUDE.md`. Regras de negócio: `context.md`.

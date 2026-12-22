@@ -31,7 +31,7 @@ Interfaces que as tarefas compartilham. São criadas antes de quem as consome.
 ## Critério de aceite → teste
 | Critério (PRD) | Teste | Tipo |
 |---|---|---|
-| <critério> | `tests/unit/.../test_x.py::test_y` | unit / integration / contract / componente / eval fake |
+| <critério> | `tests/unit/.../test_x.py::test_y` | unit / conversa (obrigatório se mexe no que a IA diz ou decide) / integration / contract / componente / eval fake |
 
 ## Plano de tarefas
 | T | Título | Onda | Depende de | Arquivos (posse) | Jira |

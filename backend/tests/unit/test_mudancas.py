@@ -93,12 +93,37 @@ def test_retro_liga_o_backend_mesmo_sendo_md() -> None:
     assert m.conversa_mudou(["docs/retro.md"]) is False
 
 
+@pytest.mark.parametrize(
+    "arquivo",
+    [
+        "CLAUDE.md",
+        ".claude/agents/operario.md",
+        ".claude/skills/executar/SKILL.md",
+        ".claude/skills/nova-task/templates/issue.md",
+    ],
+)
+def test_instrucoes_dos_agentes_ligam_o_backend(arquivo: str) -> None:
+    """Spec 074: o `test_instrucoes_agentes.py` le estes `.md`; so eles mudando, tem de rodar."""
+    assert m.jobs_ci([arquivo]) == {"backend"}
+    assert m.jobs_ci([arquivo, "docs/index.md"]) == {"backend"}
+    assert m.implantavel([arquivo]) is False
+    assert m.conversa_mudou([arquivo]) is False
+
+
+@pytest.mark.parametrize(
+    "arquivo",
+    [".claude/agent-memory/doc-sync-onboarding/MEMORY.md", "backend/CLAUDE.md"],
+)
+def test_outro_md_do_fluxo_nao_liga_job(arquivo: str) -> None:
+    assert m.jobs_ci([arquivo]) == set()
+
+
 def test_varias_pastas_somam_jobs() -> None:
     assert m.jobs_ci(["frontend/a.ts", "backend/app/x.py"]) == {"frontend", "backend"}
 
 
 def test_so_docs_nao_roda_job() -> None:
-    arquivos = ["docs/apps/agente.md", "docs/specs/012-ci-enxuto-cd/prd.md", "CLAUDE.md"]
+    arquivos = ["docs/apps/agente.md", "docs/specs/012-ci-enxuto-cd/prd.md", "context.md"]
     assert m.jobs_ci(arquivos) == set()
     assert m.implantavel(arquivos) is False
 

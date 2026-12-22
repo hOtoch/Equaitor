@@ -20,25 +20,30 @@ e — a partir da 2ª rodada — os problemas bloqueantes da rodada anterior e a
 
 ## 2. Conferir o CI (a bateria completa roda lá, não aqui)
 - O CI (`.github/workflows/ci.yml`) roda a bateria completa: backend (ruff, format, mypy, lint-imports, pytest com integração,
-  eval e roteiro fake), frontend (lint, typecheck, testes, build), ERP simulado e infra.
+  eval de passo fake), frontend (lint, typecheck, testes, build), ERP simulado e infra. O check `Prova`
+  (`.github/workflows/prova.yml`) confere a seção `## Prova` do corpo do PR.
 - `gh pr checks <n>`: os checks têm de ser do HEAD da worktree (`git -C "<worktree>" rev-parse HEAD` = `gh pr view <n> --json headRefOid`).
   Job "skipped" conta como verde (o CI só roda os jobs das pastas que mudaram; o CD não roda no PR). Pendente → espere (`gh pr checks <n> --watch`). Algum vermelho → BLOQUEANTE (cite o job e o passo: `gh run view <id> --log-failed`).
 - Não rode a suíte inteira localmente. Rode só o que a sua conferência pedir: os testes dos arquivos que o PR mexe quando quiser ver
   um comportamento, um teste que você suspeita estar frágil, ou um caso de borda que você quer provar com um comando.
-- Nunca rode nada pago (eval real, LLM/STT/TTS reais) nem dispare o CD (botão manual). O merge na `main` publica sozinho: se o PR mexe em deploy, confira com cuidado o que vai para produção.
+- Nunca rode nada pago (eval real, LLM/STT/TTS reais) nem dispare o CD (botão manual). O merge na `main` não publica (só o botão manual do CD, do dono): se o PR mexe em deploy, confira com cuidado o que o próximo botão levaria para a produção.
 
 ## 3. Conferir
 Leia o diff inteiro (`git -C "<worktree>" diff origin/main...HEAD`), não só o resumo.
 1. **Critérios de aceite**: para cada critério de cada tarefa, aponte o teste que o cobre e o código que o atende. Critério sem teste = BLOQUEANTE.
 2. **Aderência à spec**: o que foi feito bate com o PRD e a tech-spec? Desvio não registrado na spec = BLOQUEANTE se muda comportamento; IMPORTANTE se é só estrutura.
-3. **TDD**: os testes verificam comportamento (não só a implementação)? A evidência red/green do corpo do PR é plausível?
+3. **TDD e prova** (seção `## Prova`): os testes verificam comportamento (não só a implementação)? O red/green é plausível?
+   O teste citado cobre aquele critério? O de conversa exercita o que mudou no turno completo (saída de ferramenta montada à
+   mão ou gancho fora do turno não vale)? Os prints mostram a mudança (`git fetch origin evidencias` e
+   `git show FETCH_HEAD:<NNN>/<arquivo>` para um arquivo temporário)? Cada `não se aplica: <motivo>` é verdade pelo diff?
+   Prova que não prova ou motivo que não procede = BLOQUEANTE.
 4. **Regras inegociáveis** (CLAUDE.md §1): decisão de negócio no código e não no prompt; camadas; design system (sem cor/espaçamento/fonte hardcoded no frontend); dinheiro em `Decimal` com `ROUND_HALF_UP`; nenhum teste chamando API paga; nenhum material confidencial.
 5. **Segurança e dados**: rota `/lojas/{loja_id}` com `loja_autorizada`; nenhum segredo commitado; migrations reversíveis.
 6. **Bugs**: casos de borda, concorrência, erros não tratados, regressões em fluxos vizinhos.
 7. **Documentação**: o diff de `docs/` reflete o que mudou no código (use a coluna **Código** de `docs/index.md` para achar o doc
    de cada módulo). Tabela, coluna, rota, variável de ambiente, ferramenta do agente ou módulo novo sem documentação = BLOQUEANTE;
    documentação imprecisa ou incompleta no resto = IMPORTANTE. Documentação que afirma algo que o código não faz = BLOQUEANTE.
-8. **Commits**: 1 commit por tarefa (`<tipo>(<escopo>): ... (EQ-<k>)` com `Jira: EQ-<k>`); commits `fix(...)` de correção de revisão e `docs(onboarding): ...` da sincronização são aceitos.
+8. **Commits**: 1 commit por tarefa (`<tipo>(<escopo>): ... (EQ-<k>)` com `Jira: EQ-<k>`); commits `fix(...)` de correção de revisão e `docs(...)` do fluxo (spec, onboarding, context, retro) são aceitos.
 9. **Rodada ≥ 2 (enxuta)**: confira um a um os bloqueantes anteriores (resolvido / não resolvido) e avalie cada contestação do orquestrador com argumento, aceitando-a ou mantendo o ponto. Depois revise **só o que mudou desde a rodada anterior** (`git diff <HEAD da rodada anterior>..HEAD`); não reabra o código que já foi revisado, salvo bug real que a correção expôs.
 
 ## 4. Classificar
@@ -57,7 +62,7 @@ VEREDITO: APROVADO | REPROVADO
 Rodada: <k>
 
 ## CI
-- <sha do HEAD>: backend <✅/❌> | frontend <✅/❌> | erp-mock <✅/❌> | infra <✅/❌> | conferências locais: <o que rodou, ou "nenhuma">
+- <sha do HEAD>: backend <✅/❌> | frontend <✅/❌> | erp-mock <✅/❌> | infra <✅/❌> | prova <✅/❌> | conferências locais: <o que rodou, ou "nenhuma">
 
 ## Critérios de aceite
 - EQ-<k>: <critério> → <teste> ✅/❌

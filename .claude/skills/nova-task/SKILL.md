@@ -44,6 +44,8 @@ Faça no máximo 3 rodadas. Se algo continuar em aberto, registre em "Questões 
    - **O código decide, o LLM conversa** (CLAUDE.md §1): todo cálculo/decisão vira função de domínio com teste.
    - Camadas: domain (puro) → application (portas `Protocol`) → adapters/infra. Frontend só com o design system.
    - Cada critério de aceite do PRD aparece no mapa **critério → teste**.
+   - Critério que mexe na conversa (o que a IA diz ou decide) pede teste com o marcador `conversa`
+     (`@pytest.mark.conversa`: 2+ turnos, ferramentas e ganchos reais, LLM fake). Teste só da peça isolada não basta.
 3. **Tarefa simples ou com subtarefas?** Leva subtarefas se qualquer um valer:
    - o trabalho tem partes que podem ser feitas em paralelo por pessoas diferentes;
    - uma tarefa sozinha passaria de ~400 linhas alteradas (fora testes gerados) ou de 2 módulos;
