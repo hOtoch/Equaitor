@@ -131,3 +131,20 @@ async def test_sim_a_outra_proposta_nao_grava_capacidade(pergunta: str) -> None:
 
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha.interesse.capacidade is None
+
+
+@pytest.mark.conversa
+async def test_capacidade_unica_vira_uma_pergunta_so_e_o_serve_grava() -> None:
+    """Caso real de 2026-12-22 (simulador): com uma capacidade so em estoque, a IA recebia "qual
+    capacidade voce prefere?" com a data como alternativa e escreveu "essa capacidade atende ou
+    prefere que eu veja para quando voce precisa dele?"."""
+    c = await _conversa("Desse modelo só temos o de 256GB. Essa capacidade serve?")
+    # o objetivo que vale e o do ultimo resultado (consultar_estoque)
+    lido = str(c.llm.chamadas[1].mensagens[-1].blocos[-1])
+    assert "Essa capacidade serve pra você?" in lido
+    assert "Ou, se encaixar melhor no que ele disse" not in lido
+
+    await c.turno("atende sim")
+
+    estado = await c.atendimento.obter(c.loja_id, c.lead_id)
+    assert estado.ficha.interesse.capacidade == Capacidade(256)

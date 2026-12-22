@@ -397,3 +397,26 @@ def test_texto_com_pergunta_opcional_mantem_as_duas_linhas() -> None:
 
     assert "opcional" in texto
     assert "Ou, se encaixar melhor" in texto
+
+
+# --- uma capacidade so em estoque (caso real de 2026-12-22, spec 076) --------------------------
+
+
+def test_capacidade_unica_pergunta_se_serve_e_nao_oferece_outro_assunto() -> None:
+    """Simulador, 2026-12-22: a loja so tinha o de 256GB, o objetivo perguntava "qual capacidade?"
+    com a data como alternativa, e a IA fundiu os dois: "essa capacidade atende ou prefere que eu
+    veja para quando voce precisa dele?"."""
+    unica = Candidato(Passo.CAPACIDADE, "estoque", {"capacidade_unica": "256GB"})
+    o = decidir(_situacao(nome_conhecido=True, candidatos=(unica,)))
+    assert o.passo is Passo.CAPACIDADE
+    assert o.pergunta_modelo == "Essa capacidade serve pra você?"
+    assert o.alternativas == ()
+    texto = texto_do_objetivo(o)
+    assert "a loja só tem a de 256GB" in texto
+    assert "capacidade_unica" not in texto
+
+
+def test_varias_capacidades_continuam_com_a_data_de_alternativa() -> None:
+    o = decidir(_situacao(nome_conhecido=True, candidatos=(_CAPACIDADE_DO_ESTOQUE,)))
+    assert "qual capacidade" in (o.pergunta_modelo or "").lower()
+    assert _passos(o) == [Passo.DATA]

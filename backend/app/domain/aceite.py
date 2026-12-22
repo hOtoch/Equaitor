@@ -37,7 +37,7 @@ _VOCABULARIO: Final[dict[GrupoAceite, tuple[str, ...]]] = {
     ),
     GrupoAceite.DIRETO: (
         "sim", "ok", "okay", "okey", "beleza", "pode ser", "pode sim", "da sim", "isso",
-        "isso mesmo", "claro", "certo", "tenho", "serve", "fechado", "fechou", "ta bom",
+        "isso mesmo", "claro", "certo", "tenho", "serve", "atende", "fechado", "fechou", "ta bom",
         "esta bom", "ta otimo", "esta otimo", "perfeito", "com certeza", "combinado", "positivo",
         "essa mesma", "esse mesmo", "quero", "vou querer", "por mim tudo bem",
     ),

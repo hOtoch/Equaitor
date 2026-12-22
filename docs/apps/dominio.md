@@ -1155,7 +1155,7 @@ Remoção: `opcao_mais_cara` (`preco_aparelho.py`) e `_cor_mais_cara` (`ferramen
 | `Alternativa(passo, pergunta_modelo)` | Um passo livre que pode ser perguntado no lugar do preferido, com a pergunta-modelo no tom do turno (a mesma tabela de `perguntas.py`, sem a justificativa do preço) |
 | `Objetivo.alternativas` | `tuple[Alternativa, ...]`, vazio por padrão. `_objetivo` o preenche com `alternativas_do_turno(s, preferido)` |
 | `SituacaoTurno.preco_dito` | Entrada nova, com padrão `False`, montada por `turno/objetivo.py::_preco_dito`: `estado.preco_mostrado is not None` ou `estado.proposta_apresentada`. Não usa `valores_ditos`, que guarda qualquer R$ dito (inclusive o orçamento do cliente repetido) |
-| `alternativas_do_turno(s, preferido)` | Até 2 passos livres pendentes, na ordem natural, diferentes do preferido. Vazio se o preferido não é livre ou vem do preço travado pela data (`detalhe["motivo"] == "preco"`) |
+| `alternativas_do_turno(s, preferido)` | Até 2 passos livres pendentes, na ordem natural, diferentes do preferido. Vazio se o preferido não é livre ou vem do preço travado pela data (`detalhe["motivo"] == "preco"`), e quando só se confirma a única capacidade da loja (`detalhe["capacidade_unica"]`, spec 076): a pergunta-modelo vira "Essa capacidade serve pra você?" |
 | `assuntos_da_pergunta(texto) -> tuple[Passo, ...]` (`assunto_pergunta.py`, spec 068) | Todos os assuntos livres que a pergunta cita, pelas palavras inteiras, sem acento e em minúsculas, na ordem natural e sem repetir; antes de procurar tira as expressões neutras `_NEUTRAS` ("dia a dia", "de novo", "bom dia"), que traziam palavra de passo ("dia" = data, "novo" = condição) sem tratar dele. `USO` casa só `usar\|uso` ("pra que"/"para que" saíram: aparecem em justificativas). Sem palavra conhecida: `()` |
 | `assunto_da_pergunta(texto) -> Passo \| None` | O primeiro de `assuntos_da_pergunta`, ou `None` (spec 067, mantida para quem só precisa de um assunto) |
 | `texto_do_objetivo` | Com alternativas, acrescenta a linha `_OU_ALTERNATIVA` ("Ou, se encaixar melhor no que ele disse, pergunte sobre (UM assunto só, uma pergunta só nesta resposta): ...") com cada assunto (`_DESCRICAO`) e a pergunta-modelo; sem alternativas o texto é idêntico ao de antes |
@@ -1264,7 +1264,7 @@ Quem chama: `anotar_contexto` e `prompt.mensagem_estado` ([agente.md](agente.md)
 
 | Grupo (`GrupoAceite`) | Formas (sem acento e sem caixa no código) |
 |---|---|
-| `DIRETO` | sim, ok, okay, okey, beleza, pode ser, pode sim, dá sim, isso, isso mesmo, claro, certo, tenho, serve, fechado, fechou, tá bom, está bom, tá ótimo, está ótimo, perfeito, com certeza, combinado, positivo, essa mesma, esse mesmo, quero, vou querer, por mim tudo bem, e os emojis 👍 ✅ 👌 🤝 🙌 🤙 💪 |
+| `DIRETO` | sim, ok, okay, okey, beleza, pode ser, pode sim, dá sim, isso, isso mesmo, claro, certo, tenho, serve, atende, fechado, fechou, tá bom, está bom, tá ótimo, está ótimo, perfeito, com certeza, combinado, positivo, essa mesma, esse mesmo, quero, vou querer, por mim tudo bem, e os emojis 👍 ✅ 👌 🤝 🙌 🤙 💪 |
 | `GIRIA` | ss, simm, blz, uhum, aham, bora, demorou, de boa, tranquilo, suave, show, tmj |
 | `ELOGIO` | top, legal, massa, ótimo, ótima, maravilha, adorei |
 

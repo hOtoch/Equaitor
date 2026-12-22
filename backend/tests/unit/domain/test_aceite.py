@@ -52,6 +52,8 @@ VARIANTES: tuple[tuple[str, GrupoAceite], ...] = (
     ("da sim", D),
     ("Então tá bom, obrigado", D),
     ("serve sim", D),
+    ("atende", D),
+    ("atende sim", D),
     ("pra mim serve", D),
     ("fechado então", D),
     ("fechado, por favor", D),
@@ -99,7 +101,15 @@ def test_elogio_junto_de_um_sim_afirma_a_troca() -> None:
 
 @pytest.mark.parametrize(
     "fala",
-    ["serve?", "não serve", "serve, mas queria outro", "top, tem outro?", "quero desconto"],
+    [
+        "serve?",
+        "não serve",
+        "atende?",
+        "não atende",
+        "serve, mas queria outro",
+        "top, tem outro?",
+        "quero desconto",
+    ],
 )
 def test_nao_e_afirmacao(fala: str) -> None:
     assert grupos_do_aceite(fala) == frozenset()
