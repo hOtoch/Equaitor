@@ -1,10 +1,24 @@
-"""parece_aceite: o cliente aceitou a ficha (e nao perguntou nem pediu desconto ou mudanca)."""
+"""parece_aceite: o cliente aceitou a ficha (e nao perguntou nem pediu desconto ou mudanca).
+aceita_oferta (spec 077, EQ-609): o cliente aceitou a oferta do valor, naquela forma de pagamento.
+"""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
-from app.application.agente.aceite import parece_aceite
+from app.adapters.outbound.llm.fake import RespostaRoteirizada
+from app.application.agente.aceite import aceita_oferta, parece_aceite
+from app.application.agente.estado import EstadoAtendimento
+from app.domain.aceite_da_oferta import FormaPerguntada, PedidoDeForma
+
+from .apoio_ferramentas import COMPRA_HOJE_12X, item
+from .apoio_processar import chamada, criar_cenario, resultados_json, texto
+
+A_VISTA = PedidoDeForma(FormaPerguntada.A_VISTA)
+DEBITO = PedidoDeForma(FormaPerguntada.DEBITO)
+EM_5X = PedidoDeForma(FormaPerguntada.CREDITO, 5)
 
 
 @pytest.mark.parametrize(
@@ -55,3 +69,94 @@ def test_nao_aceites(fala: str) -> None:
 def test_aceites_longos_ou_com_confirmar(fala: str) -> None:
     """4a rodada real: o aceite com pedido do link foi recusado por ter mais de 12 palavras."""
     assert parece_aceite(fala)
+
+
+@pytest.mark.parametrize(
+    ("fala", "forma"),
+    [
+        ("sim", EM_5X),
+        ("vamos", EM_5X),
+        ("fechado", EM_5X),
+        ("👍", EM_5X),
+        ("pode ser em 5x", EM_5X),
+        ("pode ser em 5x no cartão", EM_5X),
+        ("vou levar", EM_5X),
+        ("fecho em 5x", EM_5X),
+        ("fecho no pix", A_VISTA),
+        ("pode ser à vista", A_VISTA),
+        ("fechado no pix", A_VISTA),
+        ("pode ser no débito", DEBITO),
+        ("sim", None),
+    ],
+)
+def test_aceita_a_oferta(fala: str, forma: PedidoDeForma | None) -> None:
+    assert aceita_oferta(fala, forma)
+
+
+@pytest.mark.parametrize(
+    ("fala", "forma"),
+    [
+        ("pode ser em 10x", EM_5X),
+        ("fecho em 10x", EM_5X),
+        ("fecho no pix", EM_5X),
+        ("pode ser no pix", None),
+        ("pix", A_VISTA),
+        ("no pix", A_VISTA),
+        ("e em 10x?", EM_5X),
+        ("mas e à vista?", EM_5X),
+        ("tem desconto?", EM_5X),
+        ("não", EM_5X),
+        ("se fizer 3.000 eu fecho", A_VISTA),
+    ],
+)
+def test_nao_aceita_a_oferta(fala: str, forma: PedidoDeForma | None) -> None:
+    assert not aceita_oferta(fala, forma)
+
+
+PIX_HOJE = {
+    **dict.fromkeys(COMPRA_HOJE_12X),
+    "data_prevista": "2026-11-20",
+    "tipo_pagamento": "pix",
+}
+
+
+@pytest.mark.conversa
+async def test_desconto_depois_do_valor_pergunta_se_prossegue_com_a_oferta() -> None:
+    """Spec 077 (conversa de 2026-12-22): depois do desconto, o objetivo pede a pergunta da oferta,
+    nao mais "Fechamos assim?"."""
+    interesse = {"modelo": "iPhone 15 Pro Max", "capacidade": "256GB", "cor": "Preto"}
+    c = await criar_cenario(
+        [
+            RespostaRoteirizada(chamadas=[chamada("a1", "calcular_proposta", {})]),
+            texto("ficha enviada pelo sistema"),
+            RespostaRoteirizada(
+                chamadas=[
+                    chamada(
+                        "b1",
+                        "liberar_desconto",
+                        {"pedido": "mais_desconto", "motivo": "pediu desconto"},
+                    )
+                ]
+            ),
+            texto("Consigo melhorar pra você. Vamos prosseguir com essa oferta?"),
+        ],
+        nome_contato="Paulo",
+    )
+    fonte = c.amb.ctx.estoque._fonte  # type: ignore[attr-defined]
+    fonte._itens[c.loja_id] = [item("IP15PM-256-SEMI", "iPhone 15 Pro Max", 256, "Preto", 3470)]
+    estado, _ = await c.amb.seq(
+        EstadoAtendimento(),
+        ("registrar_interesse", interesse),
+        ("consultar_estoque", interesse),
+        ("registrar_usado", {"tem_troca": False}),
+        ("registrar_compra", PIX_HOJE),
+    )
+    mostrado = {"sku": "IP15PM-256-SEMI", "preco_pix": "3470.00"}
+    await c.atendimento.salvar(c.loja_id, c.lead_id, replace(estado, preco_mostrado=mostrado))
+
+    await c.turno("quanto fica no pix?")
+    await c.turno("tem como melhorar o valor?")
+
+    resultado = resultados_json(c.llm.chamadas[3].mensagens[-1])[0]
+    assert '"Vamos prosseguir com essa oferta?"' in resultado["objetivo"]
+    assert "Fechamos assim" not in resultado["objetivo"]

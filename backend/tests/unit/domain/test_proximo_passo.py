@@ -489,6 +489,57 @@ def test_ficha_completa_com_acordo_ou_pedido_confirmado_nao_cobra_nada() -> None
         assert o.motivo is None
 
 
+# --- spec 077: a oferta vem antes da ficha -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("campos", "passo", "motivo"),
+    [
+        ({}, Passo.NENHUM, MotivoSemPergunta.PROPOSTA),
+        ({"oferta_no_ar": True}, Passo.ACEITA_OFERTA, None),
+        ({"oferta_no_ar": True, "proposta_apresentada": True}, Passo.ACEITA_OFERTA, None),
+        (
+            {"oferta_no_ar": True, "oferta_aceita": True},
+            Passo.NENHUM,
+            MotivoSemPergunta.PROPOSTA,
+        ),
+        (
+            {"oferta_no_ar": True, "oferta_aceita": True, "proposta_apresentada": True},
+            Passo.NENHUM,
+            MotivoSemPergunta.PROPOSTA,
+        ),
+        ({"ficha_mostrada": True}, Passo.FICHA_CORRETA, None),
+        ({"ficha_mostrada": True, "oferta_no_ar": True}, Passo.FICHA_CORRETA, None),
+        ({"oferta_no_ar": True, "acordo": True}, Passo.NENHUM, None),
+        ({"ficha_mostrada": True, "pedido_confirmado": True}, Passo.NENHUM, None),
+    ],
+)
+def test_ficha_completa_oferta_antes_da_ficha(
+    campos: dict[str, bool], passo: Passo, motivo: MotivoSemPergunta | None
+) -> None:
+    o = decidir(_situacao(ficha=_ficha_completa(), **campos))
+    assert (o.passo, o.motivo) == (passo, motivo)
+    assert o.alternativas == ()
+
+
+def test_campos_da_oferta_nascem_falsos() -> None:
+    s = _situacao()
+    assert (s.oferta_no_ar, s.oferta_aceita, s.ficha_mostrada) == (False, False, False)
+
+
+def test_oferta_no_ar_pergunta_se_prossegue() -> None:
+    """Spec 077 (2026-12-22): a pergunta da oferta substitui "Fechamos assim?"."""
+    o = decidir(_situacao(ficha=_ficha_completa(), oferta_no_ar=True))
+    assert o.pergunta_modelo == "Vamos prosseguir com essa oferta?"
+    assert texto_do_objetivo(o).startswith("OBJETIVO DO TURNO: saber se o cliente aceita a oferta")
+
+
+def test_chamar_a_proposta_pode_devolver_a_oferta() -> None:
+    texto = texto_do_objetivo(decidir(_situacao(ficha=_ficha_completa())))
+    assert texto.startswith("OBJETIVO DO TURNO: a ficha está completa: chame calcular_proposta")
+    assert "ou a oferta do valor, se for o que ela devolver" in texto
+
+
 @pytest.mark.parametrize(
     ("ficha", "passo"),
     [

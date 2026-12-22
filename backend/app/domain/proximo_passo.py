@@ -59,7 +59,7 @@ class Passo(StrEnum):
     PAGAMENTO_PARCELAS = "pagamento_parcelas"
     PAGAMENTO_ENTRADA = "pagamento_entrada"
     VALOR_CONCORRENTE = "valor_concorrente"
-    ACEITA_OFERTA = "aceita_oferta"  # "Fechamos assim?", cor mais barata
+    ACEITA_OFERTA = "aceita_oferta"  # "Vamos prosseguir com essa oferta?", cor mais barata
     VER_UPGRADE = "ver_upgrade"
     FICHA_CORRETA = "ficha_correta"
     ENTREGA = "entrega"
@@ -95,7 +95,7 @@ class MotivoSemPergunta(StrEnum):
     DESPEDIDA = "despedida"
     CONTRAPROPOSTA = "contraproposta"
     DOCUMENTO = "documento"  # ficha/fechamento literal
-    PROPOSTA = "proposta"  # ficha completa, proposta ainda nao apresentada: a ficha traz a pergunta
+    PROPOSTA = "proposta"  # ficha completa: falta chamar a proposta (oferta do valor ou ficha)
 
 
 _PROIBEM_PERGUNTA: Final = frozenset(
@@ -149,6 +149,12 @@ class SituacaoTurno:
     o candidato mais antigo e volta quando nada mais novo disputa."""
     estoque_consultado: bool = False
     proposta_apresentada: bool = False
+    oferta_no_ar: bool = False
+    """Spec 077: o valor foi oferecido e o cliente ainda vai dizer se segue com ele."""
+    oferta_aceita: bool = False
+    """Spec 077: o cliente aceitou o valor; falta a ficha."""
+    ficha_mostrada: bool = False
+    """Spec 077: a ficha desta proposta ja saiu; falta o cliente confirmar."""
     acordo: bool = False
     pedido_confirmado: bool = False
     pergunta_livre: bool = False
@@ -248,7 +254,7 @@ _FRASES_FIXAS: Final[dict[Passo, str]] = {
     Passo.CONFIRMAR_LEITURA_IMAGEM: "Confere essa leitura da imagem?",
     Passo.FOTO_NITIDA: "Consegue mandar outra foto, mais nítida?",
     Passo.VALOR_CONCORRENTE: "Qual valor você viu na outra loja?",
-    Passo.ACEITA_OFERTA: "Fechamos assim?",
+    Passo.ACEITA_OFERTA: "Vamos prosseguir com essa oferta?",
     Passo.VER_UPGRADE: "Quer ver a opção de upgrade?",
     Passo.FICHA_CORRETA: "Está tudo certo para eu confirmar seu pedido?",
     Passo.ENTREGA: "Prefere retirar na loja ou receber em casa?",
@@ -574,8 +580,10 @@ def decidir(s: SituacaoTurno) -> Objetivo:
     5. o uso, no ritmo consultivo;
     6. o passo adiado de um turno anterior, ou a primeira pendencia da ficha (sem `pular` nem
        `NUNCA_PERGUNTADAS`);
-    7. a ficha completa: `NENHUM` pedindo a proposta (sem proposta apresentada) ou
-       `FICHA_CORRETA` (com ela); sem acordo, nem pedido confirmado, `NENHUM` sem motivo.
+    7. a ficha completa (spec 077, a oferta vem antes da ficha): com acordo ou pedido confirmado,
+       `NENHUM` sem motivo; ficha mostrada, `FICHA_CORRETA`; oferta no ar sem aceite,
+       `ACEITA_OFERTA`; oferta aceita ou ainda nao feita, `NENHUM` pedindo a proposta. Proposta
+       apresentada sem sinal de oferta continua `FICHA_CORRETA`.
 
     Antes de tudo, cai o candidato (novo ou adiado) que a ficha ja resolveu (`ja_resolvido`).
 
@@ -642,13 +650,18 @@ def _objetivo_da_visita(s: SituacaoTurno) -> Objetivo:
 
 def _ficha_completa(s: SituacaoTurno) -> Objetivo:
     """Regra 7: nada a perguntar da ficha. Com o acordo fechado ou o pedido confirmado, o fluxo
-    segue pelas ferramentas de fechamento (nenhuma pergunta cobrada); senao a proposta: ainda nao
-    apresentada, a ficha de confirmacao traz a pergunta; apresentada, o objetivo e confirmar."""
+    segue pelas ferramentas de fechamento (nenhuma pergunta cobrada). Com a ficha mostrada, o
+    objetivo e confirmar; com o valor oferecido e sem resposta, o aceite dele (spec 077); com o
+    valor aceito, ou ainda nao oferecido, chamar a proposta."""
     if s.acordo or s.pedido_confirmado:
         return _objetivo(s, Passo.NENHUM)
-    if not s.proposta_apresentada:
-        return _objetivo(s, Passo.NENHUM, motivo=MotivoSemPergunta.PROPOSTA)
-    return _objetivo(s, Passo.FICHA_CORRETA)
+    if s.ficha_mostrada:
+        return _objetivo(s, Passo.FICHA_CORRETA)
+    if s.oferta_no_ar and not s.oferta_aceita:
+        return _objetivo(s, Passo.ACEITA_OFERTA)
+    if s.proposta_apresentada and not s.oferta_aceita:
+        return _objetivo(s, Passo.FICHA_CORRETA)
+    return _objetivo(s, Passo.NENHUM, motivo=MotivoSemPergunta.PROPOSTA)
 
 
 # --- o texto que o LLM le ---------------------------------------------------------------------
@@ -700,7 +713,7 @@ _DESCRICAO_SEM_PERGUNTA: Final[dict[MotivoSemPergunta, str]] = {
     MotivoSemPergunta.ACORDO: "o acordo está fechado",
     MotivoSemPergunta.PROPOSTA: (
         "a ficha está completa: chame calcular_proposta e envie a ficha de confirmação "
-        "(ela já traz a pergunta)"
+        "(ela já traz a pergunta), ou a oferta do valor, se for o que ela devolver"
     ),
     MotivoSemPergunta.DESPEDIDA: "o cliente está se despedindo: despeça-se sem puxar assunto novo",
 }
