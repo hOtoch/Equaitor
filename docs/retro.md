@@ -22,7 +22,7 @@ O ponto de partida são as 21 reprovações dos PRs #486 a #510.
 |---|---|---|---|
 | `teste-isolado` | Teste da peça isolada (ou com saída montada à mão) que não pega o erro do turno completo | #487, #492, #494, #498 | checagem `backend/scripts/prova_pr.py` (teste de conversa, spec 074) |
 | `estado-entre-turnos` | O que um turno gravou some, volta depois de resolvido ou trava o turno seguinte | #487, #490, #497, #507, #509 | tarefa EQ-586 |
-| `texto-livre-mal-lido` | Regra que lê texto livre (fala, resposta ou dado da loja) erra numa forma real de escrever | #501, #503, #507, #512 | tarefa EQ-587 |
+| `texto-livre-mal-lido` | Regra que lê texto livre (fala, resposta ou dado da loja) erra numa forma real de escrever | #501, #503, #507, #512, #514 | tarefa EQ-587 |
 | `caminho-irmao` | A regra ou a correção vale num caminho e falta no caminho irmão | #486, #490, #503 | tarefa EQ-588 |
 | `ferramenta-informa-errado` | O resultado da ferramenta afirma algo falso ou cala um aviso de indisponibilidade | #486, #487 | tarefa EQ-589 |
 | `doc-contradiz-codigo` | A documentação continua afirmando o comportamento que o PR mudou | #491, #494 | tarefa EQ-590 |
