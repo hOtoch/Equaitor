@@ -1,6 +1,6 @@
 # Infra (Docker local, produção na VPS, teste de carga e CI)
 
-> Código: `infra/` (`docker-compose.yml`, `dev.sh`, `smoke.sh`, `README.md`, `k6/`, `prod/`), `.github/workflows/` (`ci.yml` e `cd.yml`) `backend/scripts/mudancas.py` (o decisor do CI e do CD) e `backend/scripts/backup_retencao.py` (a retenção do backup, chamada pelo `backup.sh`)
+> Código: `infra/` (`docker-compose.yml`, `dev.sh`, `smoke.sh`, `README.md`, `k6/`, `prod/`), `.github/workflows/` (`ci.yml` e `cd.yml`) `backend/scripts/mudancas.py` (o decisor do CI e do CD) e `backend/scripts/backup_retencao.py` (a retenção do backup, chamada pelo `backup.sh`). O `prova.yml` e as travas do Claude Code estão em [fluxo-dev.md](fluxo-dev.md)
 
 ## Visão geral (para quem não é técnico)
 
@@ -22,7 +22,8 @@ memória rápida para a fila de trabalho (Redis) e o programa que fala com o Wha
 - **Teste de carga**: um ensaio geral que simula 10 vezes o movimento de uma Black Friday, numa cópia isolada do sistema, sem
   gastar nada com IA e sem mandar mensagem a ninguém.
 - **CI (integração contínua)**: um robô do GitHub que, a cada envio de código, roda lint, tipos, testes e build, **só das
-  pastas que mudaram** (mexeu só no painel, o backend nem é testado).
+  pastas que mudaram** (mexeu só no painel, o backend nem é testado). Um segundo robô, o check `Prova`, confere o texto do
+  PR (ver [fluxo-dev.md](fluxo-dev.md)).
 
 Fluxo típico: o dev liga a infra local, programa e testa; o CI valida no GitHub; o merge na `main` **não** publica; o dono publica quando decide, pelo botão do CD.
 
@@ -70,6 +71,7 @@ Fluxo típico: o dev liga a infra local, programa e testa; o CI valida no GitHub
 | `infra/prod/deploy-remoto.sh` | Lado VPS do deploy (releases, dependências, migrations, systemd, rollback; atualiza o receptor). |
 | `.github/workflows/ci.yml` | CI do GitHub Actions (job `mudancas` + 4 jobs filtrados por pasta). |
 | `.github/workflows/cd.yml` | CD: deploy só pelo botão manual (`workflow_dispatch`; o gatilho `workflow_run` do CI saiu em 2026-12-19, spec 064). |
+| `.github/workflows/prova.yml` | Check `Prova` do PR (spec 074; detalhes em [fluxo-dev.md](fluxo-dev.md)). |
 | `backend/scripts/mudancas.py` | Decisor puro (só stdlib) usado pelo CI e pelo CD; testes em `backend/tests/unit/test_mudancas.py`. |
 
 ## Entidades e dados
@@ -332,12 +334,15 @@ O job `mudancas` roda primeiro (`fetch-depth: 0`) e chama `backend/scripts/mudan
 (`backend`, `frontend`, `erp-mock`, `infra`). Cada job abaixo declara `needs: mudancas` e `if: needs.mudancas.outputs[...] == 'true'`. **Job pulado conta como verde**
 (para o merge; o CD não depende mais do CI).
 
+A única exceção ao "só em `push`" é o `.github/workflows/prova.yml` (check `Prova`, spec 074): roda em `pull_request`, inclusive
+quando só o corpo do PR é editado, para conferir a seção `## Prova` sem repetir a bateria (ver [fluxo-dev.md](fluxo-dev.md)).
+
 Base da comparação: na `main`, o `github.event.before` do push (zeros ou commit sumido = "base desconhecida" = tudo roda); nas outras branches, o `merge-base` com a `origin/main` (o PR inteiro, não só o último push).
 
 | Job | Roda quando muda | Timeout | Passos |
 |---|---|---|---|
 | `mudancas` | sempre | 5 min | Decide as quatro saídas (acima). |
-| `backend` | `backend/`, `infra/prod/`, `.github/workflows/cd.yml`, `frontend/src/lib/api/openapi.json`, `services/erp-mock/app/dados/` | 15 min | Services `postgres:16` (porta 5433, `teste/teste`) e `redis:7`; `uv sync --frozen`; `ruff check`; `ruff format --check`; `mypy app evals`; `lint-imports` (Import Linter, regras de camada); `pytest` **com integração** (`EXIGIR_INTEGRACAO=1`: banco fora quebra em vez de pular); eval de passo fake (`python -m evals.passo --modo fake`, que desde o M45 substitui o eval fake e o roteiro da Power fake). |
+| `backend` | `backend/`, `infra/prod/`, `.github/workflows/cd.yml` e `prova.yml`, `.claude/hooks/`, `.claude/settings.json`, `.claude/skills/`, `.claude/agents/`, `CLAUDE.md`, `docs/retro.md`, `frontend/src/lib/api/openapi.json`, `services/erp-mock/app/dados/` | 15 min | Services `postgres:16` (porta 5433, `teste/teste`) e `redis:7`; `uv sync --frozen`; `ruff check`; `ruff format --check`; `mypy app evals`; `lint-imports` (Import Linter, regras de camada); `pytest` **com integração** (`EXIGIR_INTEGRACAO=1`: banco fora quebra em vez de pular); eval de passo fake (`python -m evals.passo --modo fake`, que desde o M45 substitui o eval fake e o roteiro da Power fake). |
 | `frontend` | `frontend/` | 15 min | Node 24; `npm ci`; `npm run lint`; `npm run typecheck`; `npm test -- --run`; `npm run build`. |
 | `erp-mock` | `services/erp-mock/` | 10 min | `uv sync --frozen`; ruff check e format; `mypy app tests`; `pytest`. |
 | `infra` | `infra/`, `.env.example`, `.github/workflows/` | 5 min | Copia `.env.example` para `.env`; `docker compose config -q` (dev e dev+prod); verifica que **nenhuma porta dos serviços de produção sai de `127.0.0.1`**; `shellcheck infra/prod/*.sh`. |
@@ -349,7 +354,7 @@ Só biblioteca padrão (roda com `python3` no runner, antes do `uv sync`, e não
 
 | Função | Regra |
 |---|---|
-| `jobs_ci(arquivos)` | Por prefixo: `backend/` (e, desde o M37, **tudo** de `infra/prod/`, além do `cd.yml`, do `openapi.json` e dos dados do erp-mock: os testes dessas coisas moram no backend), `frontend/`, `services/erp-mock/`, e `infra/` + `.env.example` + `.github/workflows/` para o job `infra`. `.md` fora de `backend/app/` não liga job nenhum. Mudou `.github/workflows/ci.yml` ou o próprio `mudancas.py`: **todos** os jobs rodam. |
+| `jobs_ci(arquivos)` | Por prefixo: `backend/` (e, desde o M37, **tudo** de `infra/prod/`, além do `cd.yml`, do `openapi.json` e dos dados do erp-mock: os testes dessas coisas moram no backend), `frontend/`, `services/erp-mock/`, e `infra/` + `.env.example` + `.github/workflows/` para o job `infra`. `.md` fora de `backend/app/` não liga job nenhum, **salvo os que um teste lê** (`MD_TESTADO`: `docs/retro.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/agents/`), que ligam o `backend`; o `backend` também é ligado pelas travas e pelo `prova.yml` (spec 074). Mudou `.github/workflows/ci.yml` ou o próprio `mudancas.py`: **todos** os jobs rodam. |
 | `implantavel(arquivos)` | Falso só se **todos** os arquivos forem `docs/`, `.claude/`, `.github/` ou `*.md`. Exceção: `.md` dentro de `backend/app/` é código (o prompt do agente, `application/agente/templates/sistema_base.md`, muda o comportamento e precisa de deploy). |
 | `conversa_mudou(arquivos)` | Algum arquivo em `backend/app/application/agente/`, `application/perfil_atendimento/`, `application/llm.py`, `adapters/outbound/llm/`, `domain/`, `backend/evals/`, `backend/pyproject.toml` ou `backend/uv.lock`. |
 | `decidir_cd(arquivos, modo, manual)` | Sem `manual` e nada implantável: não publica (ramo que o `cd.yml` não usa mais, porque passa sempre `--manual`; fica no decisor e nos testes). Senão: `forcar` roda o roteiro, `pular` não; `automatico` roda se a base é desconhecida (por segurança) ou se `conversa_mudou`. `manual=True` sempre publica (é o que o CD faz hoje). |
@@ -523,7 +528,7 @@ Em produção, o destino do deploy **não está no repositório**: vem dos segre
 | Smoke da infra | `infra/smoke.sh` (manual) | Healthchecks, portas, Evolution e ERP simulado. |
 | Carga | `infra/k6/rodar_carga.sh` (manual, sem custo) | Perda/duplicação de mensagens, fila, latência. A lógica de `checar_contagem.py` tem testes em `backend/tests/unit/scripts` (movidos de `tests/unit/infra` na spec 031). |
 | Validação de compose, portas de produção e shellcheck | job `infra` do CI | Compose válido e nenhuma porta de produção fora de `127.0.0.1`. |
-| Decisor do CI/CD | `backend/tests/unit/test_mudancas.py` (CI) | Funções puras e CLI do `mudancas.py`: jobs por pasta, `.md` fora de `backend/app/`, base desconhecida, lista da conversa da IA, botão manual, modos do roteiro. |
+| Decisor do CI/CD | `backend/tests/unit/test_mudancas.py` (CI) | Funções puras e CLI do `mudancas.py`: jobs por pasta, `.md` fora de `backend/app/`, base desconhecida, lista da conversa da IA, botão manual, modos do roteiro, e os arquivos do fluxo que ligam o `backend` (spec 074). |
 | Workflows | `backend/tests/unit/test_workflow_ci.py` e `test_workflow_cd.py` (CI) | Leem o YAML (com `pyyaml`, dependência de dev): só `push` no CI e `needs`/`if` de cada job; no CD, os dois gatilhos, fila sem cancelar, ambiente `producao`, eval que não bloqueia, chave da LLM só no passo do eval, comando `evals.passo --teto-us 1.00`, SSH estrito, só os dois pedidos do receptor, resumo `always()`, nenhum segredo em `run:` e que `deploy.ps1` não existe mais. Não disparam nada. |
 | Backup e restauração | `backend/tests/unit/test_backup_sh.py`, `test_restaurar_sh.py` (CI) | Rodam os `.sh` com `docker`, `rclone`, `curl` e `systemctl` **falsos** (`backend/tests/unit/_falsos_infra.py`, o "R2" é uma pasta temporária): ordem dump, mídias, ping; retenção deixa 17 em 200 dias; mídias removidas com mais de 6 meses; falha do `pg_dump`/envio/promoção/sync manda `/fail` e **não roda a retenção**; `.env` e chave mestra fora do backup; restauração padrão, nome inválido, cópia inexistente, `--sobre-producao` com e sem confirmação e com falha (serviços ficam parados). |
 | Retenção (script) | `backend/tests/unit/scripts/test_backup_retencao.py`, `backend/tests/unit/scripts/test_retencao_backup.py` (CI) | A regra pura e a CLI (200 dias apagam 183, `.parcial` e lixo ignorados, `--hoje` inválido sai com 2). |
@@ -551,8 +556,8 @@ Em produção, o destino do deploy **não está no repositório**: vem dos segre
 - **O receptor se atualiza um deploy atrasado.** O `deploy-remoto.sh` reinstala o `receber-deploy.sh` depois do health check; o receptor em execução (que chamou o script) segue a versão antiga até o deploy seguinte. Mudança no protocolo do receptor pede dois deploys.
 - **`concurrency` do CI não cancela na `main`.** Nas branches o push novo cancela o anterior; na `main` não, porque um CI cancelado deixaria os jobs filtrados do push dele sem rodar (antes da spec 064 também deixaria o merge sem CD, que dependia do `workflow_run`). O CD ainda compara com o commit **realmente publicado** (`REVISION`).
 - **Release legado sem `REVISION` = base desconhecida.** `versao` volta vazio, o decisor trata como "tudo mudou" e roda o eval por segurança (`commit publicado desconhecido`). Vale para o primeiro deploy pelo CD.
-- **`.github/` não é implantável, mas `cd.yml` liga o CI.** Mudar só o `cd.yml` não publica nada (CD pula), mas liga os jobs `infra` e `backend` (o `test_workflow_cd.py` está no backend); só `ci.yml` e o `mudancas.py` ligam **todos** os jobs. Arquivos de fora do `backend/` que só os testes do backend conferem (receptor, `deploy-remoto.sh`, `cd.yml`, `openapi.json` do painel, dados do ERP simulado) também ligam o Backend: teste novo do backend que leia arquivo de fora precisa entrar em `CAMINHOS_JOB["backend"]`.
-- **`.md` do prompt do agente é código.** `backend/app/application/agente/templates/sistema_base.md` está dentro de `backend/app/`, então conta como implantável e como conversa da IA; qualquer outro `.md` fora de `backend/app/` é documentação.
+- **`.github/` não é implantável, mas `cd.yml` liga o CI.** Mudar só o `cd.yml` não publica nada (CD pula), mas liga os jobs `infra` e `backend` (o `test_workflow_cd.py` está no backend); só `ci.yml` e o `mudancas.py` ligam **todos** os jobs. Arquivos de fora do `backend/` que só os testes do backend conferem (receptor, `deploy-remoto.sh`, `cd.yml`, `openapi.json` do painel, dados do ERP simulado e, desde a spec 074, as travas, o `prova.yml`, o `docs/retro.md` e as instruções dos agentes) também ligam o Backend: teste novo do backend que leia arquivo de fora precisa entrar em `CAMINHOS_JOB["backend"]`.
+- **`.md` do prompt do agente é código.** `backend/app/application/agente/templates/sistema_base.md` está dentro de `backend/app/`, então conta como implantável e como conversa da IA; qualquer outro `.md` fora de `backend/app/` é documentação para o CD. Para o CI, os de `MD_TESTADO` são a exceção: ligam o `backend`.
 - **`pyyaml` entrou como dependência de dev** (`backend/pyproject.toml`) só para os testes lerem os workflows.
 - **Mexer em qualquer coisa de `infra/prod/` liga o job `backend` do CI** (M37): os testes do Caddyfile, do backup, da restauração e dos IPs moram em `backend/tests/unit/`. O job `infra` (compose, portas, `shellcheck infra/prod/*.sh`) continua rodando junto.
 - **A senha do crypt é o ponto único de falha do backup.** Sem ela os dados no R2 são ilegíveis; ela só existe no `rclone.conf` da VPS e no cofre do dono. Perder os dois = backup inútil. As chaves do R2, ao contrário, podem ser refeitas no painel da Cloudflare.
@@ -572,3 +577,4 @@ Em produção, o destino do deploy **não está no repositório**: vem dos segre
 - [031-primeira-mensagem-garantida](../specs/031-primeira-mensagem-garantida/prd.md) ([tech-spec](../specs/031-primeira-mensagem-garantida/tech-spec.md)): cenário k6 `primeiras_simultaneas` e a checagem de respostas e de conversa única em `checar_contagem.py`.
 - [064-cd-so-manual](../specs/064-cd-so-manual/prd.md): o CD perdeu o gatilho `workflow_run`; só o botão manual publica e o merge na `main` não publica mais (EQ-498).
 - [035-eval-proximo-turno](../specs/035-eval-proximo-turno/prd.md) ([tech-spec](../specs/035-eval-proximo-turno/tech-spec.md)): o CI roda `python -m evals.passo --modo fake` no lugar do eval fake e do roteiro da Power; o CD roda `evals.passo --modo real` com teto de US$ 1,00 e lê `*-passo-*.json` no resumo (M45, EQ-222).
+- [074-fluxo-com-prova](../specs/074-fluxo-com-prova/prd.md) ([tech-spec](../specs/074-fluxo-com-prova/tech-spec.md)): o `prova.yml` e os caminhos novos que ligam o job `backend` (`CAMINHOS_JOB` e `MD_TESTADO`); detalhes em [fluxo-dev.md](fluxo-dev.md) (EQ-565).

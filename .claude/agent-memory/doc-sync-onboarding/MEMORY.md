@@ -27,3 +27,4 @@
 - [Estado só do turno (spec 070)](project_estado_so_do_turno.md) — onde propagar estado por chamada, linha do dia e estado_lido no rastro; contagens inalteradas
 - [Correções do iPhone 17 (spec 071)](project_correcoes_iphone17.md) — onde propagar usado com prova, chamada repetida; eval 69 casos; §1.6 defasado
 - [Visita à loja (spec 073)](project_visita_na_loja.md) — onde propagar marcar_visita e o lembrete; eval 70 casos, 21 ferramentas; pegadinhas a rever
+- [Fluxo com prova (spec 074)](project_fluxo_com_prova.md) — doc fluxo-dev.md, onde propagar; docs/retro.md é do script

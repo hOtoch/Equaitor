@@ -17,6 +17,7 @@ para o vendedor, que acompanha tudo num painel web.
 6. [`painel.md`](painel.md) — como a loja usa o painel no dia a dia.
 7. Os demais documentos de módulo, conforme a área em que você for trabalhar.
 8. [`CLAUDE.md`](../CLAUDE.md) — regras inegociáveis, fluxo de desenvolvimento (SDD + TDD) e comandos.
+9. [`apps/fluxo-dev.md`](apps/fluxo-dev.md) — antes do primeiro PR: a prova exigida, as travas e o que fazer quando uma bloqueia.
 
 ## Documentos gerais
 | Documento | Conteúdo |
@@ -25,6 +26,7 @@ para o vendedor, que acompanha tudo num painel web.
 | [database.md](database.md) | Diagrama ER, todas as tabelas e campos, índices, migrations, dados no Redis, pegadinhas de modelagem |
 | [painel.md](painel.md) | Uso do painel da loja: cada tela e as tarefas operacionais do dia a dia |
 | [specs/README.md](specs/README.md) | Specs do SDD (PRD + tech-spec de cada task) |
+| [retro.md](retro.md) | Retro das revisões: os tipos de erro que reprovaram PRs, quantas vezes e o que virou tarefa ou checagem automática |
 | [levantamentos/2026-12-17-forma-da-resposta.md](levantamentos/2026-12-17-forma-da-resposta.md) | Levantamento que deu origem à spec 052: onde o código interferia na forma da resposta da IA (9 fontes de "próxima pergunta", ordens que se contradizem), antes de existir o decisor do próximo passo |
 
 ## Documentação por módulo
@@ -50,8 +52,9 @@ A coluna **Código** diz qual documento cobre cada pasta. O agente `doc-sync-onb
 | [apps/painel-api.md](apps/painel-api.md) | API do painel, SSE e métricas | `backend/app/application/painel/`, `backend/app/application/metricas.py`, `backend/app/adapters/inbound/http/{painel,sse,metricas,schemas_painel,schemas_metricas,openapi,erros}.py`, `backend/app/adapters/outbound/db/vistos.py`, `backend/app/domain/pendencia.py` (esta também em dominio), `backend/app/domain/fora_do_horario.py` (esta também em dominio), `backend/app/adapters/outbound/barramento/`, `backend/scripts/{popular_metricas_demo,exportar_openapi}.py` |
 | [apps/nucleo-backend.md](apps/nucleo-backend.md) | App FastAPI, composição, worker, fila, settings, repositórios, migrations | `backend/app/main.py`, `backend/app/infra/` (demais arquivos, exceto `mercadophone.py`, `cadastro_erp.py`, `sugestao_cadastro.py`, `perfil_atendimento.py`, `eval_rodada.py`, `fila_eval.py`, `ganchos/retorno_ia.py` e `ganchos/qualidade.py`), `backend/app/adapters/outbound/db/` (exceto `cadastro_erp.py`, `onboarding.py`, `simulador.py`, `perfil_atendimento.py`, `retorno_ia.py`, `recuperacao_turno.py`, `varredura.py`, `lembretes_visita.py`, `horario_ia.py`, `horario_ia_eventos.py`, `retomada_horario.py`, `credencial_erp.py`, `qualidade_*.py`, `apontamentos.py`, `regras_equipe.py`, `leitor_regras_equipe.py`, `mensagens_apontaveis.py`, `eval_curadoria.py` e `vistos.py`), `backend/app/adapters/inbound/health.py`, `backend/migrations/`, `backend/scripts/{amostrar_fila,analisar_carga,checar_contagem}.py` |
 | [apps/frontend.md](apps/frontend.md) | Painel web (Next.js) e design system | `frontend/` (a tela `src/features/qualidade/` também em qualidade-ia; `src/features/whatsapp/` também em canais; `src/features/lojas/` e a sessão do admin em `src/lib/sessao/` também em auth/onboarding (o papel na sessão e o bloco `src/features/configuracoes/{acessos,use-acessos}.ts(x)`, de Equipe e acessos, também em auth); `src/features/{apontamentos,apontamentos-admin}/`, `src/app/{erros-apontados,apontamentos}/` e `configuracoes/regras-equipe.tsx` também em apontamentos; `src/features/configuracoes/horario-ia*` e `use-config-horario-ia.ts` também em horario-ia; `src/features/eval/` e `src/app/eval/` também em curadoria-eval; `src/features/estoque-erp/` e `src/app/estoque-erp/` também em cadastro-erp) |
-| [apps/infra.md](apps/infra.md) | Docker local, teste de carga, produção (VPS), CI e CD (deploy só pelo botão manual), backup no R2 e Cloudflare na frente | `infra/`, `.github/workflows/`, `backend/scripts/{mudancas,backup_retencao}.py` |
+| [apps/infra.md](apps/infra.md) | Docker local, teste de carga, produção (VPS), CI e CD (deploy só pelo botão manual), backup no R2 e Cloudflare na frente | `infra/`, `.github/workflows/` (o `prova.yml` é de fluxo-dev), `backend/scripts/{mudancas,backup_retencao}.py` |
 | [apps/erp-mock.md](apps/erp-mock.md) | ERP simulado | `services/erp-mock/` |
+| [apps/fluxo-dev.md](apps/fluxo-dev.md) | Fluxo de desenvolvimento: prova do PR (check `Prova`, teste de conversa, prints), travas do Claude Code e retro | `.claude/hooks/`, `.claude/settings.json`, `.github/workflows/prova.yml`, `backend/scripts/{prova_pr,evidencias,retro}.py`, o marcador `conversa` em `backend/tests/conftest.py` e `backend/pyproject.toml` |
 
 ## Guias temáticos
 | Documento | Conteúdo |
