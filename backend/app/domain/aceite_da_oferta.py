@@ -88,15 +88,20 @@ _NAO_E_PARCELA: Final = (
 """Depois do numero: o que diz que ele nao e a quantidade de parcelas."""
 _CREDITO: Final = (
     _mencao(
-        rf"\b(?P<n>\d{{1,2}}|{'|'.join(_POR_EXTENSO)})\s?(?:x|vez|vezes|parcelas?|prestac\w+)\b"
+        rf"\b(?P<n>\d{{1,2}}|{'|'.join(_POR_EXTENSO)})\s?(?:x|vez|vezes|parcel\w+|prestac\w+)\b"
     ),
     # "pode ser em 5", "fecho em 10 hoje": o numero solto depois de "em" e a parcela, salvo data,
     # prazo, medida ou coisa contada (revisao do PR #515). A regra exclui o que nao e, em vez de
     # listar o que pode vir depois: parcela que passa despercebida aceitaria a oferta antiga.
-    re.compile(rf"{_CHEGADA}\bem\s+(?P<n>\d{{1,2}})\b(?!{_NAO_E_PARCELA})"),
+    re.compile(
+        rf"{_CHEGADA}\bem\s+(?:ate\s+)?(?P<n>\d{{1,2}}|{'|'.join(_POR_EXTENSO)})\b"
+        rf"(?!{_NAO_E_PARCELA})"
+    ),
     re.compile(rf"\bem\s+\d{{1,2}}\s+ou\s+(?P<n>\d{{1,2}})\b(?!{_NAO_E_PARCELA})"),
     _mencao(r"\b(?:cartao(?:\s+de\s+credito)?|credito|parcel\w*)\b"),
 )
+_EM_MESES: Final = re.compile(r"\bem\s+(?:ate\s+)?\w+\s+mes(?:es)?\b")
+"""Em "fecho em 10 meses" sao parcelas, "compro em 2 meses" e a data: nao se sabe, e nao aceita."""
 _ENTRADA: Final = re.compile(r"\bentrada\b")
 """Entrada + cartao nao e nenhuma das formas perguntaveis."""
 
@@ -152,6 +157,8 @@ def sem_a_forma(fala: str, forma: PedidoDeForma | None) -> str | None:
     entrada (com `forma` None, qualquer mencao e de outra forma)."""
     original = unicodedata.normalize("NFC", fala)
     plano = _plano(original)
+    if _EM_MESES.search(plano):
+        return None
     letras = list(original)
     for m in _mencoes(plano):
         if m.forma is None:

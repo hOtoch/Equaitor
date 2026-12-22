@@ -22,7 +22,12 @@ from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
 from app.application.agente.estado import EstadoAtendimento, forma_da_ficha
 from app.application.agente.proposta import mesma_proposta, montar_proposta
 from app.application.agente.texto_resposta import FRASE_RESERVA
-from app.application.agente.turno.cor_mais_barata import com_oferta_feita, oferta_da_cor_barata
+from app.application.agente.turno.cor_mais_barata import (
+    com_oferta_feita,
+    cor_em_duvida,
+    oferta_da_cor_barata,
+    pergunta_da_cor,
+)
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
 from app.domain.aceite_da_oferta import (
@@ -341,8 +346,6 @@ def _aceitou_o_valor(
     fala = ctx.fala_do_cliente
     if fala is None:
         return True
-    if estado.cor_barata_oferecida is not None:
-        return False  # a cor mais barata esta em aberto: o valor antigo nao leva a ficha
     forma = forma_da_ficha(estado)
     oferta = _oferta_igual(estado, proposta)
     if oferta is not None and oferta.get("rodada") != ctx.rodada and aceita_oferta(fala, forma):
@@ -422,12 +425,33 @@ async def _na_forma_perguntada(
     return estado if pendencias(novo.ficha) else novo
 
 
+def _qual_cor(estado: EstadoAtendimento, oferecida: dict[str, Any]) -> _Saida:
+    """Outra cor foi oferecida e o cliente nao disse com qual fica: nem oferta nem ficha (spec 077,
+    decisao do dono de 2026-12-22: a IA confirma a cor antes de seguir)."""
+    conteudo = {
+        "status": "confirmar_cor",
+        "cor_oferecida": oferecida["cor"],
+        "sku": oferecida["sku"],
+        "cor_da_ficha": estado.ficha.interesse.cor,
+        "sku_da_ficha": estado.ficha.interesse.sku_estoque_confirmado,
+        "mensagem": (
+            "O valor ainda não sai: outra cor foi oferecida e falta saber com qual o cliente fica. "
+            "Se ele já disse a cor, chame confirmar_item com o sku dela e depois "
+            "calcular_proposta; se não disse, o objetivo do turno é perguntar."
+        ),
+    }
+    return _Saida(conteudo, estado, pergunta_da_cor(estado, oferecida))
+
+
 async def _calcular_proposta(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
     if pendencias(estado.ficha):
         return _bloqueio_da_ficha(estado)
     estado = await _na_forma_perguntada(ctx, estado)
+    duvida = cor_em_duvida(estado)
+    if duvida is not None and "?" not in (ctx.fala_do_cliente or "?"):
+        return _qual_cor(estado, duvida)
     base = estado
     if estado.desconto_pedido_antes:
         # o cliente pediu desconto antes da ficha: o primeiro degrau ja vem no valor
@@ -582,7 +606,6 @@ def com_oferta(
     return replace(
         novo,
         oferta={"proposta": proposta, "rodada": ctx.rodada},
-        cor_barata_oferecida=None,
         proposta_apresentada=True,
         ultima_proposta=proposta,
         confirmacao=None,
@@ -670,7 +693,8 @@ async def _ficha_com_desconto(
     valor novo, que vira a oferta; o passo `ACEITA_OFERTA` pede o aceite. A ficha do cliente fica
     desatualizada ate ele aceitar e a IA chamar `calcular_proposta` (a ficha final sai uma vez)."""
     proposta = await montar_proposta(ctx, novo)  # se falhar, nada foi liberado
-    novo = com_oferta(antes, novo, proposta, ctx)
+    # o texto diz a cor: esta oferta encerra a duvida
+    novo = replace(com_oferta(antes, novo, proposta, ctx), cor_barata_oferecida=None)
     ganho = str(total - antes.desconto.liberado)
     aviso = aviso_orcamento(novo, proposta)
     texto = frase_do_desconto(novo, proposta)
@@ -720,8 +744,7 @@ async def _degrau_sem_ficha(
             "A ficha do pedido já sai com ele quando estiver pronta."
         ),
     }
-    novo = replace(estado, desconto=decisao.estado, cor_barata_oferecida=None)
-    return _Saida(conteudo, com_forma(novo, pagamento))
+    return _Saida(conteudo, com_forma(replace(estado, desconto=decisao.estado), pagamento))
 
 
 _VALOR_JA_E_O_FINAL = (

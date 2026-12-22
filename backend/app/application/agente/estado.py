@@ -164,8 +164,8 @@ class EstadoAtendimento:
     """Chaves `modelo|capacidade|condicao` em que a cor mais barata ja foi oferecida (uma vez)."""
     cor_barata_oferecida: dict[str, Any] | None = None
     """A ultima cor mais barata oferecida: `{"sku", "cor", "no_lugar_de"}` (o aparelho da ficha
-    na hora). Fica em aberto ate o cliente aceitar (o aparelho troca), recusar ou ouvir outra
-    oferta (spec 077)."""
+    na hora). Enquanto o cliente nao diz com qual cor fica, nem oferta nem ficha saem (spec
+    077)."""
     # --- preco pedido e elogio uma vez so (spec 026): todos com padrao, estado antigo le igual ---
     preco_pendente: bool = False
     """O cliente pediu o preco e o valor ainda nao saiu (`preco`): enquanto estiver
