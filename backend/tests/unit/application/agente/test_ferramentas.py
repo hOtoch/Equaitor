@@ -971,7 +971,8 @@ async def test_liberar_desconto_libera_degrau_e_recalcula() -> None:
     nova = await amb.rodar("calcular_proposta", {}, r.estado)
     assert nova.conteudo["desconto"]["negociado"] == "R$ 50,00"
     assert nova.conteudo["bloqueado"] is False
-    assert "Desconto: R$ 50,00" in nova.conteudo["mensagem_ao_cliente"]
+    assert "esconto" not in nova.conteudo["mensagem_ao_cliente"]
+    assert nova.conteudo["forma_escolhida"]["valor_parcela"] in nova.conteudo["mensagem_ao_cliente"]
     assert nova.estado.ultima_proposta is not None
     assert nova.estado.ultima_proposta["desconto"] == nova.conteudo["desconto"]
     assert not nova.estado.ficha_desatualizada

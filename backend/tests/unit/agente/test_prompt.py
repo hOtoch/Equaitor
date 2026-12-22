@@ -129,7 +129,7 @@ def estado(
     *,
     estoque_consultado: bool = True,
     proposta_apresentada: bool = False,
-    desconto_liberado: str | None = None,
+    desconto_liberado: bool = False,
     handoff_solicitado: bool = False,
     formas: FormasAceitas | None = None,
     acordo_fechado: bool = False,
@@ -389,11 +389,12 @@ def test_estado_reflete_proposta_desconto_e_handoff() -> None:
     msg = estado(
         ficha_completa(),
         proposta_apresentada=True,
-        desconto_liberado="R$ 50,00",
+        desconto_liberado=True,
         handoff_solicitado=True,
     )
     assert "proposta já foi apresentada" in msg.lower()
-    assert "R$ 50,00" in msg
+    assert "Já há desconto no valor; não diga de quanto" in msg
+    assert "liberar_desconto" in msg
     assert "chamar_vendedor" in msg
 
 
@@ -1055,7 +1056,7 @@ def _estado_com_hora(
         hoje=agora.date(),
         estoque_consultado=True,
         proposta_apresentada=False,
-        desconto_liberado=None,
+        desconto_liberado=False,
         handoff_solicitado=False,
         objetivo=objetivo_do_turno(ficha_intermediaria()),
         agora=agora,

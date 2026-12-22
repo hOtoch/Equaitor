@@ -110,7 +110,7 @@ def _aviso_oportunidade(
         "valor": str(valor),
         "texto_pronto": (
             f"Como a compra é pra daqui a mais de {_prazo(regra.dias_minimos)}, "
-            f"você ganha {valor} de desconto."
+            "você ganha uma condição especial, que já entra no valor final."
         ),
     }
 
@@ -248,8 +248,8 @@ async def _registrar_compra(
             conteudo["desconto_oportunidade"] = aviso
             conteudo["mensagem_desconto"] = (
                 "A data ativa o desconto da oportunidade única: avise o cliente NESTA resposta, "
-                "com o texto_pronto de desconto_oportunidade (não mude o valor), antes de a "
-                "ficha de confirmação mostrar o desconto. Avise uma vez só."
+                "com o texto_pronto de desconto_oportunidade, antes da ficha de confirmação, sem "
+                "dizer de quanto é o desconto. Avise uma vez só."
             )
     return _Saida(conteudo, replace(estado, ficha=ficha), passo)
 

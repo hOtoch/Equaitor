@@ -106,12 +106,13 @@ async def test_opcao_desmarcada_a_ficha_diz_troca_descontada_sem_o_valor_do_usad
     assert p["troca"]["valor"] not in msg
     assert "Com o seu iPhone 16 128GB na troca, fica" in msg
     assert "já descontada" not in msg
-    # o desconto negociado continua na ficha
+    # spec 077: o valor final ja vem com o desconto, sem dizer de quanto
     # spec 028 (T5): o desconto sai em frase curta; a ficha nova vem no aceite (calcular_proposta)
     d = await amb.rodar("liberar_desconto", {"pedido": "mais_desconto", "motivo": "x"}, r.estado)
     f = await amb.rodar("calcular_proposta", {}, d.estado)
     com_desconto = f.conteudo["mensagem_ao_cliente"]
-    assert "Desconto: R$ 50,00" in com_desconto and p["troca"]["valor"] not in com_desconto
+    assert f.conteudo["forma_escolhida"]["valor_parcela"] in com_desconto
+    assert "esconto" not in com_desconto and p["troca"]["valor"] not in com_desconto
 
 
 async def test_opcao_marcada_a_ficha_diz_o_valor_do_usado_como_antes() -> None:
@@ -124,7 +125,7 @@ async def test_opcao_marcada_a_ficha_diz_o_valor_do_usado_como_antes() -> None:
     assert f"Seu iPhone 16 128GB entra na troca por {p['troca']['valor']}" in msg
 
 
-async def test_ficha_so_mostra_desconto_quando_ha() -> None:
+async def test_ficha_nunca_mostra_o_tamanho_do_desconto() -> None:
     amb = await criar_ambiente()
     r = await _com_ficha_mostrada(amb)
     assert "Desconto" not in r.conteudo["mensagem_ao_cliente"]
@@ -134,7 +135,8 @@ async def test_ficha_so_mostra_desconto_quando_ha() -> None:
     # spec 028: o desconto com a ficha no ar nao reenvia a ficha; ela final sai no aceite
     assert "mensagem_ao_cliente" not in d.conteudo
     final = await na_rodada(amb, "r3").rodar("calcular_proposta", {}, d.estado)
-    assert "Desconto: R$ 50,00" in final.conteudo["mensagem_ao_cliente"]
+    assert final.conteudo["desconto"]["total"] == "R$ 50,00"
+    assert "esconto" not in final.conteudo["mensagem_ao_cliente"]
 
 
 async def test_texto_do_desconto_diz_o_total_acumulado_no_segundo_degrau() -> None:
@@ -149,12 +151,13 @@ async def test_texto_do_desconto_diz_o_total_acumulado_no_segundo_degrau() -> No
     assert d2.conteudo["texto_pronto"].startswith("Consegui R$ 100,00 de desconto:")
     assert "R$ 50,00 de desconto" not in d2.conteudo["texto_pronto"]
     final = await na_rodada(amb, "r4").rodar("calcular_proposta", {}, d2.estado)
-    assert "Desconto: R$ 100,00" in final.conteudo["mensagem_ao_cliente"]
+    assert final.conteudo["desconto"]["total"] == "R$ 100,00"
+    assert "esconto" not in final.conteudo["mensagem_ao_cliente"]
 
 
 async def test_primeiro_degrau_pedido_antes_da_ficha_vai_na_primeira_ficha() -> None:
-    """Sem ficha no ar nao ha o que nao reenviar: o desconto pedido antes entra na primeira ficha,
-    com a frase 'Consegui um desconto' (que respeita o tratamento do cliente)."""
+    """Sem ficha no ar nao ha o que nao reenviar: o desconto pedido antes ja vem no valor da
+    primeira ficha, sem dizer de quanto ele e (spec 077)."""
     amb = await criar_ambiente()
     estado, _ = await amb.seq(
         VAZIO,
@@ -166,8 +169,10 @@ async def test_primeiro_degrau_pedido_antes_da_ficha_vai_na_primeira_ficha() -> 
     estado = replace(estado, desconto_pedido_antes=True, tratamento="o senhor")
     r = await amb.rodar("calcular_proposta", {}, estado)
     msg = r.conteudo["mensagem_ao_cliente"]
-    assert "Consegui um desconto de R$ 50,00 para o senhor." in msg
-    assert "Desconto: R$ 50,00" in msg
+    assert r.conteudo["desconto"]["total"] == "R$ 50,00"
+    assert msg.startswith("Confere o pedido do senhor:")
+    assert "esconto" not in msg and "R$ 50,00" not in msg
+    assert r.conteudo["forma_escolhida"]["valor_parcela"] in msg
 
 
 async def test_ficha_sem_troca_e_troca_na_loja() -> None:
@@ -236,7 +241,8 @@ async def test_desconto_pedido_antes_vira_o_primeiro_degrau_na_primeira_ficha() 
     assert "mensagem_ao_cliente" not in r0.conteudo
     r = await amb.rodar("calcular_proposta", {}, replace(estado, desconto_pedido_antes=True))
     assert r.estado.desconto.liberado == Dinheiro(Decimal(50))
-    assert "Consegui um desconto de R$ 50,00" in r.conteudo["mensagem_ao_cliente"]
+    assert "esconto" not in r.conteudo["mensagem_ao_cliente"]
+    assert r.conteudo["desconto"]["total"] == "R$ 50,00"
     assert not r.estado.desconto_pedido_antes  # consumido
 
 

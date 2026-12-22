@@ -55,7 +55,7 @@ def test_lembrete_da_mensagem_de_estado_sem_limite_de_frases() -> None:
         hoje=date(2026, 12, 19),
         estoque_consultado=False,
         proposta_apresentada=False,
-        desconto_liberado=None,
+        desconto_liberado=False,
         handoff_solicitado=False,
         objetivo="OBJETIVO DO TURNO: nenhuma pergunta.",
     )
@@ -95,7 +95,7 @@ def test_lembrete_so_pede_o_motivo_quando_o_objetivo_pedir() -> None:
         hoje=date(2026, 12, 22),
         estoque_consultado=False,
         proposta_apresentada=False,
-        desconto_liberado=None,
+        desconto_liberado=False,
         handoff_solicitado=False,
         objetivo="OBJETIVO DO TURNO: nenhuma pergunta.",
     )

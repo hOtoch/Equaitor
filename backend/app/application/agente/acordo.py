@@ -16,7 +16,6 @@ from app.application.config.modelos import PagamentoLoja, PerfilLoja
 from app.domain.cores import cor_ao_cliente
 from app.domain.ficha import TipoPagamento
 from app.domain.horario_loja import texto_do_horario
-from app.domain.valores import Dinheiro
 
 MOTIVO_ACORDO_FECHADO = "acordo_fechado"
 
@@ -205,24 +204,10 @@ def destacar(texto: str) -> str:
     return f"*{texto}*"
 
 
-def _desconto_do_acordo(acordo: Mapping[str, Any]) -> str | None:
-    """O desconto total do acordo (a mesma linha "Desconto:" da ficha), None se nao houve."""
-    total = (acordo.get("desconto") or {}).get("total")
-    if isinstance(total, str) and total != str(Dinheiro.zero()):
-        return total
-    return None
-
-
-def _valores(
-    acordo: Mapping[str, Any],
-    tipo: TipoPagamento,
-    desconto: str | None = None,
-    *,
-    destaque: bool = False,
-) -> str:
-    """O usado na troca, o desconto e o valor final (ja com a troca descontada): com o valor
-    visivel, "Seu X entra na troca por R$ ..." e "Fica ..."; sem ele, uma linha so, "Com o seu X
-    na troca, fica ...".
+def _valores(acordo: Mapping[str, Any], tipo: TipoPagamento, *, destaque: bool = False) -> str:
+    """O usado na troca e o valor final (ja com a troca e o desconto): com o valor visivel,
+    "Seu X entra na troca por R$ ..." e "Fica ..."; sem ele, uma linha so, "Com o seu X na troca,
+    fica ...". O tamanho do desconto nunca aparece (spec 077).
 
     `destaque` poe o valor final em negrito (um destaque por mensagem, como manda o metodo).
     Acordo sem `mostrar_valor` (gravado antes da spec 028) mostra o valor, como sempre foi.
@@ -232,27 +217,17 @@ def _valores(
     valor = _valor_na_forma(acordo, tipo)
     if destaque:
         valor = destacar(valor)
-    linha_desconto = [] if desconto is None else [f"Desconto: {desconto}"]
     if troca.get("status") == "avaliada":
         # avaliacao local do dono (2026-12-19): sem "ja descontada" repetido nem cara de formulario
         if troca.get("mostrar_valor", True):
-            return "\n".join(
-                [
-                    f"Seu {usado} entra na troca por {troca['valor']}",
-                    *linha_desconto,
-                    f"Fica {valor}",
-                ]
-            )
-        return "\n".join([*linha_desconto, f"Com o seu {usado} na troca, fica {valor}"])
+            return f"Seu {usado} entra na troca por {troca['valor']}\nFica {valor}"
+        return f"Com o seu {usado} na troca, fica {valor}"
     if troca.get("status") == "avaliacao_na_loja":
-        return "\n".join(
-            [
-                f"Seu {usado} será avaliado na loja. O valor abaixo não inclui a troca.",
-                *linha_desconto,
-                f"Valor final: {valor}",
-            ]
+        return (
+            f"Seu {usado} será avaliado na loja. O valor abaixo não inclui a troca.\n"
+            f"Valor final: {valor}"
         )
-    return "\n".join([*linha_desconto, f"Valor final: {valor}"])
+    return f"Valor final: {valor}"
 
 
 OBSERVACAO_PRE_AVALIACAO = (
@@ -296,7 +271,7 @@ def mensagem_fechamento(
     informado = acordo["informado"]
     paragrafos = [
         f"Fechado! 🎉 Resumo do seu pedido: {_aparelho(acordo)}.",
-        _valores(acordo, tipo, _desconto_do_acordo(acordo)),
+        _valores(acordo, tipo),
     ]
 
     if paga_via_pix(tipo):
@@ -340,13 +315,11 @@ def ficha_confirmacao(
     *,
     desconto_conseguido: str | None = None,
 ) -> str:
-    """A ficha que o cliente confere ANTES de fechar: aparelho, troca, desconto, valor final.
+    """A ficha que o cliente confere ANTES de fechar: aparelho, troca e valor final.
 
     Montada pelo codigo, no mesmo estilo de `mensagem_fechamento`: so a forma de pagamento
-    escolhida (nunca as alternativas) e nenhum valor fora da proposta. `desconto_conseguido`
-    marca que o desconto saiu agora (primeiro degrau pedido antes da ficha, ou um pedido na
-    negociacao); a frase diz o TOTAL acumulado da proposta, o mesmo da linha "Desconto:", nunca o
-    degrau (50 e depois 100 viram "R$ 100,00").
+    escolhida (nunca as alternativas) e nenhum valor fora da proposta. O tamanho do desconto nao
+    entra no texto (spec 077): por isso `desconto_conseguido` e recebido e nao e usado.
     """
     ficha = estado.ficha
     tipo = ficha.pagamento.tipo
@@ -361,14 +334,11 @@ def ficha_confirmacao(
             "bandeira": None if ficha.pagamento.bandeira is None else ficha.pagamento.bandeira.value
         },
     }
-    desconto = (proposta.get("desconto") or {}).get("total")
-    tem_desconto = isinstance(desconto, str) and desconto != str(Dinheiro.zero())
-    paragrafos = [f"Confere {_seu_pedido(estado.tratamento)}:"]
-    if desconto_conseguido is not None:
-        total = desconto if tem_desconto else desconto_conseguido
-        paragrafos.append(f"Consegui um desconto de {total} para {_a_quem(estado.tratamento)}.")
-    paragrafos.append(f"{_aparelho(visao)}.")
-    paragrafos.append(_valores(visao, tipo, desconto if tem_desconto else None, destaque=True))
+    paragrafos = [
+        f"Confere {_seu_pedido(estado.tratamento)}:",
+        f"{_aparelho(visao)}.",
+        _valores(visao, tipo, destaque=True),
+    ]
     data = ficha.data_prevista_compra
     if data is not None:
         paragrafos.append(f"Data prevista da compra: {data.strftime('%d/%m/%Y')}")

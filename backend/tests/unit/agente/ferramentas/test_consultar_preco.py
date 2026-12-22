@@ -343,7 +343,9 @@ async def test_preco_com_desconto_liberado() -> None:
     assert c["desconto_aplicado"] == str(Dinheiro(Decimal(100)))
     assert str(esperado.valor_parcela) in c["frase_reserva"]
     assert f"*{esperado.a_vista}*" in c["frase_reserva"]
-    assert f"já com o desconto de {Dinheiro(Decimal(100))}" in c["frase_reserva"]
+    # spec 077: os valores ja saem com o desconto, sem dizer de quanto
+    assert "desconto" not in c["frase_reserva"]
+    assert str(Dinheiro(Decimal(100))) not in c["frase_reserva"]
     assert "R$ 5.000,00" not in c["frase_reserva"]
     # o preco de tabela (base do teto de desconto) segue o mesmo
     assert r.estado.preco_mostrado is not None
@@ -358,7 +360,7 @@ async def test_preco_com_desconto_e_troca() -> None:
     assert c["com_troca"]["pix"] == str(esperado.a_vista)
     assert c["com_troca"]["parcelas"]["valor_parcela"] == str(esperado.valor_parcela)
     assert c["sem_troca"]["pix"] == str(Dinheiro(Decimal(4900)))
-    assert f"já com o desconto de {Dinheiro(Decimal(100))}" in c["frase_reserva"]
+    assert "desconto" not in c["frase_reserva"]
 
 
 async def test_desconto_acima_do_teto_do_aparelho_e_limitado() -> None:

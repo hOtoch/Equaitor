@@ -44,7 +44,8 @@ async def test_oportunidade_data_com_mais_de_14_dias_devolve_o_aviso() -> None:
     op = r.conteudo["desconto_oportunidade"]
     assert op["valor"] == "R$ 100,00"
     assert op["texto_pronto"] == (
-        "Como a compra é pra daqui a mais de 2 semanas, você ganha R$ 100,00 de desconto."
+        "Como a compra é pra daqui a mais de 2 semanas, você ganha uma condição especial, "
+        "que já entra no valor final."
     )
     assert "texto_pronto" in r.conteudo["mensagem_desconto"]
 
@@ -65,8 +66,9 @@ async def test_oportunidade_desligada_na_loja_nao_traz_nada() -> None:
 async def test_oportunidade_usa_os_dias_e_o_valor_da_regra_da_loja() -> None:
     amb = await _amb(oportunidade_dias_minimos=30, oportunidade_valor=Decimal(250))
     r = await amb.rodar("registrar_compra", _em(31), VAZIO)
-    texto = r.conteudo["desconto_oportunidade"]["texto_pronto"]
-    assert "mais de 30 dias" in texto and "R$ 250,00" in texto
+    aviso = r.conteudo["desconto_oportunidade"]
+    assert "mais de 30 dias" in aviso["texto_pronto"] and aviso["valor"] == "R$ 250,00"
+    assert "R$" not in aviso["texto_pronto"]
     r = await amb.rodar("registrar_compra", _em(30), VAZIO)
     assert "desconto_oportunidade" not in r.conteudo
 

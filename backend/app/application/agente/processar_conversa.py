@@ -49,6 +49,7 @@ from app.application.agente.texto_resposta import (
     e_mensagem_pronta,
     sem_frase_reserva,
     sem_repeticao,
+    sem_tamanho_do_desconto,
 )
 from app.application.agente.transcricao import CursorEntrada, RepositorioTranscricao
 from app.application.agente.turno import (
@@ -191,11 +192,6 @@ class TurnoEstourou(TimeoutError):
 
 class CanalNaoConfigurado(Exception):
     """O lead usa um canal sem `CanalPort` registrado."""
-
-
-def _brl(valor: Dinheiro) -> str:
-    inteiro = f"{valor.valor:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
-    return f"R$ {inteiro}"
 
 
 def _texto_da_entrada(entrada: EntradaConversa) -> str:
@@ -783,13 +779,12 @@ class _Turno:
         c, estado = self._c, self._estado
         objetivo = self._objetivo
         assert objetivo is not None
-        liberado = estado.desconto.liberado
         texto_estado = mensagem_estado(
             estado.ficha,
             hoje=c._hoje(),
             estoque_consultado=estado.estoque_consultado,
             proposta_apresentada=estado.proposta_apresentada,
-            desconto_liberado=_brl(liberado) if liberado > Dinheiro.zero() else None,
+            desconto_liberado=estado.desconto.liberado > Dinheiro.zero(),
             handoff_solicitado=estado.handoff_solicitado,
             objetivo=texto_do_objetivo(objetivo),
             acordo_fechado=estado.acordo is not None,
@@ -1378,9 +1373,9 @@ class _Turno:
             self._mensagem_pronta = None  # a ficha antiga da rodada ficou velha (ex.: vendedor)
         # spec 052: o objetivo recalculado e o unico pedido de pergunta que volta ao LLM
         # spec 065: a `frase_reserva` (em qualquer nivel) fica so com os ganchos
-        # (`self._ferramentas`), nunca vai a IA
-        conteudo = sem_frase_reserva(
-            {k: v for k, v in res.conteudo.items() if k != "proxima_pergunta"}
+        # (`self._ferramentas`), nunca vai a IA; spec 077: nem o tamanho do desconto
+        conteudo = sem_tamanho_do_desconto(
+            sem_frase_reserva({k: v for k, v in res.conteudo.items() if k != "proxima_pergunta"})
         )
         conteudo["objetivo"] = texto_do_objetivo(self._decidir())
         if not res.erro:

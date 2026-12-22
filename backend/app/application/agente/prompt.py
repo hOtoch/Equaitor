@@ -368,7 +368,7 @@ def mensagem_estado(
     hoje: date,
     estoque_consultado: bool,
     proposta_apresentada: bool,
-    desconto_liberado: str | None,
+    desconto_liberado: bool,
     handoff_solicitado: bool,
     objetivo: str,
     acordo_fechado: bool = False,
@@ -437,9 +437,9 @@ def mensagem_estado(
             "O cliente já pediu desconto: não negocie agora; a primeira ficha de confirmação "
             "já traz o primeiro degrau. Siga a qualificação."
         )
-    if desconto_liberado is not None:
+    if desconto_liberado:
         linhas.append(
-            f"Desconto já liberado pela ferramenta: {desconto_liberado}. "
+            "Já há desconto no valor; não diga de quanto. "
             "Não ofereça mais que isso; para mais, só chamando liberar_desconto."
         )
     if elogio_ja_feito:

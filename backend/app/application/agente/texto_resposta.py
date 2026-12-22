@@ -60,6 +60,32 @@ def sem_frase_reserva(valor: Any) -> Any:
     return valor
 
 
+_CHAVES_DO_DESCONTO = frozenset(
+    {"desconto_total", "desconto_liberado_agora", "desconto_aplicado", "desconto_liberado"}
+)
+
+
+def sem_tamanho_do_desconto(valor: Any) -> Any:
+    """Copia do resultado sem o tamanho do desconto em nenhum nivel (spec 077, EQ-610): a IA so
+    fala do valor final. O original (rastro, estado, resumo do vendedor) fica inteiro.
+
+    Saem as chaves do desconto, o bloco `desconto` da proposta (dicionario) e o `valor` do
+    `desconto_oportunidade`. O `desconto` em texto de `troca.descontos_aplicados` e o abatimento
+    por avaria do usado, nao o da negociacao: fica."""
+    if isinstance(valor, list):
+        return [sem_tamanho_do_desconto(v) for v in valor]
+    if not isinstance(valor, dict):
+        return valor
+    limpo: dict[str, Any] = {}
+    for chave, v in valor.items():
+        if chave in _CHAVES_DO_DESCONTO or (chave == "desconto" and isinstance(v, dict)):
+            continue
+        if chave == "desconto_oportunidade" and isinstance(v, dict):
+            v = {k: x for k, x in v.items() if k != "valor"}
+        limpo[chave] = sem_tamanho_do_desconto(v)
+    return limpo
+
+
 def frase_reserva_em(valor: Any) -> str | None:
     """A ultima `frase_reserva` (nao vazia) do resultado, em qualquer nivel."""
     achada: str | None = None
