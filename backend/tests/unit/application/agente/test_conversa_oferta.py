@@ -328,6 +328,97 @@ async def test_sim_a_cor_mais_barata_pergunta_a_cor(fala: str, no_meio: bool) ->
     assert FICHA not in resposta
 
 
+PERGUNTA_DA_COR = "Qual cor você prefere: preto ou Mist Blue?"
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("chama_a_proposta", [True, False])
+@pytest.mark.parametrize(
+    "sem_a_cor",
+    ["Perfeito, vou seguir com o seu pedido.", f"Perfeito! {PERGUNTA}"],
+)
+async def test_a_pergunta_da_cor_e_o_objetivo_do_turno(
+    chama_a_proposta: bool, sem_a_cor: str
+) -> None:
+    """Revisão do PR #515, rodada 4: a ficha já tinha aparelho, o decisor descartava a pergunta da
+    cor e a IA lia "envie a ficha de confirmação". O objetivo é a pergunta com as duas cores, no
+    estado e no resultado da ferramenta, e a resposta que não pergunta a cor é reescrita."""
+    dos_resultados: list[dict[str, Any]] = []
+
+    def vaga(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
+        dos_resultados.extend(resultados_json(mensagens[-1]))
+        return texto(sem_a_cor)
+
+    c = await _com_a_cor_oferecida(
+        [*([_chama(PROPOSTA)] if chama_a_proposta else []), vaga, texto(QUAL_COR)]
+    )
+    antes = len(c.llm.chamadas)
+    await c.turno("sim")
+
+    lido = "\n".join(
+        b.texto
+        for m in c.llm.chamadas[antes].mensagens
+        for b in m.blocos
+        if isinstance(b, BlocoTexto)
+    )
+    objetivo = lido[lido.rindex("OBJETIVO DO TURNO") :]
+    assert PERGUNTA_DA_COR in objetivo and "ficha de confirmação" not in objetivo, objetivo
+    assert "ainda não disse com qual cor" in objetivo
+    assert "ainda não foi oferecido" not in objetivo
+    if chama_a_proposta:
+        resultado = str(next(r for r in dos_resultados if r.get("status") == "confirmar_cor"))
+        assert PERGUNTA_DA_COR in resultado and "ficha de confirmação" not in resultado, resultado
+    pedido = " ".join(
+        b.texto
+        for m in c.llm.chamadas[-1].mensagens
+        for b in m.blocos
+        if isinstance(b, BlocoTexto) and b.texto.startswith("[Sistema]")
+    )
+    assert PERGUNTA_DA_COR in pedido, pedido
+    assert c.canal.textos[-1] == QUAL_COR
+
+
+@pytest.mark.conversa
+async def test_pergunta_do_cliente_com_a_cor_em_duvida_nao_manda_enviar_a_ficha() -> None:
+    """ "tem garantia?": a IA responde, a pergunta da cor é opcional e não há ordem de ficha."""
+    resposta = "O vendedor confirma a garantia certinho pra você."
+    c = await _com_a_cor_oferecida([texto(resposta)])
+    antes = len(c.llm.chamadas)
+    await c.turno("tem garantia?")
+    lido = "\n".join(
+        b.texto
+        for m in c.llm.chamadas[antes].mensagens
+        for b in m.blocos
+        if isinstance(b, BlocoTexto)
+    )
+    objetivo = lido[lido.rindex("OBJETIVO DO TURNO") :]
+    assert PERGUNTA_DA_COR in objetivo and "ficha de confirmação" not in objetivo, objetivo
+    assert c.canal.textos[-1] == resposta
+    assert len(c.llm.chamadas) == antes + 1
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("fala", ["o mais barato", "esse mais em conta", "quero o mais barato"])
+async def test_o_mais_barato_escolhe_a_cor_oferecida(fala: str) -> None:
+    """Revisão do PR #515, rodada 4: à pergunta das duas cores, a resposta natural é o preço."""
+    c = await _com_a_cor_oferecida(
+        [
+            _chama(PROPOSTA),
+            _segue,
+            _chama(
+                ("e1", "confirmar_item", {"sku": "IP17-256-PRETO"}),
+                ("e2", "calcular_proposta", None),
+            ),
+            _repassa_o_texto_pronto,
+        ]
+    )
+    await c.turno("sim")
+    await c.turno(fala)
+    assert (await _estado(c)).ficha.interesse.cor == "Preto"
+    resposta = c.canal.textos[-1]
+    assert "na cor preto" in resposta.lower() and resposta.endswith(PERGUNTA), resposta
+
+
 @pytest.mark.conversa
 @pytest.mark.parametrize(
     "fala",

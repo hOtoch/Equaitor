@@ -58,6 +58,7 @@ from app.application.agente.turno import (
     ResumoRodada,
     ganchos_padrao,
 )
+from app.application.agente.turno.cor_mais_barata import cor_em_duvida
 from app.application.agente.turno.invariante import motivo_sem_resposta
 from app.application.agente.turno.objetivo import (
     EVENTO_NAO_CUMPRIDO,
@@ -779,6 +780,7 @@ class _Turno:
         c, estado = self._c, self._estado
         objetivo = self._objetivo
         assert objetivo is not None
+        duvida = cor_em_duvida(estado)
         texto_estado = mensagem_estado(
             estado.ficha,
             hoje=c._hoje(),
@@ -790,6 +792,7 @@ class _Turno:
             acordo_fechado=estado.acordo is not None,
             confirmacao_mostrada=estado.confirmacao is not None,
             oferta_no_ar=estado.oferta is not None,
+            cor_em_duvida=None if duvida is None else (str(duvida["cor"]), str(duvida["sku"])),
             pedido_confirmado=estado.pedido_confirmado,
             desconto_pedido_antes=estado.desconto_pedido_antes,
             elogio_ja_feito=elogio_ja_feito(estado),

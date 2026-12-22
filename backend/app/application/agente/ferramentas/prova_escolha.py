@@ -30,6 +30,7 @@ from app.domain.escolha import (
     cita_cor,
     cita_modelo,
     e_pergunta,
+    escolhe_o_mais_barato,
     ler_escolha,
     modelos_citados,
 )
@@ -194,7 +195,8 @@ def provar_item(
     ctx: ContextoFerramentas,
     itens_do_modelo: Sequence[ItemEstoque],
 ) -> bool:
-    """Pode confirmar este sku? Fala `None`; ja confirmado; aceite da oferta unica; o oferecido
+    """Pode confirmar este sku? Fala `None`; ja confirmado; aceite da oferta unica; "o mais
+    barato" para a cor mais barata oferecida; o oferecido
     escolhido com o mesmo sku (de outro sku segue para os atributos); ou cada atributo do item
     provado (a pergunta nao conta), valendo tambem a cor e a capacidade unicas entre os itens do
     modelo (`itens_do_modelo`: os disponiveis do modelo, ja filtrados pelo que o cliente provou).
@@ -204,6 +206,9 @@ def provar_item(
     if fala is None or estado.ficha.interesse.sku_estoque_confirmado == item.sku:
         return True
     if _aceitou_a_oferta(item, estado, ctx):
+        return True
+    # spec 077: "o mais barato", com a cor mais barata em duvida
+    if (estado.cor_barata_oferecida or {}).get("sku") == item.sku and escolhe_o_mais_barato(fala):
         return True
     escolha = escolha_do_turno(estado, ctx)
     if isinstance(escolha, Escolheu) and escolha.oferecido.sku == item.sku:

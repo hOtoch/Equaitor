@@ -40,12 +40,13 @@ from app.application.agente.estado import (
     estilo_da_resposta,
     forma_da_ficha,
 )
+from app.application.agente.turno.cor_mais_barata import cor_em_duvida, pergunta_da_cor
 from app.application.agente.turno.tipos import ContextoTurno
 from app.application.agente.turno.visita import cita_o_dia, pede_a_visita
 from app.domain.abertura import e_pergunta_de_cumprimento
 from app.domain.assunto_pergunta import assuntos_da_pergunta
 from app.domain.estilo import EstiloTurno
-from app.domain.ficha import Pendencia
+from app.domain.ficha import Pendencia, pendencias
 from app.domain.nome_cliente import primeiro_nome_do_perfil
 from app.domain.perfil_atendimento import Ritmo
 from app.domain.pergunta_pendente import e_despedida
@@ -56,6 +57,7 @@ from app.domain.perguntas_resposta import (
     tem_interrogacao,
 )
 from app.domain.proximo_passo import (
+    DUAS_CORES,
     PASSOS_LIVRES,
     Candidato,
     MotivoSemPergunta,
@@ -76,6 +78,7 @@ SEM_PERGUNTA: Final = "sem_pergunta"
 DUAS_PERGUNTAS: Final = "duas_perguntas"
 PERGUNTA_PROIBIDA: Final = "pergunta_proibida"
 FORA_DO_CONJUNTO: Final = "fora_do_conjunto"
+SEM_A_COR: Final = "sem_a_cor"
 
 _ASSUNTO_EM_PALAVRAS: Final[dict[Passo, str]] = {
     Passo.NOME: "o nome do cliente",
@@ -235,6 +238,18 @@ def montar_situacao(
     combina_a_visita = not estado.pedido_confirmado and (
         pede_a_visita(ctx.textos) or any(c.passo is Passo.HORARIO_VISITA for c in candidatos)
     )
+    # spec 077: "qual das duas cores?" vale so enquanto a duvida existe (o aparelho confirmado
+    # nesta rodada a encerra). Vinda do gancho ou da ferramenta ela e cobrada (o "sim" nao muda a
+    # ficha, mas a pergunta nao e opcional); nos outros turnos fica no lugar de "envie a ficha"
+    adiado = candidato_do_estado(estado.passo_adiado)
+    duvida = cor_em_duvida(estado)
+    if duvida is None:
+        candidatos = [c for c in candidatos if not c.detalhe.get(DUAS_CORES)]
+        if adiado is not None and adiado.detalhe.get(DUAS_CORES):
+            adiado = None
+    cobra = combina_a_visita or any(c.detalhe.get(DUAS_CORES) for c in candidatos)
+    if duvida is not None and not candidatos and not pendencias(estado.ficha):
+        candidatos = [pergunta_da_cor(estado, duvida)]
     return SituacaoTurno(
         ficha=estado.ficha,
         nome_conhecido=nome_conhecido,
@@ -245,7 +260,7 @@ def montar_situacao(
         formas_aceitas=ctx.formas_aceitas,
         estilo=_estilo_do_estado(estado),
         candidatos=(*_candidatos_de_parada(ctx, estado), *candidatos),
-        adiado=candidato_do_estado(estado.passo_adiado),
+        adiado=adiado,
         estoque_consultado=estado.estoque_consultado,
         oferta_no_ar=estado.oferta is not None,
         oferta_aceita=_oferta_aceita(ctx, estado),
@@ -253,7 +268,7 @@ def montar_situacao(
         acordo=estado.acordo is not None,
         pedido_confirmado=estado.pedido_confirmado,
         pedido_pendente=estado.pedido_antes_do_nome,
-        pergunta_livre=not combina_a_visita and _pergunta_livre(ctx, estado, candidatos),
+        pergunta_livre=not cobra and _pergunta_livre(ctx, estado, candidatos),
         preco_dito=_preco_dito(estado),
         visita_pedida=estado.visita_pedida,
         visita_marcada=visita_em_aberto(estado.visita, ctx.hoje),
@@ -330,11 +345,20 @@ def passo_perguntado(objetivo: Objetivo, texto: str) -> Passo:
     return escolhido if escolhido is not None else objetivo.passo
 
 
+def _pergunta_das_duas_cores(objetivo: Objetivo, reais: Sequence[str]) -> bool:
+    """A pergunta fala da cor, pela palavra ou pelo nome de uma das duas ("Vamos prosseguir com essa
+    oferta?" nao diz de qual)."""
+    pergunta = " ".join(reais).casefold()
+    nomes = [c.strip().casefold() for c in objetivo.detalhe.get("cores", "").split(",")]
+    return Passo.COR in assuntos_da_pergunta(pergunta) or any(n and n in pergunta for n in nomes)
+
+
 def falta_do_objetivo(
     objetivo: Objetivo, texto: str, textos_do_cliente: Sequence[str] = ()
 ) -> str | None:
     """O que a resposta nao cumpriu do objetivo (`SEM_PERGUNTA`, `PERGUNTA_PROIBIDA`,
-    `DUAS_PERGUNTAS` ou, spec 067, `FORA_DO_CONJUNTO`); None se cumpriu. Confere a quantidade de
+    `DUAS_PERGUNTAS`,
+    `FORA_DO_CONJUNTO` da spec 067 ou `SEM_A_COR` da 077); None se cumpriu. Confere a quantidade de
     perguntas e o assunto reconhecido da pergunta (so com passo livre e assunto que o cliente nao
     trouxe), nao as palavras. `textos_do_cliente`: as falas do turno."""
     if not texto.strip():
@@ -348,6 +372,12 @@ def falta_do_objetivo(
         return DUAS_PERGUNTAS
     if _assunto_fora_do_conjunto(objetivo, reais, textos_do_cliente) is not None:
         return FORA_DO_CONJUNTO
+    if (
+        objetivo.cobra_pergunta
+        and objetivo.detalhe.get(DUAS_CORES)
+        and not _pergunta_das_duas_cores(objetivo, reais)
+    ):
+        return SEM_A_COR
     return None
 
 
@@ -392,6 +422,11 @@ async def falta(
         return _nota_sem_pergunta(objetivo)
     if achada == PERGUNTA_PROIBIDA:
         return _nota_pergunta_proibida()
+    if achada == SEM_A_COR:
+        return (
+            "a sua pergunta não diz a cor, e falta saber com qual das duas o cliente fica. Faça "
+            f'uma única pergunta, sobre isto: "{objetivo.pergunta_modelo}"'
+        )
     if achada == FORA_DO_CONJUNTO:
         assunto = _assunto_fora_do_conjunto(objetivo, perguntas_reais(texto), ctx.textos)
         return None if assunto is None else _nota_fora_do_conjunto(objetivo, assunto)
