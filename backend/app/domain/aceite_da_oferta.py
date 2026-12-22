@@ -59,14 +59,42 @@ _PIX_OU_DINHEIRO: Final = re.compile(
 )
 _A_VISTA: Final = _mencao(r"\ba ?vista\b")
 """Sozinho e o Pix; junto do debito ("a vista no debito") so o qualifica."""
+_POR_EXTENSO: Final = {
+    "duas": 2,
+    "tres": 3,
+    "quatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "sete": 7,
+    "oito": 8,
+    "nove": 9,
+    "dez": 10,
+    "onze": 11,
+    "doze": 12,
+}
+_CHEGADA: Final = "".join(rf"(?<!\b{v} )" for v in ("chego", "volto", "saio", "passo", "passo ai"))
+"""Antes do numero: "chego em 10" fala de minutos."""
+_NAO_E_PARCELA: Final = (
+    r"[/.,-]\d|"  # "10/01", "5.000"
+    r"\s*(?:x\b|vez|parcela|prestac)|"  # ja lido pelo padrao de "10x"
+    r"(?:\s*(?:,|ou|a|e)\s*\d{1,2})*\s*(?:"  # "2 ou 3 lojas": vale o que vem depois do ultimo
+    r"%|h\b|hr\b|min\b|minut|hora|dia\b|semana|mes\b|ano\b|gb\b|mil\b|"
+    r"d[eo]\s+(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|"
+    r"novembro|dezembro|mes\b|\d{1,2}\b(?!\d))|"
+    # palavra no plural = coisa contada ("lojas", "pessoas"), menos as que nao sao
+    r"(?!(?:mais|mas|depois|pois|voces|vcs|nos|as|os|iguais|fixas|certas|suaves|tres|seis)\b)"
+    r"[a-z]{2,}s\b)"
+)
+"""Depois do numero: o que diz que ele nao e a quantidade de parcelas."""
 _CREDITO: Final = (
-    _mencao(r"\b(?P<n>\d{1,2})\s?(?:x|vez|vezes|parcelas?)\b"),
-    # "pode ser em 5": o numero solto depois de "em" so e a parcela no fim da oracao, ou seguido de
-    # palavra que fala do pagamento; "em 10 de janeiro", "em 10/01" e "em 2 lojas" nao sao (PR #515)
-    re.compile(
-        r"\bem\s+(?P<n>\d{1,2})(?=\s*(?:$|[.,;:!?)](?!\d))|"
-        r"\s+(?:mesmo|sem juros|no cartao|no credito|por favor|pfv?|entao|fica|quanto|da|ta)\b)"
+    _mencao(
+        rf"\b(?P<n>\d{{1,2}}|{'|'.join(_POR_EXTENSO)})\s?(?:x|vez|vezes|parcelas?|prestac\w+)\b"
     ),
+    # "pode ser em 5", "fecho em 10 hoje": o numero solto depois de "em" e a parcela, salvo data,
+    # prazo, medida ou coisa contada (revisao do PR #515). A regra exclui o que nao e, em vez de
+    # listar o que pode vir depois: parcela que passa despercebida aceitaria a oferta antiga.
+    re.compile(rf"{_CHEGADA}\bem\s+(?P<n>\d{{1,2}})\b(?!{_NAO_E_PARCELA})"),
+    re.compile(rf"\bem\s+\d{{1,2}}\s+ou\s+(?P<n>\d{{1,2}})\b(?!{_NAO_E_PARCELA})"),
     _mencao(r"\b(?:cartao(?:\s+de\s+credito)?|credito|parcel\w*)\b"),
 )
 _ENTRADA: Final = re.compile(r"\bentrada\b")
@@ -94,7 +122,8 @@ def _mencoes(plano: str) -> list[_Mencao]:
     for padrao in _CREDITO:
         for m in padrao.finditer(sem_debito):
             n = m.groupdict().get("n")
-            achadas.append(_Mencao(*m.span(), FormaPerguntada.CREDITO, int(n) if n else None))
+            parcelas = _POR_EXTENSO.get(n) or int(n) if n else None
+            achadas.append(_Mencao(*m.span(), FormaPerguntada.CREDITO, parcelas))
     achadas += [_Mencao(*m.span(), None) for m in _ENTRADA.finditer(plano)]
     return achadas
 

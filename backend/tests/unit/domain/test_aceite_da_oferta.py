@@ -181,6 +181,14 @@ def test_sem_a_forma_de_outra_forma_e_none(fala: str, forma: PedidoDeForma | Non
         "recebo em 5.000",
         "chego em 10 minutinhos",
         "somos em 4 pessoas",
+        "vi em 2 ou 3 lojas",
+        "vi em 2, 3 lojas",
+        "chego em 10",
+        "em 10 min tô aí",
+        "quanto fica em 10 ou 12x?",
+        "em 5 ou em 10x?",
+        "em 5 ou 10?",
+        "passo aí em 10 do 1",
     ],
 )
 def test_numero_solto_de_outra_coisa_nao_e_parcela(fala: str) -> None:
@@ -197,6 +205,11 @@ def test_numero_solto_de_outra_coisa_nao_e_parcela(fala: str) -> None:
         "em 5 sem juros",
         "em 5 mesmo",
         "e em 5 fica quanto?",
+        "fecho em 5 hoje",
+        "pode ser em 5 né",
+        "em 5 pra mim tá bom",
+        "em 5 vocês fazem?",
+        "em 5 de 700",
     ],
 )
 def test_numero_solto_no_fim_da_oracao_e_parcela(fala: str) -> None:

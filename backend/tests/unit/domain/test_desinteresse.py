@@ -90,6 +90,12 @@ def test_nao_dispara_em_frases_neutras_ou_positivas(texto: str) -> None:
         "esse valor já tá com desconto?",
         "já está com o desconto?",
         "quanto ficou de desconto?",
+        "vocês deram quanto de desconto?",
+        "quanto que vocês deram de desconto?",
+        "qual desconto vocês deram?",
+        "qual foi o valor do desconto?",
+        "quanto eu ganhei de desconto?",
+        "quantos % de desconto vocês deram?",
     ],
 )
 def test_pergunta_do_desconto_dado_nao_e_pedido(fala: str) -> None:
@@ -108,6 +114,9 @@ def test_pergunta_do_desconto_dado_nao_e_pedido(fala: str) -> None:
         "qual o desconto à vista?",
         "já tá com desconto? consegue melhorar?",
         "quanto vocês deram de desconto? dá mais um desconto",
+        "vocês já deram desconto, quanto mais de desconto dá?",
+        "deram desconto pro meu amigo",
+        "quanto dá de desconto?",
     ],
 )
 def test_pedido_de_desconto_continua_pedido(fala: str) -> None:
