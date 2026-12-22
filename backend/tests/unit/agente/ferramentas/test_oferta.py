@@ -101,6 +101,52 @@ async def test_oferta_leva_o_aviso_do_orcamento() -> None:
     assert r.conteudo["texto_pronto"].endswith(f"\n\n{aviso}")
 
 
+async def test_a_forma_perguntada_vale_sem_a_ia_registrar() -> None:
+    """2026-12-22: "mas e a vista?" com 5x na ficha. A IA chamou so `calcular_proposta`, sem
+    registrar a forma: a oferta repetiria o 5x."""
+    amb = await criar_ambiente()
+    em_5x = await _proposta(amb, await _ficha_completa(amb), "r2", "quanto fica em 5x?")
+    r = await _proposta(amb, em_5x.estado, "r3", "mas e a vista?")
+    assert _e_oferta(r)
+    assert "valor_a_vista" in r.conteudo["forma_escolhida"]
+    assert r.estado.ficha.pagamento.tipo is TipoPagamento.PIX
+    ficha = await _proposta(amb, r.estado, "r4", "sim")
+    assert _e_ficha(ficha)
+    assert "valor_a_vista" in ficha.conteudo["forma_escolhida"]
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "vi na outra loja por 3.300 no pix",  # a forma e a do concorrente
+        "é à vista ou em 5x?",  # duas formas
+        "aceita cartão?",  # sem o numero de parcelas, vale a ficha
+    ],
+)
+async def test_sem_forma_clara_vale_a_da_ficha(fala: str) -> None:
+    amb = await criar_ambiente()
+    estado = await _ficha_completa(amb)
+    r = await _proposta(amb, estado, "r2", fala)
+    assert r.estado.ficha.pagamento == estado.ficha.pagamento
+
+
+async def test_cartao_sem_parcelas_nao_troca_o_pix_da_ficha() -> None:
+    amb = await criar_ambiente()
+    estado = await _ficha_completa(amb, PIX)
+    r = await _proposta(amb, estado, "r2", "aceita cartão?")
+    assert r.estado.ficha.pagamento.tipo is TipoPagamento.PIX
+
+
+async def test_pedido_confirmado_nao_muda_de_forma_pela_fala() -> None:
+    amb = await criar_ambiente()
+    ofertado = await _proposta(amb, await _ficha_completa(amb), "r2", "quanto fica em 5x?")
+    mostrada = await _proposta(amb, ofertado.estado, "r3", "sim")
+    confirmado = replace(mostrada.estado, pedido_confirmado=True)
+    r = await _proposta(amb, confirmado, "r4", "e no pix?")
+    assert r.estado.ficha.pagamento == confirmado.ficha.pagamento
+    assert r.estado.pedido_confirmado
+
+
 async def test_aceite_da_oferta_leva_a_ficha() -> None:
     amb = await criar_ambiente()
     oferta = await _proposta(amb, await _ficha_completa(amb), "r2", "quanto fica em 5x?")

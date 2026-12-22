@@ -42,6 +42,7 @@ from app.domain.desconto import (
 from app.domain.ficha import PagamentoInformado, TipoPagamento, pendencias
 from app.domain.guarda_entrada import classificar_entrada
 from app.domain.metricas import MOTIVO_NEGOCIACAO
+from app.domain.negociacao_fala import cita_concorrente
 from app.domain.pagamento import (
     Credito,
     Debito,
@@ -394,11 +395,25 @@ def _oferta(
     return _Saida(conteudo, novo, _aceita_oferta("calcular_proposta"))
 
 
+async def _na_forma_perguntada(
+    ctx: ContextoFerramentas, estado: EstadoAtendimento
+) -> EstadoAtendimento:
+    """A ficha na forma que o cliente perguntou agora ("mas e a vista?"), mesmo que a IA nao a
+    tenha registrado (caso de 2026-12-22). Pedido ja confirmado, forma citada junto do
+    concorrente e cartao sem parcelas conhecidas nao mudam a ficha."""
+    fala = ctx.fala_do_cliente
+    if not fala or estado.acordo is not None or estado.pedido_confirmado or cita_concorrente(fala):
+        return estado
+    novo = com_forma(estado, await forma_do_pedido(ctx, estado, no_ar=False))
+    return estado if pendencias(novo.ficha) else novo
+
+
 async def _calcular_proposta(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
     if pendencias(estado.ficha):
         return _bloqueio_da_ficha(estado)
+    estado = await _na_forma_perguntada(ctx, estado)
     base = estado
     if estado.desconto_pedido_antes:
         # o cliente pediu desconto antes da ficha: o primeiro degrau ja vem no valor
