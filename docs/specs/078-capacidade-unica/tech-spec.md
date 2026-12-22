@@ -58,7 +58,9 @@ As formas vagas ("pode ser?", "tudo bem?") continuam na regra de hoje (`valores_
 
 Com algo de fora, a mensagem cita duas capacidades, e a pergunta diz qual: "A de 256GB serve pra você?". Enquanto o campo valer, "qual capacidade?" também não aparece como alternativa de outro passo, e o gancho `repeticao` não pode pular a capacidade nem marcá-la como "sem preferência".
 
-**Vida do campo.** Gravado pela consulta que devolve uma capacidade só. Sai quando a capacidade entra na ficha, o modelo muda ou uma consulta nova do mesmo modelo traz outra coisa. Resposta descartada não o altera (o campo nasce da ferramenta, não do texto).
+**Vida do campo.** Gravado pela consulta que devolve uma capacidade só. Sai quando a capacidade entra na ficha, o modelo muda ou uma consulta nova do mesmo modelo traz outra coisa. A regra "só existe com a capacidade em aberto" fica no `__post_init__` do estado, para valer em qualquer ferramenta ou gancho. "O estoque mudar" quer dizer: o modelo deixa de ter só essa capacidade, já sem as cores recusadas e dentro do orçamento. Resposta descartada não o altera (o campo nasce da ferramenta, não do texto).
+
+**Consulta com a pergunta no ar.** Ela não grava mais a capacidade só por ser a única (isso seria escolher pelo cliente), e o passo de condição, cor ou opção vira o da capacidade. Sem a capacidade na chamada, vale a guardada, se o cliente a aceitou ou escreveu (`capacidade_respondida`).
 
 **Recusa (gancho `capacidade_unica.antes`).** Lê `recusou_a_capacidade` (comparar com `is False`). Outra capacidade citada conta como recusa enquanto a IA não passou a perguntar outra coisa (vale depois do preço, sem pergunta nenhuma); o "não" curto exige a pergunta da capacidade. Com uma capacidade pedida, busca os parecidos no estoque, sem cores recusadas e dentro do orçamento:
 - achou: candidato `OFERECER_EQUIVALENTE` com o modelo e a capacidade; `consultar_estoque` do mesmo modelo no turno devolve o mesmo passo, em vez de repetir "serve?";
@@ -106,4 +108,5 @@ O caso novo do eval é a recusa ("não, queria o de 512"): a IA deve oferecer o 
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-22 | Onda 2: a consulta com a pergunta no ar não grava a capacidade nem pula para a cor |
 | 2026-12-22 | Onda 1: "essa capacidade serve?" dispensa o número; pergunta com o número quando algo ficou de fora; quando a recusa conta; o gancho `repeticao` não pula a capacidade |

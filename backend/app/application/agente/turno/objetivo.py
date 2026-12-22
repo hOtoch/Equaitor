@@ -124,6 +124,9 @@ def _assuntos_ignorados(
     ignorados = ignoradas(anteriores, ctx.textos)
     # spec 023: capacidade e data travam o preco; quem pede o preco ouve de novo o que falta
     de_novo = podem_ser_perguntados_de_novo(ignorados, ctx.textos)
+    if estado.capacidade_perguntada is not None:
+        # spec 078: "essa capacidade serve?" continua ate o cliente responder
+        de_novo = (*de_novo, AssuntoPergunta.CAPACIDADE)
     return frozenset(a for a in ignorados if a not in de_novo)
 
 
@@ -274,6 +277,7 @@ def montar_situacao(
         visita_marcada=visita_em_aberto(estado.visita, ctx.hoje),
         dia_da_visita_dito=_dia_da_visita_dito(ctx, estado),
         hora_visita_perguntada=estado.hora_visita_perguntada,
+        capacidade_perguntada=estado.capacidade_perguntada,
     )
 
 

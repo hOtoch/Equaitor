@@ -70,7 +70,7 @@ O cliente final, no WhatsApp e no chat web.
 - [ ] **Dado** que o cliente respondeu "quanto custa?" **quando** o turno seguinte chega **então** o objetivo ainda é "essa capacidade serve?", sem a data como alternativa.
 - [ ] **Dado** "não, queria o de 512" **quando** há um aparelho parecido de 512GB **então** a IA o oferece; sem nenhum, pergunta se ele aceita outra capacidade.
 - [ ] **Dado** que o de 512GB passa do orçamento ou só existe na cor recusada **então** a IA recebe o motivo e a capacidade que ficou de fora, e nunca a ordem de dizer que a loja "só tem" a de 256GB.
-- [ ] **Teste do dono:** no simulador, peça o iPhone 17 de 512GB. Responda "quanto custa?" e depois "serve": a ficha mostra 256GB. Em outra conversa, responda "não, queria o de 512".
+- [ ] **Teste do dono:** no simulador, peça o iPhone 17 de 512GB. Responda "quanto custa?": a IA pode perguntar antes quando você pensa em comprar (regra de preço de hoje) e depois volta a perguntar se os 256GB servem. Responda "serve": a ficha mostra 256GB. Em outra conversa, responda "não, queria o de 512".
 
 ## Questões em aberto
 - "Parecido" segue a mesma regra de quando a loja não tem o modelo (mesma marca primeiro, spec 073) — suposição adotada.
@@ -79,3 +79,4 @@ O cliente final, no WhatsApp e no chat web.
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-22 | Teste do dono: a data da compra pode vir antes do preço, como hoje |

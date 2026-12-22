@@ -4,9 +4,11 @@ Mesmo padrao do `_com_prova` do `registrar_compra`. Caso real de 2026-12-19: a I
 aparelhos, cores e condicoes que o cliente nao escolheu ("qual dos 2 e melhor?" virou o iPhone 15
 preto). Cada valor so e gravado se: a fala cita; e igual ao da ficha (do mesmo modelo); vem do
 aparelho oferecido que o cliente escolheu (`domain/escolha.ler_escolha`); ou e o valor unico que a
-IA perguntou e o cliente aceitou (`domain/aceite_da_pergunta`, spec 076). O que fica sem prova volta
-em `nao_registrado`, com a instrucao de nao presumir. Fala `None` (fora da conversa: eval, testes
-antigos, chamada interna) deixa tudo passar, como o `_com_prova`.
+IA perguntou e o cliente aceitou (`domain/aceite_da_pergunta`, spec 076). Com a capacidade unica
+guardada (`estado.capacidade_perguntada`, spec 078), o "sim" so prova ela, qualquer que tenha sido a
+frase da IA. O que fica sem prova volta em `nao_registrado`, com a instrucao de nao presumir. Fala
+`None` (fora da conversa: eval, testes antigos, chamada interna) deixa tudo passar, como o
+`_com_prova`.
 """
 
 from __future__ import annotations
@@ -16,8 +18,14 @@ from dataclasses import dataclass
 
 from app.application.agente.aceite import parece_aceite
 from app.application.agente.contexto import ContextoFerramentas
-from app.application.agente.estado import EstadoAtendimento
-from app.domain.aceite_da_pergunta import ValoresAceitos, sim_a_outro_assunto, valores_aceitos
+from app.application.agente.estado import EstadoAtendimento, pergunta_do_modelo
+from app.domain.aceite_da_pergunta import (
+    ValoresAceitos,
+    aceitou_a_capacidade,
+    recusou_a_capacidade,
+    sim_a_outro_assunto,
+    valores_aceitos,
+)
 from app.domain.catalogo import chave_cor
 from app.domain.cores import cores_da_fala
 from app.domain.escolha import (
@@ -122,6 +130,14 @@ def provar_interesse(
     aceitos = ValoresAceitos()
     if ficha.modelo is not None and base == ficha.modelo:
         aceitos = valores_aceitos(fala, estado.ultima_resposta_ia, ficha.modelo.nome)
+    capacidade_aceita = aceitos.capacidade_gb
+    perguntada = estado.capacidade_perguntada
+    if perguntada is not None and base is not None and pergunta_do_modelo(perguntada, base):
+        # spec 078: com a pergunta guardada, o "sim" so vale para ela, nunca para outra
+        aceitou = capacidade_aceita == perguntada.capacidade_gb or aceitou_a_capacidade(
+            fala, estado.ultima_resposta_ia, perguntada
+        )
+        capacidade_aceita = perguntada.capacidade_gb if aceitou else None
 
     def da_ficha(novo: object, atual: object) -> bool:
         return mesmo_modelo_da_ficha and atual is not None and novo == atual
@@ -151,7 +167,7 @@ def provar_interesse(
         da_ficha(capacidade, ficha.capacidade)
         or _capacidade_citada(fala, capacidade)
         or (escolhido is not None and escolhido.capacidade_gb == int(capacidade))
-        or int(capacidade) == aceitos.capacidade_gb
+        or int(capacidade) == capacidade_aceita
     )
     condicao_ok = condicao is None or (
         da_ficha(condicao, ficha.condicao)
@@ -170,6 +186,24 @@ def provar_interesse(
         cor if cor_ok else None,
         tuple(rotulo for rotulo, falta in sem.items() if falta),
     )
+
+
+def capacidade_respondida(
+    modelo: ModeloAparelho, estado: EstadoAtendimento, ctx: ContextoFerramentas
+) -> Capacidade | None:
+    """A capacidade perguntada (spec 078) que a fala deste turno aceita ou escreve, para a consulta
+    que a IA faz sem passar a capacidade; `None` sem pergunta guardada do modelo ou com recusa."""
+    perguntada = estado.capacidade_perguntada
+    fala = ctx.fala_do_cliente
+    if (
+        perguntada is None
+        or fala is None
+        or not pergunta_do_modelo(perguntada, modelo)
+        or recusou_a_capacidade(fala, estado.ultima_resposta_ia, perguntada) is not False
+    ):
+        return None
+    gb = Capacidade(perguntada.capacidade_gb)
+    return provar_interesse(modelo, gb, None, None, estado, ctx).capacidade
 
 
 def _aceitou_a_oferta(
