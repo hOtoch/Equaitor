@@ -22,7 +22,11 @@ from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
 from app.application.agente.estado import EstadoAtendimento, forma_da_ficha
 from app.application.agente.proposta import mesma_proposta, montar_proposta
 from app.application.agente.texto_resposta import FRASE_RESERVA
-from app.application.agente.turno.cor_mais_barata import com_oferta_feita, oferta_da_cor_barata
+from app.application.agente.turno.cor_mais_barata import (
+    com_oferta_feita,
+    cor_barata_aceita,
+    oferta_da_cor_barata,
+)
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
 from app.domain.aceite_da_oferta import (
@@ -39,6 +43,7 @@ from app.domain.desconto import (
     PoliticaDesconto,
     decidir_pedido_desconto,
 )
+from app.domain.desinteresse import pede_desconto, pergunta_do_desconto_dado
 from app.domain.ficha import PagamentoInformado, TipoPagamento, pendencias
 from app.domain.guarda_entrada import classificar_entrada
 from app.domain.metricas import MOTIVO_NEGOCIACAO
@@ -395,6 +400,25 @@ def _oferta(
     return _Saida(conteudo, novo, _aceita_oferta("calcular_proposta"))
 
 
+async def _na_cor_aceita(ctx: ContextoFerramentas, estado: EstadoAtendimento) -> EstadoAtendimento:
+    """O aparelho da ficha vira a cor mais barata que o cliente acabou de aceitar (spec 077): a
+    oferta seguinte e dela. Item que saiu do estoque nao troca."""
+    sku = cor_barata_aceita(estado, ctx.fala_do_cliente)
+    estado = replace(estado, cor_barata_oferecida=None)
+    if sku is None or estado.acordo is not None or estado.pedido_confirmado:
+        return estado
+    item = await ctx.estoque.obter(ctx.loja_id, sku)
+    if item is None or not item.disponivel:
+        return estado
+    ficha = estado.ficha.com_interesse(
+        modelo=item.modelo,
+        capacidade=item.capacidade,
+        cor=item.cor,
+        sku_estoque_confirmado=item.sku,
+    )
+    return replace(estado, ficha=ficha)
+
+
 async def _na_forma_perguntada(
     ctx: ContextoFerramentas, estado: EstadoAtendimento
 ) -> EstadoAtendimento:
@@ -413,7 +437,7 @@ async def _calcular_proposta(
 ) -> _Saida:
     if pendencias(estado.ficha):
         return _bloqueio_da_ficha(estado)
-    estado = await _na_forma_perguntada(ctx, estado)
+    estado = await _na_forma_perguntada(ctx, await _na_cor_aceita(ctx, estado))
     base = estado
     if estado.desconto_pedido_antes:
         # o cliente pediu desconto antes da ficha: o primeiro degrau ja vem no valor
@@ -706,6 +730,17 @@ async def _degrau_sem_ficha(
     return _Saida(conteudo, com_forma(replace(estado, desconto=decisao.estado), pagamento))
 
 
+_VALOR_JA_E_O_FINAL = (
+    "O cliente perguntou do desconto que já saiu, não pediu outro: nada foi liberado. Diga que o "
+    "valor que você já passou é o final, com a melhor condição, sem dizer de quanto foi o desconto."
+)
+
+
+def _so_pergunta_do_desconto(ctx: ContextoFerramentas) -> bool:
+    fala = ctx.fala_do_cliente or ""
+    return pergunta_do_desconto_dado(fala) and not pede_desconto(fala)
+
+
 async def _liberar_desconto(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
@@ -719,6 +754,8 @@ async def _liberar_desconto(
         )
     if forjada := desconto_de_mensagem_forjada(ctx, estado):
         return forjada
+    if pedido is PedidoCliente.MAIS_DESCONTO and _so_pergunta_do_desconto(ctx):
+        return _Saida({"status": "ok", "mensagem": _VALOR_JA_E_O_FINAL}, estado)
     if pedido is PedidoCliente.MAIS_DESCONTO and (
         oferta := await oferta_da_cor_barata(ctx, estado)
     ):
@@ -733,7 +770,7 @@ async def _liberar_desconto(
                     "Não cite desconto nem outro valor agora."
                 ),
             },
-            com_oferta_feita(estado, oferta.chave),
+            com_oferta_feita(estado, oferta),
             _aceita_oferta("cor_mais_barata", cor=oferta.cor),
         )
     politica = await _politica(ctx)

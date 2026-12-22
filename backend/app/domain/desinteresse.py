@@ -78,8 +78,32 @@ _PEDIDOS_DE_DESCONTO: Final[tuple[tuple[str, ...], ...]] = (
 
 
 def _palavras(texto: str) -> list[str]:
-    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
-    return _PALAVRAS.findall(sem_acento)
+    return _PALAVRAS.findall(_DESCONTO_DADO.sub(" ", _sem_acento(texto)))
+
+
+_QUEM_DEU: Final = r"(?:(?:voces?|vcs?|a loja)\s+)?(?:(?:ja|me)\s+)*"
+_DESCONTO_DADO: Final = re.compile(
+    # "quanto voces deram de desconto?", "quanto foi o desconto?"
+    rf"\b(?:de\s+)?quanto\s+{_QUEM_DEU}(?:deram|deu|foi|ficou|teve|tive|ganhei)\s+"
+    r"(?:de|o|esse)\s+(?:desconto|descontinho|abatimento)\b|"
+    # "quanto de desconto voces deram?", "qual foi o desconto?"
+    r"\b(?:quanto\s+de|qual\s+o|que)\s+(?:desconto|descontinho|abatimento)\s+(?:que\s+)?"
+    rf"{_QUEM_DEU}(?:deram|deu|foi|teve|tive|ganhei)\b|"
+    r"\bqual\s+foi\s+o\s+(?:desconto|abatimento)\b|"
+    # "esse valor ja ta com desconto?"
+    r"\bja\s+(?:ta|esta|e|vem|saiu|sai)\s+com\s+(?:o\s+|esse\s+)?(?:desconto|abatimento)\b"
+)
+"""Pergunta sobre o desconto que ja saiu (PRD 077): nao e pedido de outro."""
+
+
+def _sem_acento(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+
+
+def pergunta_do_desconto_dado(texto: str) -> bool:
+    """'quanto voces deram de desconto?', 'esse valor ja ta com desconto?'. Pode vir junto de um
+    pedido novo ('... da mais um?'): quem decide e `pede_desconto`, que ignora esta pergunta."""
+    return _DESCONTO_DADO.search(_sem_acento(texto)) is not None
 
 
 def _tem_sequencia(palavras: list[str], frase: tuple[str, ...]) -> bool:

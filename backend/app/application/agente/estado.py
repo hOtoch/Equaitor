@@ -162,6 +162,9 @@ class EstadoAtendimento:
     """O preco exato que saiu para o cliente: `{"sku": ..., "preco_pix": "4800.00"}`."""
     oferta_cor_barata_feita: tuple[str, ...] = ()
     """Chaves `modelo|capacidade|condicao` em que a cor mais barata ja foi oferecida (uma vez)."""
+    cor_barata_oferecida: dict[str, Any] | None = None
+    """A ultima cor mais barata oferecida: `{"sku", "cor", "texto_pronto"}`. O aceite dela, na
+    resposta seguinte, troca o aparelho e pede oferta nova (spec 077)."""
     # --- preco pedido e elogio uma vez so (spec 026): todos com padrao, estado antigo le igual ---
     preco_pendente: bool = False
     """O cliente pediu o preco e o valor ainda nao saiu (`preco`): enquanto estiver
@@ -291,6 +294,7 @@ class EstadoAtendimento:
             "cor_pedida_para": self.cor_pedida_para,
             "preco_mostrado": self.preco_mostrado,
             "oferta_cor_barata_feita": list(self.oferta_cor_barata_feita),
+            "cor_barata_oferecida": self.cor_barata_oferecida,
             "preco_pendente": self.preco_pendente,
             "elogiado": self.elogiado,
             "nome_perguntado": self.nome_perguntado,
@@ -375,6 +379,7 @@ class EstadoAtendimento:
             cor_pedida_para=dados.get("cor_pedida_para"),
             preco_mostrado=dados.get("preco_mostrado"),
             oferta_cor_barata_feita=tuple(dados.get("oferta_cor_barata_feita") or ()),
+            cor_barata_oferecida=dados.get("cor_barata_oferecida") or None,
             preco_pendente=bool(dados.get("preco_pendente", False)),
             elogiado=dados.get("elogiado"),
             nome_perguntado=bool(dados.get("nome_perguntado", False)),

@@ -40,6 +40,7 @@ from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.texto_resposta import e_mensagem_pronta
 from app.application.agente.turno.tipos import ContextoTurno, ResultadoEntrada
 from app.domain.aceite_da_oferta import FormaPerguntada, forma_perguntada
+from app.domain.desinteresse import pergunta_do_desconto_dado
 from app.domain.negociacao_fala import (
     ameaca_ir_embora,
     cita_concorrente,
@@ -48,6 +49,7 @@ from app.domain.negociacao_fala import (
     valor_citado,
 )
 from app.domain.proximo_passo import Candidato, Passo
+from app.domain.valores import Dinheiro
 
 _FERRAMENTAS_QUE_RESOLVEM = frozenset(
     {"liberar_desconto", "comparar_concorrente", "chamar_vendedor"}
@@ -101,6 +103,13 @@ def _nota_de_comparar(valor: Decimal) -> str:
         "`texto_pronto` que ela devolver (ou, se passar ao vendedor, avise o cliente). Não "
         "invente desconto nem confirme o valor do cliente de cabeça."
     )
+
+
+_NOTA_DESCONTO_DADO = (
+    "O cliente perguntou do desconto que já saiu, não pediu outro: não chame `liberar_desconto`. "
+    "Diga que o valor que você já passou é o final, com a melhor condição, sem dizer de quanto foi "
+    "o desconto."
+)
 
 
 _NOTA_SEM_VALOR = (
@@ -159,6 +168,9 @@ def _chamou(resultados: Sequence[dict[str, Any]], nome: str) -> bool:
 async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntrada:
     situacao = _situacao(ctx, estado)
     if situacao is None:
+        com_desconto = estado.desconto.liberado > Dinheiro.zero() and not estado.handoff_solicitado
+        if com_desconto and any(pergunta_do_desconto_dado(t) for t in ctx.textos):
+            return ResultadoEntrada(estado=estado, notas=(_NOTA_DESCONTO_DADO,))
         return ResultadoEntrada(estado=estado)
     fala, valor = situacao
     regras = f"{_da_forma(_forma_em_palavras(ctx))} {_SEM_TAMANHO}"

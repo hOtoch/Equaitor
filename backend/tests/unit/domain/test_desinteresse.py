@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.domain.desinteresse import mostra_desinteresse
+from app.domain.desinteresse import mostra_desinteresse, pede_desconto, pergunta_do_desconto_dado
 
 
 @pytest.mark.parametrize(
@@ -76,3 +76,39 @@ def test_detecta_desinteresse_e_pedido_de_desconto(texto: str) -> None:
 )
 def test_nao_dispara_em_frases_neutras_ou_positivas(texto: str) -> None:
     assert mostra_desinteresse(texto) is False
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "quanto vocês deram de desconto?",
+        "quanto de desconto vcs deram?",
+        "quanto foi o desconto?",
+        "de quanto foi o desconto?",
+        "qual foi o desconto?",
+        "quanto você me deu de desconto?",
+        "esse valor já tá com desconto?",
+        "já está com o desconto?",
+        "quanto ficou de desconto?",
+    ],
+)
+def test_pergunta_do_desconto_dado_nao_e_pedido(fala: str) -> None:
+    """PRD 077: a IA diz que o valor ja e o final; nenhum degrau novo (revisao do PR #515)."""
+    assert pergunta_do_desconto_dado(fala)
+    assert not pede_desconto(fala)
+    assert not mostra_desinteresse(fala)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "quanto vocês dão de desconto?",
+        "quanto consegue de desconto?",
+        "tem desconto?",
+        "qual o desconto à vista?",
+        "já tá com desconto? consegue melhorar?",
+        "quanto vocês deram de desconto? dá mais um desconto",
+    ],
+)
+def test_pedido_de_desconto_continua_pedido(fala: str) -> None:
+    assert pede_desconto(fala)
