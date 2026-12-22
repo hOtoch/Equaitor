@@ -20,7 +20,7 @@ from enum import IntEnum
 from typing import Final
 
 from app.domain.estoque import ItemEstoque
-from app.domain.valores import Dinheiro, ModeloAparelho
+from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
 
 SEM_COR: Final = "não informada"
 """Marcador de cor que o ERP nao informou (nao e cor desconhecida: nao vai para o relatorio)."""
@@ -445,13 +445,45 @@ def equivalentes(
     mais novo para o mais antigo.
     Nivel desconhecido = nenhum. Nunca devolve esgotado nem o proprio modelo.
     """
+    return _mais_parecidos(modelo_pedido, itens, limite, niveis_de_distancia=0)
+
+
+def parecidos_com_capacidade(
+    pedido: ModeloAparelho,
+    capacidade: Capacidade,
+    itens: Iterable[ItemEstoque],
+    limite: int = LIMITE_EQUIVALENTES,
+) -> list[ItemEstoque]:
+    """Spec 078: os aparelhos parecidos com o `pedido` que tem a `capacidade` que o cliente quer.
+
+    Como `equivalentes`, mas aceita tambem o nivel vizinho (o iPhone 17 e intermediario e o 17 Pro
+    e topo). Ordem: a marca do pedido, o mesmo nivel, o nivel vizinho e, por fim, a ordem de
+    `equivalentes`.
+    """
+    com_a_capacidade = (i for i in itens if i.capacidade == capacidade)
+    return _mais_parecidos(pedido, com_a_capacidade, limite, niveis_de_distancia=1)
+
+
+def _mais_parecidos(
+    modelo_pedido: ModeloAparelho,
+    itens: Iterable[ItemEstoque],
+    limite: int,
+    *,
+    niveis_de_distancia: int,
+) -> list[ItemEstoque]:
     faixa = faixa_do_modelo(modelo_pedido)
     if faixa is None:
         return []
     por_modelo: dict[ModeloAparelho, ItemEstoque] = {}
+    niveis: dict[ModeloAparelho, int] = {}
+    """Quantos niveis o modelo esta distante do pedido."""
     for i in itens:
-        if not i.disponivel or i.modelo == modelo_pedido or faixa_do_modelo(i.modelo) is not faixa:
+        nivel = faixa_do_modelo(i.modelo)
+        if not i.disponivel or i.modelo == modelo_pedido or nivel is None:
             continue
+        if abs(nivel - faixa) > niveis_de_distancia:
+            continue
+        niveis[i.modelo] = abs(nivel - faixa)
         atual = por_modelo.get(i.modelo)
         if atual is None or i.quantidade > atual.quantidade:
             por_modelo[i.modelo] = i
@@ -460,7 +492,7 @@ def equivalentes(
 
     marca_pedida = modelo_pedido.marca.casefold()
 
-    def ordem(m: ModeloAparelho) -> tuple[bool, bool, int, Dinheiro, str]:
+    def ordem(m: ModeloAparelho) -> tuple[bool, int, bool, int, Dinheiro, str]:
         ano = ano_lancamento(m)
         if ano is None:
             distancia = 0
@@ -469,6 +501,6 @@ def equivalentes(
         else:
             distancia = abs(ano - ano_pedido)
         outra_marca = m.marca.casefold() != marca_pedida
-        return (outra_marca, ano is None, distancia, por_modelo[m].preco_pix, m.nome)
+        return (outra_marca, niveis[m], ano is None, distancia, por_modelo[m].preco_pix, m.nome)
 
     return [por_modelo[m] for m in sorted(por_modelo, key=ordem)[:limite]]

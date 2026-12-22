@@ -5,6 +5,10 @@ Caso real de 2026-12-22 (simulador): "desse modelo so temos 256GB... essa capaci
 O "sim" so vale como prova quando a ultima resposta da IA faz UMA pergunta, de sim ou nao, que
 oferece o aparelho, e ha um valor unico. Na duvida, vazio: uma pergunta a mais custa menos que
 gravar o que o cliente nao escolheu (spec 069).
+
+Spec 078: quando so uma capacidade pode ser oferecida, o codigo guarda o que mandou perguntar
+(`CapacidadePerguntada`) e confere o "sim" e a recusa contra esse dado, nao contra as palavras da
+frase da IA.
 """
 
 from __future__ import annotations
@@ -13,7 +17,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from app.domain.aceite import afirmacao_curta
 from app.domain.catalogo import canonico_exato, chave_cor
@@ -30,6 +34,21 @@ class ValoresAceitos:
     capacidade_gb: int | None = None
     condicao: Condicao | None = None
     cor: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CapacidadePerguntada:
+    """A unica capacidade que o codigo mandou a IA oferecer (spec 078)."""
+
+    modelo: str
+    capacidade_gb: int
+    pedida_gb: int | None = None
+    """A que o cliente queria e nao ha."""
+    fora: tuple[tuple[int, str], ...] = ()
+    """(capacidade, motivo) do que a loja tem e ficou de fora: "orcamento" ou
+    "cor_recusada:rosa"."""
+    recusada: bool = False
+    """O cliente nao quer esta: a pergunta passa a ser se aceita outra capacidade."""
 
 
 # --- a pergunta --------------------------------------------------------------------------------
@@ -383,3 +402,239 @@ def sim_a_outro_assunto(fala: str, ultima_resposta: str | None) -> bool:
     if any(_OFERECE_ESSE.search(p) or _oracao_da_oferta(p) for p in perguntas):
         return False
     return any(assuntos) and not any(a & _DA_OFERTA for a in assuntos)
+
+
+# --- a capacidade que o codigo mandou perguntar (spec 078) -------------------------------------
+
+_PARA_O_QUE_PRECISA: Final = re.compile(
+    r"\s*\b(?:(?:(?:pra|para) )?o que|(?:pro|pra|para) que) (?:voce )?"
+    r"(?:precisa|procura|quer|busca|usa)\b"
+)
+_ENFEITE_DA_PERGUNTA: Final = re.compile(
+    r"\b(?:bem|tambem|ja|ai|aqui|ne|neh|hein|tamanho|espaco|versao)\b"
+)
+"""Palavras que nao mudam o sentido de "essa capacidade serve?"."""
+_NOME_DA_CAPACIDADE: Final = re.compile(r"\b(?:capacidade|memoria|armazenamento)\b")
+_OUTRA: Final = r"outr[oa] (?:capacidade|memoria|armazenamento|tamanho)"
+_ACEITA_OUTRA: Final = re.compile(
+    rf"{_INICIO}(?:voce )?(?:(?:aceita(?:ria)?|topa(?:ria)?) "
+    rf"(?:(?:uma?|[oa]) )?(?:{_OUTRA}|(?:de )?\d+ ?(?:gb|tb))|{_OUTRA} (?:te )?(?:serve|atende))"
+)
+
+
+_EMOJI_NO_FIM_DA_FRASE: Final = re.compile(r"[\U0001f300-\U0001faff\u2600-\u27bf]\ufe0f?(?!\s*\?)")
+
+
+def _com_frases(resposta: str) -> str:
+    """A resposta normalizada, com o emoji valendo como ponto ("so temos o de 256gb 😊 serve?")."""
+    return _EMOJI_NO_FIM_DA_FRASE.sub(".", _normalizar(resposta))
+
+
+def _limpar_pergunta(pergunta: str) -> str:
+    sem_enfeite = _ENFEITE_DA_PERGUNTA.sub(" ", _PARA_O_QUE_PRECISA.sub("", pergunta))
+    return " ".join(sem_enfeite.split()).replace(" ?", "?").replace(" ,", ",")
+
+
+def _pergunta_de_outro_assunto(pergunta: str) -> bool:
+    """A pergunta trata de outra coisa que nao o aparelho oferecido (troca, data, o usado...)."""
+    return bool(
+        _OUTRO_ASSUNTO.search(pergunta)
+        or _DO_CLIENTE.search(pergunta)
+        or _assuntos(pergunta) - _DA_OFERTA
+    )
+
+
+def _unica_pergunta(resposta: str, modelo: str) -> str | None:
+    """A pergunta de sim ou nao, do aparelho, de uma resposta que so tem ela e so cita o modelo."""
+    perguntas = perguntas_da_resposta(resposta)
+    if len(perguntas) != 1 or _cita_outro_modelo(resposta, modelo):
+        return None
+    limpa = _limpar_pergunta(perguntas[0])
+    if _NAO_E_DE_SIM_OU_NAO.search(limpa) or _pergunta_de_outro_assunto(limpa):
+        return None
+    return perguntas[0]
+
+
+def _e_serve(pergunta: str) -> tuple[str, str] | None:
+    """(o que vem antes, o nucleo) da pergunta "serve / atende / te agrada / funciona?"."""
+    oferta = _oracao_da_oferta(_limpar_pergunta(pergunta))
+    return oferta if oferta is not None and _SERVE.fullmatch(oferta[1]) else None
+
+
+def _frase_logo_antes(resposta: str, pergunta: str) -> str:
+    frases = [f for f in _FRASES.split(resposta.split(pergunta)[0]) if f.strip()]
+    return frases[-1] if frases else ""
+
+
+def _oferece_a_capacidade(resposta: str, pergunta: str, gb: int) -> bool:
+    """A pergunta e "essa serve?" sobre a capacidade `gb`: ela, ou a frase logo antes, a cita. "Essa
+    capacidade serve?" dispensa o numero, se a resposta nao fala de outra."""
+    serve = _e_serve(pergunta)
+    citadas = capacidades_citadas(pergunta)
+    if serve is None or citadas - {gb}:
+        return False
+    if citadas:
+        return gb in _capacidades(_afirmados(pergunta))
+    do_que_fala = " ".join(serve)
+    if (
+        _nomes_de_cor(do_que_fala)
+        or _condicoes([do_que_fala])
+        or {"cor", "condicao"} & set(do_que_fala.split())
+    ):
+        return False  # "essa cor serve?" nao e sobre a capacidade
+    antes = _frase_logo_antes(resposta, pergunta)
+    if not capacidades_citadas(antes) and _NOME_DA_CAPACIDADE.search(do_que_fala):
+        return _capacidades(_afirmados(resposta)) <= {gb}
+    return gb in _capacidades(_afirmados(antes))
+
+
+def _aceita_outra(pergunta: str, gb: int) -> bool:
+    """ "Voce aceita outra capacidade?" (ou "aceita o de 256GB?"), depois da recusa."""
+    partes = _oracoes(_limpar_pergunta(pergunta))
+    return (
+        bool(partes)
+        and _ACEITA_OUTRA.fullmatch(_nucleo(partes[-1])) is not None
+        and not capacidades_citadas(pergunta) - {gb}
+    )
+
+
+def aceitou_a_capacidade(fala: str, ultima_resposta: str | None, p: CapacidadePerguntada) -> bool:
+    """O "sim" da `fala` aceita a capacidade guardada: a ultima resposta da IA faz uma pergunta so,
+    "serve / atende / te agrada / funciona?", sobre ela (ou, depois da recusa, "aceita outra
+    capacidade?"). As formas vagas ("pode ser?") continuam em `valores_aceitos`."""
+    if not ultima_resposta or not afirmacao_curta(fala):
+        return False
+    resposta = _com_frases(ultima_resposta)
+    pergunta = _unica_pergunta(resposta, p.modelo)
+    if pergunta is None:
+        return False
+    if p.recusada and _aceita_outra(pergunta, p.capacidade_gb):
+        return True
+    return _oferece_a_capacidade(resposta, pergunta, p.capacidade_gb)
+
+
+# --- a recusa ----------------------------------------------------------------------------------
+
+_VALOR_EM_DINHEIRO: Final = re.compile(
+    r"\b\d+\s*(?:vezes|x) de \d+\b|\b\d+\s*(?:reais|real|conto\w*|pila|vezes|x|de entrada)\b|"
+    r"\b(?:entrada de|pagar|pago|gastar|dou) (?:(?:ate|de|uns) )*\d+\b"
+)
+_APARELHO_DELE: Final = re.compile(
+    r"\b(?:meu|minha) (?:iphone|aparelho|celular|usado|galaxy|redmi|moto|poco|samsung|xiaomi|"
+    r"atual|antigo)\b|\b(?:o|a) (?:meu|minha) (?:e|tem)\b|\btroca\w*\b|\btenho (?:um|uma|o|a)\b"
+)
+_ORACAO_DA_FALA: Final = re.compile(r"[^,.;!?]+\??")
+_ENTRE_ORACOES_DA_FALA: Final = re.compile(
+    # sem o acento, "e" tambem e "é": "256 é pouco" e "o meu é de 128" sao uma oracao so
+    r"\s+(?:(?<!\bmeu )(?<!\bminha )e(?! (?:muito |meio |bem |um )?(?:pouc|pequen|car|de ?mais))|"
+    r"mas|porque|pq)\s+"
+)
+_REJEITA: Final = re.compile(
+    r"\bnao (?:quero|preciso|precisa|queria|vou querer|serve|gostei|da|atende|compensa)\b|"
+    r"\b(?:nem|dispenso|pouc[oa]|pequen[oa]|car[oa])\b"
+)
+_NAO_NO_FIM: Final = re.compile(r"\bnao\W*$")
+"""So rejeita a capacidade oferecida ("256 nao"): em "tem de 512 nao" ele pede a de 512."""
+_PISO: Final = r"(?:nao|sem|em vez d[eo]|ao inves d[eo]|(?:mais|maior) (?:do )?que)"
+"""Antes do numero, diz que nao e esse: "em vez de 256", "mais que 256"."""
+
+_NEGACAO_CURTA: Final = (
+    r"(?:(?:nao|n|naum) (?:me |vai me |vai |da pra )?"
+    r"(?:serve|atende|agrada|funciona|rola|da|quero|queria|vou querer|gostei|compensa|resolve|"
+    r"e suficiente|e o bastante)|"
+    r"(?:serve|atende|rola|quero) nao|"
+    r"(?:e )?(?:muito |meio )?(?:pouco|pouca|pequeno|pequena)(?: demais)?|"
+    r"(?:queria|quero|preciso|precisava|procuro)(?: de)?(?: um| uma| algo)?(?: com)? "
+    r"(?:maior|mais)(?: memoria| espaco| armazenamento| capacidade)?(?: (?:do )?que)?|"
+    r"na+o+|naum|n+|nops?|nope|negativo|👎)"
+)
+_EM_VOLTA_DA_NEGACAO: Final = (
+    r"(?:(?:ess[ea] )?(?:capacidade|memoria|tamanho)|de ess[ea] jeito|esse|essa|isso|assim|ela|ele|"
+    r"pra mim|para mim|entao|obrigad[oa]|obg|valeu|vlw|infelizmente|poxa|ah|ai|mas|acho que|acho|"
+    r"mesmo|msm|e)"
+)
+_SO_NEGACAO: Final = re.compile(rf"(?:\s*(?:{_NEGACAO_CURTA}|{_EM_VOLTA_DA_NEGACAO})(?!\w))+\s*")
+_TEM_NEGACAO: Final = re.compile(rf"(?<!\w){_NEGACAO_CURTA}(?!\w)")
+_PONTUACAO_E_EMOJI: Final = re.compile(r"[^\w\s👎]")
+
+
+def _sem_a_capacidade(texto: str, gb: int) -> str:
+    """ "256 nao serve" -> "nao serve"."""
+    numero = f"{gb // 1024} ?(?:tb|teras?|t)" if gb >= 1024 else f"{gb} ?(?:gb|gigas?|g)?"
+    return re.sub(rf"(?:\b(?:[oa]|de|ess[ea]) )*\b{numero}\b", " ", texto)
+
+
+def _capacidades_na_recusa(texto: str, gb: int) -> tuple[set[int], bool]:
+    """(as outras capacidades que ele quer, se ele aceita a `gb`), oracao por oracao, sem as que
+    falam do aparelho dele. Pergunta ("o de 512 nao tem?") nunca e rejeicao."""
+    queridas: set[int] = set()
+    aceita = False
+    for frase in _ORACAO_DA_FALA.findall(texto):
+        for oracao in _ENTRE_ORACOES_DA_FALA.split(frase.strip()):
+            if _APARELHO_DELE.search(oracao):
+                continue
+            for citada in capacidades_citadas(oracao):
+                numero = citada // 1024 if citada >= 1024 else citada
+                rejeitada = not oracao.endswith("?") and bool(
+                    _REJEITA.search(oracao)
+                    or (citada == gb and _NAO_NO_FIM.search(oracao))
+                    or re.search(rf"\b{_PISO} (?:[oa] |ess[ea] )?(?:de )?{numero}\b", oracao)
+                )
+                if rejeitada:
+                    continue
+                if citada == gb:
+                    aceita = True
+                else:
+                    queridas.add(citada)
+    return queridas, aceita
+
+
+def _a_pergunta_segue_no_ar(resposta: str) -> bool:
+    """A resposta da IA nao passou a perguntar de outra coisa (nem do aparelho do cliente)."""
+    return not any(
+        _pergunta_de_outro_assunto(_limpar_pergunta(q)) or re.search(r"\b(?:dele|dela)\b", q)
+        for q in perguntas_da_resposta(resposta)
+    )
+
+
+def _perguntou_a_capacidade(ultima_resposta: str, p: CapacidadePerguntada) -> bool:
+    """A ultima resposta pergunta, sem outra opcao, se a capacidade serve."""
+    if aceitou_a_capacidade("sim", ultima_resposta, p):
+        return True
+    if valores_aceitos("sim", ultima_resposta, p.modelo).capacidade_gb == p.capacidade_gb:
+        return True  # "pode ser?"
+    pergunta = _unica_pergunta(_com_frases(ultima_resposta), p.modelo)
+    return (
+        pergunta is not None
+        and _e_serve(pergunta) is not None
+        and _NOME_DA_CAPACIDADE.search(pergunta) is not None
+        and not capacidades_citadas(pergunta) - {p.capacidade_gb}
+    )
+
+
+def recusou_a_capacidade(
+    fala: str, ultima_resposta: str | None, p: CapacidadePerguntada
+) -> int | None | Literal[False]:
+    """O cliente nao quer a capacidade guardada. `False`: nao recusou; `None`: recusou sem dizer
+    qual quer; `int`: a capacidade que ele quer (compare com `is False`).
+
+    So conta com a pergunta da capacidade no ar: outra capacidade citada sem aceite (e a IA nao
+    passou a perguntar outra coisa) ou a negacao curta ("nao", "nao serve") a essa pergunta."""
+    if not ultima_resposta:
+        return False
+    texto = " ".join(_VALOR_EM_DINHEIRO.sub(" ", _normalizar(fala)).split())
+    if _cita_outro_modelo(texto, p.modelo):
+        return False  # mudou de aparelho: nao e a capacidade
+    queridas, aceita = _capacidades_na_recusa(texto, p.capacidade_gb)
+    if aceita:
+        return False
+    if queridas:
+        if not _a_pergunta_segue_no_ar(_normalizar(ultima_resposta)):
+            return False
+        return p.pedida_gb if p.pedida_gb in queridas else min(queridas)
+    if "?" in texto:
+        return False
+    sobra = " ".join(_PONTUACAO_E_EMOJI.sub(" ", _sem_a_capacidade(texto, p.capacidade_gb)).split())
+    if not (_SO_NEGACAO.fullmatch(sobra) and _TEM_NEGACAO.search(sobra)):
+        return False
+    return None if _perguntou_a_capacidade(ultima_resposta, p) else False

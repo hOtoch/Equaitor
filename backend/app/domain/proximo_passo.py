@@ -23,12 +23,14 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Final
 
+from app.domain.aceite_da_pergunta import CapacidadePerguntada
 from app.domain.estilo import EstiloTurno
 from app.domain.ficha import Ficha, Pendencia, pendencias
 from app.domain.perfil_atendimento import Ritmo
 from app.domain.pergunta_pendente import NUNCA_PERGUNTADAS, pergunta_da_pendencia
 from app.domain.perguntas import Pergunta, texto_da_pergunta
 from app.domain.preferencia import CampoPreferencia
+from app.domain.valores import Capacidade
 
 
 class Passo(StrEnum):
@@ -175,6 +177,9 @@ class SituacaoTurno:
     """O que o cliente escreveu antes de dizer o nome, quando a 1a mensagem foi respondida so pela
     abertura (EQ-435): o objetivo do modelo diz o que ele ja escreveu, para a IA registrar antes de
     perguntar."""
+    capacidade_perguntada: CapacidadePerguntada | None = None
+    """Spec 078: a unica capacidade que o codigo mandou perguntar; enquanto a capacidade estiver em
+    aberto, o passo `CAPACIDADE` pergunta se ela serve."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +250,7 @@ _COM_TOM: Final[dict[Passo, Pergunta]] = {
 _ESCOLHA_DA_OPCAO: Final = "Qual dessas opções prefere?"  # a mesma de `pergunta_pendente`
 _SERVE_A_OPCAO_UNICA: Final = "Serve pra você?"
 _SERVE_A_CAPACIDADE_UNICA: Final = "Essa capacidade serve pra você?"
+_ACEITA_OUTRA_CAPACIDADE: Final = "Você aceita outra capacidade?"
 _FRASES_FIXAS: Final[dict[Passo, str]] = {
     Passo.NOME: "Como posso te chamar?",
     Passo.ORCAMENTO: "Qual valor você pretende investir?",
@@ -278,6 +284,10 @@ def _pergunta_modelo(passo: Passo, detalhe: Mapping[str, str], s: SituacaoTurno)
         # a ferramenta sugeriu dias e horarios: a pergunta e qual deles (eval real de 2026-12-17)
         return "Qual dessas opções fica melhor para você?"
     if passo is Passo.CAPACIDADE and detalhe.get("capacidade_unica"):
+        if detalhe.get("recusada"):
+            return _ACEITA_OUTRA_CAPACIDADE
+        if detalhe.get("fora"):  # a mensagem cita as duas: a pergunta diz qual delas
+            return f"A de {detalhe['capacidade_unica']} serve pra você?"
         return _SERVE_A_CAPACIDADE_UNICA
     estilo = s.estilo
     fonte, tom, emoji = (
@@ -336,6 +346,44 @@ _PASSO_DA_PENDENCIA: Final[dict[Pendencia, Passo]] = {
 }
 
 
+def _capacidade_em_aberto(s: SituacaoTurno) -> CapacidadePerguntada | None:
+    """A capacidade perguntada que ainda vale: o cliente nao a resolveu nem mudou de modelo."""
+    p = s.capacidade_perguntada
+    i = s.ficha.interesse
+    if (
+        p is None
+        or i.capacidade is not None
+        or CampoPreferencia.CAPACIDADE in i.sem_preferencia
+        or i.sku_estoque_confirmado is not None
+        or (i.modelo is not None and i.modelo.nome.casefold() != p.modelo.casefold())
+    ):
+        return None
+    return p
+
+
+def _motivo_de_fora(motivo: str) -> str:
+    tipo, _, cor = motivo.partition(":")
+    if tipo == "orcamento":
+        return "passa do orçamento dele"
+    if tipo == "cor_recusada" and cor:
+        return f"só tem em {cor}, cor que ele não quer"
+    return "não atende ao que ele pediu"
+
+
+def _detalhe_da_capacidade(p: CapacidadePerguntada) -> dict[str, str]:
+    """O que o objetivo leva da capacidade perguntada (nunca o preco do que ficou de fora)."""
+    detalhe = {"capacidade_unica": str(Capacidade(p.capacidade_gb))}
+    if p.fora:
+        detalhe["fora"] = "; ".join(
+            f"a de {Capacidade(gb)} {_motivo_de_fora(motivo)}" for gb, motivo in p.fora
+        )
+    if p.recusada:
+        detalhe["recusada"] = "sim"
+        if p.pedida_gb is not None:
+            detalhe["pedida"] = str(Capacidade(p.pedida_gb))
+    return detalhe
+
+
 def _objetivo(
     s: SituacaoTurno,
     passo: Passo,
@@ -346,6 +394,8 @@ def _objetivo(
     da_ficha: bool = False,
 ) -> Objetivo:
     d = dict(detalhe or {})
+    if passo is Passo.CAPACIDADE and (perguntada := _capacidade_em_aberto(s)):
+        d.update(_detalhe_da_capacidade(perguntada))
     if passo is Passo.MODELO and s.pedido_pendente:
         d["ja_escreveu"] = s.pedido_pendente
     preferido = Objetivo(
@@ -519,7 +569,8 @@ def _livres_pendentes(s: SituacaoTurno) -> dict[Passo, Mapping[str, str]]:
             and CampoPreferencia.CAPACIDADE not in i.sem_preferencia
             and i.sku_estoque_confirmado is None
         ):
-            pendentes[Passo.CAPACIDADE] = {}
+            if _capacidade_em_aberto(s) is None:  # "qual?" com uma so nunca sai (spec 078)
+                pendentes[Passo.CAPACIDADE] = {}
         else:
             do_estoque = [c for c in s.candidatos if c.passo in (Passo.CONDICAO, Passo.COR)]
             if do_estoque:
@@ -758,10 +809,34 @@ def _detalhe_legivel(detalhe: Mapping[str, str]) -> str:
             "ja_escreveu",
             "dia_dito",
             "capacidade_unica",
+            "fora",
+            "recusada",
+            "pedida",
             DUAS_CORES,
         }
     ]
     return f" ({'; '.join(itens)})" if itens else ""
+
+
+def _sobre_a_capacidade_unica(detalhe: Mapping[str, str]) -> str:
+    """Spec 076 e 078: o que a IA le sobre a unica capacidade. So diz "a loja so tem" quando nada
+    ficou de fora."""
+    unica = detalhe["capacidade_unica"]
+    fora = detalhe.get("fora")
+    fim = "sem outra escolha na pergunta"
+    if detalhe.get("recusada"):
+        porque = ""
+        if fora:
+            porque = f"; ficou de fora: {fora}. Diga isso, sem o preço do que ficou de fora"
+        elif pedida := detalhe.get("pedida"):
+            porque = f"; não há a de {pedida} para oferecer, nem em aparelho parecido. Diga isso"
+        return f"ele não quis a de {unica}{porque}; veja se aceita outra capacidade, {fim}"
+    if fora:
+        return (
+            f"para o que ele pediu, a opção é a de {unica}; ficou de fora: {fora}. Cite as duas, "
+            f"sem o preço do que ficou de fora, e veja se a de {unica} serve, {fim}"
+        )
+    return f"a loja só tem a de {unica}: veja se serve, {fim}"
 
 
 def _linhas_do_nenhum(o: Objetivo) -> Sequence[str]:
@@ -797,8 +872,8 @@ def texto_do_objetivo(o: Objetivo) -> str:
     if o.passo is Passo.NENHUM:
         return "\n".join(_linhas_do_nenhum(o))
     descricao = _DESCRICAO[o.passo]
-    if unica := o.detalhe.get("capacidade_unica"):
-        descricao += f" (a loja só tem a de {unica}: veja se serve, sem outra escolha na pergunta)"
+    if o.detalhe.get("capacidade_unica"):
+        descricao += f" ({_sobre_a_capacidade_unica(o.detalhe)})"
     cabeca = f"OBJETIVO DO TURNO: {descricao}{_detalhe_legivel(o.detalhe)}"
     if ja_escreveu := o.detalhe.get("ja_escreveu"):
         # EQ-435: o pedido da 1a mensagem (respondida so pela abertura) ainda nao foi registrado
