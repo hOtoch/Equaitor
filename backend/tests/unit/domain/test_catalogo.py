@@ -17,6 +17,7 @@ from app.domain.catalogo import (
     faixa_do_modelo,
     inferir_marca,
     normalizar_cor,
+    parecidos_com_capacidade,
 )
 from app.domain.estoque import Condicao, ItemEstoque
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
@@ -403,3 +404,60 @@ def test_equivalente_ano_desconhecido_continua_por_ultimo_com_o_pedido_de_ano_co
     pedido = ModeloAparelho.de("iPhone 17 Pro")
     nomes = [i.modelo.nome for i in equivalentes(pedido, loja)]
     assert nomes == ["iPhone 14 Pro", "Galaxy Tab S9 Ultra"]
+
+
+# --- parecidos com a capacidade pedida (spec 078, EQ-617) ---------------------------------------
+
+
+def test_parecidos_com_capacidade() -> None:
+    """PRD 078: iPhone 17 de 512GB nao ha; o 17 Pro (topo) vem antes de um Samsung do mesmo nivel
+    do pedido (intermediario)."""
+    loja = [
+        _item("iPhone 17", gb=256),  # o proprio modelo, sem os 512GB
+        _item("Galaxy A56", marca="Samsung", gb=512),
+        _item("iPhone 17 Pro", gb=512),
+        _item("iPhone 16", gb=512),
+        _item("iPhone 16 Plus", gb=128),  # outra capacidade
+        _item("iPhone 15", gb=512, qtd=0),  # esgotado
+        _item("iPhone 11", gb=512),  # entrada: nivel vizinho do intermediario
+    ]
+    pedido = ModeloAparelho.de("iPhone 17")
+
+    achados = parecidos_com_capacidade(pedido, Capacidade(512), loja, limite=10)
+
+    assert [i.modelo.nome for i in achados] == [
+        "iPhone 16",  # mesmo nivel
+        "iPhone 17 Pro",  # nivel vizinho, do mais proximo no ano
+        "iPhone 11",
+        "Galaxy A56",  # outra marca por ultimo
+    ]
+    assert all(i.capacidade == Capacidade(512) for i in achados)
+
+
+def test_parecidos_traz_o_nivel_vizinho_da_mesma_marca_antes_da_outra_marca() -> None:
+    loja = [_item("Galaxy A56", marca="Samsung", gb=512), _item("iPhone 17 Pro", gb=512)]
+
+    achados = parecidos_com_capacidade(ModeloAparelho.de("iPhone 17"), Capacidade(512), loja)
+
+    assert [i.modelo.nome for i in achados] == ["iPhone 17 Pro", "Galaxy A56"]
+    # `equivalentes` continua so no mesmo nivel
+    assert [i.modelo.nome for i in equivalentes(ModeloAparelho.de("iPhone 17"), loja)] == [
+        "Galaxy A56"
+    ]
+
+
+def test_parecidos_nao_pula_dois_niveis_e_respeita_o_limite() -> None:
+    loja = [_item("iPhone 11", gb=512), _item("iPhone 16 Pro", gb=512)]
+    topo = ModeloAparelho.de("iPhone 17 Pro")
+
+    assert [i.modelo.nome for i in parecidos_com_capacidade(topo, Capacidade(512), loja)] == [
+        "iPhone 16 Pro"
+    ]
+    muitos = [_item(m, gb=512) for m in ("iPhone 16", "iPhone 15", "iPhone 14", "iPhone 17 Air")]
+    assert len(parecidos_com_capacidade(topo, Capacidade(512), muitos, limite=1)) <= 1
+
+
+def test_parecidos_de_nivel_desconhecido_e_vazio() -> None:
+    pedido = ModeloAparelho.de("Aparelho X", "MarcaNova")
+    loja = [_item("iPhone 16", gb=512)]
+    assert parecidos_com_capacidade(pedido, Capacidade(512), loja) == []

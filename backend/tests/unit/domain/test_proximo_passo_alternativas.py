@@ -7,6 +7,7 @@ from datetime import date
 
 import pytest
 
+from app.domain.aceite_da_pergunta import CapacidadePerguntada
 from app.domain.ficha import Ficha, TipoPagamento
 from app.domain.perfil_atendimento import Ritmo
 from app.domain.preferencia import CampoPreferencia
@@ -420,3 +421,120 @@ def test_varias_capacidades_continuam_com_a_data_de_alternativa() -> None:
     o = decidir(_situacao(nome_conhecido=True, candidatos=(_CAPACIDADE_DO_ESTOQUE,)))
     assert "qual capacidade" in (o.pergunta_modelo or "").lower()
     assert _passos(o) == [Passo.DATA]
+
+
+# --- a capacidade perguntada continua valendo (spec 078, EQ-617) --------------------------------
+
+_P256 = CapacidadePerguntada("iPhone 15", 256)
+
+
+@pytest.mark.parametrize(
+    "campos",
+    [
+        {},  # da ficha
+        {"estoque_consultado": True},
+        {"adiado": _CAPACIDADE_DO_ESTOQUE},
+        {"candidatos": (_CAPACIDADE_DO_ESTOQUE,)},
+        {"candidatos": (Candidato(Passo.CAPACIDADE, "preco", {"motivo": "preco"}),)},
+        {"pergunta_livre": True},
+        {"preco_dito": True},
+    ],
+)
+def test_capacidade_unica_sem_alternativas_em_qualquer_turno(campos: dict[str, object]) -> None:
+    o = decidir(_situacao(nome_conhecido=True, capacidade_perguntada=_P256, **campos))
+
+    assert o.passo is Passo.CAPACIDADE
+    assert o.pergunta_modelo == "Essa capacidade serve pra você?"
+    assert o.alternativas == ()
+    texto = texto_do_objetivo(o)
+    assert "a loja só tem a de 256GB" in texto
+    assert "capacidade_unica" not in texto
+    assert "qual capacidade" not in texto.lower()
+
+
+def test_capacidade_recusada_pergunta_se_aceita_outra() -> None:
+    p = CapacidadePerguntada("iPhone 15", 256, pedida_gb=512, recusada=True)
+    o = decidir(_situacao(nome_conhecido=True, capacidade_perguntada=p))
+
+    assert o.passo is Passo.CAPACIDADE
+    assert o.pergunta_modelo == "Você aceita outra capacidade?"
+    assert o.alternativas == ()
+    texto = texto_do_objetivo(o)
+    assert "512GB" in texto
+    assert "recusada" not in texto
+    assert "pedida" not in texto
+
+
+@pytest.mark.parametrize(
+    ("fora", "motivo"),
+    [
+        (((512, "orcamento"),), "a de 512GB passa do orçamento dele"),
+        (((512, "cor_recusada:rosa"),), "a de 512GB só tem em rosa, cor que ele não quer"),
+    ],
+)
+@pytest.mark.parametrize("recusada", [False, True])
+def test_texto_diz_o_que_ficou_de_fora_sem_dizer_que_a_loja_so_tem(
+    fora: tuple[tuple[int, str], ...], motivo: str, recusada: bool
+) -> None:
+    p = CapacidadePerguntada("iPhone 15", 256, pedida_gb=512, fora=fora, recusada=recusada)
+    o = decidir(_situacao(nome_conhecido=True, capacidade_perguntada=p))
+    texto = texto_do_objetivo(o)
+
+    if not recusada:  # com duas capacidades no texto, a pergunta diz qual delas
+        assert o.pergunta_modelo == "A de 256GB serve pra você?"
+    assert motivo in texto
+    assert "256GB" in texto
+    assert "só tem a de" not in texto
+    assert "sem o preço" in texto
+    assert "(fora:" not in texto  # o detalhe cru nao vai para a IA
+
+
+def test_duas_fora_saem_as_duas_com_o_motivo_de_cada_uma() -> None:
+    p = CapacidadePerguntada(
+        "iPhone 15", 128, fora=((512, "orcamento"), (1024, "cor_recusada:rosa"))
+    )
+    texto = texto_do_objetivo(decidir(_situacao(nome_conhecido=True, capacidade_perguntada=p)))
+
+    assert "a de 512GB passa do orçamento dele" in texto
+    assert "a de 1TB só tem em rosa" in texto
+
+
+@pytest.mark.parametrize(
+    "ficha",
+    [
+        Ficha().com_interesse(modelo=ModeloAparelho.de("iPhone 15"), capacidade=Capacidade(256)),
+        Ficha().com_interesse(
+            modelo=ModeloAparelho.de("iPhone 15"),
+            sem_preferencia=frozenset({CampoPreferencia.CAPACIDADE}),
+        ),
+    ],
+)
+def test_capacidade_resolvida_na_ficha_derruba_o_passo(ficha: Ficha) -> None:
+    o = decidir(
+        _situacao(
+            ficha=ficha,
+            nome_conhecido=True,
+            capacidade_perguntada=_P256,
+            candidatos=(_CAPACIDADE_DO_ESTOQUE,),
+            adiado=_CAPACIDADE_DO_ESTOQUE,
+        )
+    )
+
+    assert o.passo is not Passo.CAPACIDADE
+    assert Passo.CAPACIDADE not in _passos(o)
+
+
+def test_pergunta_guardada_de_outro_modelo_nao_vale() -> None:
+    p = CapacidadePerguntada("iPhone 13", 256)
+    o = decidir(_situacao(nome_conhecido=True, capacidade_perguntada=p))
+
+    assert "qual capacidade" in (o.pergunta_modelo or "").lower()
+
+
+def test_com_outro_preferido_a_capacidade_nao_vira_alternativa() -> None:
+    """Com uma capacidade so, "qual capacidade?" nunca sai, nem como alternativa do nome."""
+    nome = Candidato(Passo.NOME, "nome")
+    o = decidir(_situacao(capacidade_perguntada=_P256, candidatos=(nome,)))
+
+    assert o.passo is Passo.NOME
+    assert Passo.CAPACIDADE not in _passos(o)

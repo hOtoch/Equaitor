@@ -49,16 +49,18 @@ def parecidos_com_capacidade(
 **`aceitou_a_capacidade`** é verdade quando tudo vale:
 1. a fala é um "sim" curto (`afirmacao_curta`, spec 076);
 2. a última resposta tem uma pergunta só, sem "ou", que não fala de outro assunto nem do aparelho do cliente;
-3. a pergunta tem a forma "serve / atende / te agrada / funciona" (`_SERVE`), e ela, ou a frase logo antes, cita a capacidade guardada;
+3. a pergunta tem a forma "serve / atende / te agrada / funciona" (`_SERVE`), e ela, ou a frase logo antes, cita a capacidade guardada; "essa **capacidade** serve?" dispensa o número, se a resposta não oferece outra;
 4. nenhum outro modelo é citado, e a pergunta não cita outra capacidade.
 
 As formas vagas ("pode ser?", "tudo bem?") continuam na regra de hoje (`valores_aceitos`), que exige a oferta reconhecida: "já verifico o de 256GB, tudo bem?" não é oferta. Com `capacidade_perguntada` do mesmo modelo, `valores_aceitos` só prova essa capacidade; nunca outra ("O de 512GB só existe no Pro. Serve?").
 
 **Decisor.** Com `capacidade_perguntada` e a capacidade em aberto, o passo `CAPACIDADE` sai com o detalhe `capacidade_unica`, venha do estoque, da ficha ou de um passo adiado: pergunta "Essa capacidade serve pra você?", sem alternativas. Com `recusada`, a pergunta é "Você aceita outra capacidade?"; o "sim" a ela grava a única que há. O texto do objetivo traz o que ficou de fora e o motivo, sem preço, e só diz "a loja só tem" quando `fora` está vazio.
 
+Com algo de fora, a mensagem cita duas capacidades, e a pergunta diz qual: "A de 256GB serve pra você?". Enquanto o campo valer, "qual capacidade?" também não aparece como alternativa de outro passo, e o gancho `repeticao` não pode pular a capacidade nem marcá-la como "sem preferência".
+
 **Vida do campo.** Gravado pela consulta que devolve uma capacidade só. Sai quando a capacidade entra na ficha, o modelo muda ou uma consulta nova do mesmo modelo traz outra coisa. Resposta descartada não o altera (o campo nasce da ferramenta, não do texto).
 
-**Recusa (gancho `capacidade_unica.antes`).** Lê `recusou_a_capacidade`. Com uma capacidade pedida, busca os parecidos no estoque, sem cores recusadas e dentro do orçamento:
+**Recusa (gancho `capacidade_unica.antes`).** Lê `recusou_a_capacidade` (comparar com `is False`). Outra capacidade citada conta como recusa enquanto a IA não passou a perguntar outra coisa (vale depois do preço, sem pergunta nenhuma); o "não" curto exige a pergunta da capacidade. Com uma capacidade pedida, busca os parecidos no estoque, sem cores recusadas e dentro do orçamento:
 - achou: candidato `OFERECER_EQUIVALENTE` com o modelo e a capacidade; `consultar_estoque` do mesmo modelo no turno devolve o mesmo passo, em vez de repetir "serve?";
 - não achou: marca `recusada`.
 
@@ -104,3 +106,4 @@ O caso novo do eval é a recusa ("não, queria o de 512"): a IA deve oferecer o 
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-22 | Onda 1: "essa capacidade serve?" dispensa o número; pergunta com o número quando algo ficou de fora; quando a recusa conta; o gancho `repeticao` não pula a capacidade |

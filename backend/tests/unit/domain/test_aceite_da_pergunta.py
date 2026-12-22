@@ -8,7 +8,14 @@ from __future__ import annotations
 
 import pytest
 
-from app.domain.aceite_da_pergunta import ValoresAceitos, sim_a_outro_assunto, valores_aceitos
+from app.domain.aceite_da_pergunta import (
+    CapacidadePerguntada,
+    ValoresAceitos,
+    aceitou_a_capacidade,
+    recusou_a_capacidade,
+    sim_a_outro_assunto,
+    valores_aceitos,
+)
 from app.domain.estoque import Condicao
 
 M16 = "iPhone 16"
@@ -358,3 +365,257 @@ def test_varredura_do_que_nao_e_oferta(resposta: str) -> None:
 )
 def test_varredura_do_que_e_oferta(resposta: str, esperado: int) -> None:
     assert valores_aceitos("sim", resposta, M16).capacidade_gb == esperado
+
+
+# --- a capacidade que o codigo mandou perguntar (spec 078, EQ-617) ------------------------------
+
+P256 = CapacidadePerguntada(M16, 256)
+SERVE = "Só temos o de 256GB. Essa capacidade serve?"
+
+
+@pytest.mark.parametrize(
+    ("fala", "resposta"),
+    [
+        # as frases da regra 1 do PRD
+        ("serve", "Infelizmente só temos o de 256GB. Essa capacidade serve?"),
+        ("blz", "Por enquanto só temos 256GB. Serve pra você?"),
+        ("atende sim", "Encontrei o iPhone 16 de 256GB aqui. Te atende?"),
+        # outras formas de escrever a mesma pergunta e o mesmo "sim"
+        ("Serve!", "INFELIZMENTE SO TEMOS O DE 256 GB. ESSA CAPACIDADE SERVE?"),
+        ("ss", "No momento tô só com o de 256 gigas, Ana. Te agrada?"),
+        ("👍", "Só temos o de 256GB, serve?"),
+        ("sim", "Só temos o de 256GB, serve né?"),
+        ("pode ser", "Desse modelo só temos o de *256GB*. Essa capacidade funciona pra você?"),
+        ("serve", "Só temos o de 256GB. Essa capacidade te atende bem?"),
+        ("serve", "Só temos o de 256GB. Esse tamanho também serve?"),
+        ("serve", "Só temos o de 256GB. Serve pro que você precisa?"),
+        ("serve", "Só temos o de 256GB. Essa capacidade atende o que você precisa?"),
+        ("serve", "Só temos o de 256GB, por R$ 5.430,00. Serve?"),
+        ("sim", "Não temos de 512GB, só de 256GB. Serve?"),
+        ("sim", "No seu orçamento cabe o de 256GB; o de 512GB passa do valor. Serve o de 256GB?"),
+        ("sim", "Sem ser rosa, tenho o de 256GB; o de 512GB só tem em rosa. Serve o de 256GB?"),
+        ("serve", "Desse modelo só temos o de 256GB. Ana, serve?"),
+        ("serve", "Só temos o de 256GB 😊 Essa capacidade serve? 📱"),
+        # "essa capacidade", sem o numero logo antes: so pode ser a que o codigo mandou perguntar
+        ("serve", "Sai por R$ 5.430,00 no Pix. Ele é novo. Essa capacidade serve pra você?"),
+        ("serve", "Temos o de 256GB. Ele é lacrado. Essa capacidade serve?"),
+        ("serve", "Temos esse modelo aqui. Essa capacidade serve?"),
+        ("sim", "Cabe o de 256GB; o de 512GB passa do valor. A de 256GB serve pra você?"),
+    ],
+)
+def test_aceitou_a_capacidade(fala: str, resposta: str) -> None:
+    assert aceitou_a_capacidade(fala, resposta, P256)
+
+
+@pytest.mark.parametrize(
+    ("fala", "resposta"),
+    [
+        # nao e um "sim"
+        ("serve?", SERVE),
+        ("não serve", SERVE),
+        ("não", SERVE),
+        ("quanto custa?", SERVE),
+        ("serve, mas queria o de 512", SERVE),
+        ("sim", None),
+        ("sim", ""),
+        ("sim", "Só temos o de 256GB."),
+        # outro assunto ou duas opcoes (regra 1 do PRD)
+        ("sim", "O de 256GB sai por R$ 5.430,00. Tem aparelho para dar na troca?"),
+        ("sim", "Só temos o de 256GB. Serve, ou quer ver outro modelo?"),
+        ("sim", "O de 512GB só existe no Pro. Serve?"),
+        ("sim", "Só temos o de 256GB. O de 512GB só existe no Pro. Serve?"),
+        ("sim", "Só temos o de 256GB. Essa capacidade serve? Para quando é?"),
+        ("sim", "Só temos o de 256GB. Essa capacidade serve e quer ver a foto?"),
+        # as propostas que nao podem gravar (test_conversa_aceite)
+        ("sim", "Tenho o de 256GB. Você tem cor preferida?"),
+        ("sim", "Só temos o de 256GB. Posso te mostrar outros modelos, pode ser?"),
+        ("sim", "Só temos o de 256GB. Posso confirmar com a equipe, pode ser?"),
+        ("sim", "Já verifico o de 256GB pra você, tudo bem?"),
+        # formas vagas continuam na regra antiga
+        ("sim", "Só temos o de 256GB. Pode ser?"),
+        ("sim", "Só temos o de 256GB. Quer esse?"),
+        # "serve" de outra coisa
+        ("sim", "Só temos o de 256GB. Sábado te atende?"),
+        ("sim", "Só temos o de 256GB. Esse horário funciona?"),
+        ("sim", "Só temos o de 256GB. O preto serve?"),
+        ("sim", "Só temos o de 256GB. Essa cor serve?"),
+        ("sim", "Só temos o de 256GB. O seminovo te atende?"),
+        ("sim", "Só temos o de 256GB. O seu aparelho serve?"),
+        # sem o numero logo antes, so "essa capacidade" conta; e nada de outra capacidade no texto
+        ("sim", "Sai por R$ 5.430,00 no Pix. Ele é novo. Serve?"),
+        ("sim", "O de 512GB só existe no Pro. Ele é lindo. Essa capacidade serve?"),
+        ("sim", "Cabe o de 256GB; o de 512GB passa do valor. Essa capacidade serve?"),
+        ("sim", "Não temos o de 256GB. Essa capacidade serve?"),
+        ("sim", "Só temos o de 128GB. Essa capacidade serve?"),
+        # a pergunta cita outra capacidade
+        ("sim", "Só temos o de 256GB. Serve o de 512GB?"),
+        ("sim", "O de 512GB só existe no Pro, serve?"),
+        # outro modelo
+        ("sim", "Só temos o iPhone 16 Pro de 256GB. Serve?"),
+        ("sim", "Só temos o Galaxy S24 de 256GB. Serve?"),
+        ("sim", "Só temos o de 256GB. Aceita outra capacidade?"),
+    ],
+)
+def test_nao_aceitou_a_capacidade(fala: str, resposta: str | None) -> None:
+    assert not aceitou_a_capacidade(fala, resposta, P256)
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Você aceita outra capacidade?",
+        "Não temos o de 512GB. Você aceita outra capacidade?",
+        "Aceitaria outra memória?",
+        "Infelizmente não achei com 512GB. Você aceita o de 256GB?",
+    ],
+)
+def test_sim_a_outra_capacidade_grava_quando_ele_tinha_recusado(resposta: str) -> None:
+    recusada = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
+    assert aceitou_a_capacidade("sim", resposta, recusada)
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Você aceita outra capacidade, ou prefere outro modelo?",
+        "Posso te mostrar outra capacidade, pode ser?",
+        "Quer que eu veja outra capacidade?",
+        "Você aceita cartão?",
+    ],
+)
+def test_recusada_nao_aceita_outra_proposta(resposta: str) -> None:
+    recusada = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
+    assert not aceitou_a_capacidade("sim", resposta, recusada)
+
+
+@pytest.mark.parametrize(
+    ("fala", "esperado"),
+    [
+        ("não, queria o de 512", 512),
+        ("nao, queria o de 512", 512),
+        ("NÃO, QUERIA O DE 512GB", 512),
+        ("queria 512", 512),
+        ("512", 512),
+        ("o de 512 não tem?", 512),
+        ("tem de 512?", 512),
+        ("quero o de 1 tera", 1024),
+        ("256 não, quero 512", 512),
+        ("256 é pouco, queria 512gb", 512),
+        ("não quero o de 256 e sim o de 512", 512),
+        ("em vez de 256 queria 512", 512),
+        ("queria o iphone 16 de 512", 512),
+        ("queria 512, o meu é de 128", 512),
+        ("tem de 512 não", 512),
+        ("não quero o de 256, tem o de 512?", 512),
+        ("n serve", None),
+        ("n quero", None),
+        ("acho pouco", None),
+        ("nao msm", None),
+        ("não, 256 é pouco pra mim", None),
+        ("não", None),
+        ("Nao 😕", None),
+        ("n", None),
+        ("nn", None),
+        ("👎", None),
+        ("não serve", None),
+        ("nao serve pra mim", None),
+        ("serve não", None),
+        ("não quero esse", None),
+        ("nao quero", None),
+        ("não, obrigado", None),
+        ("poxa, essa capacidade não serve", None),
+        ("256 não serve", None),
+        ("é pouco", None),
+        ("queria maior", None),
+        ("queria mais que 256", None),
+    ],
+)
+def test_recusou_a_capacidade(fala: str, esperado: int | None) -> None:
+    assert recusou_a_capacidade(fala, SERVE, P256) == esperado
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "não sei",
+        "não tenho aparelho",
+        "nao tenho",
+        "não entendi",
+        "não precisa",
+        "não quero dar na troca",
+        "serve",
+        "sim",
+        "pode ser o de 256 então",
+        "o de 256 mesmo, o de 512 é muito caro",
+        "o de 512 tá caro",
+        "não quero o de 512",
+        "quanto custa?",
+        "quanto é o de 256?",
+        "tenho um de 128 pra troca",
+        "o meu é de 128",
+        "meu iphone 11 é 128gb",
+        "queria o 17 pro de 512",
+        "tem samsung de 512?",
+        "consigo pagar 512 reais",
+        "posso pagar até 512?",
+        "quero parcelar em 12x de 512",
+        "vai ser o de 256 mesmo, 512 não compensa",
+        "o de 512 é muito caro pra mim",
+    ],
+)
+def test_nao_recusou_a_capacidade(fala: str) -> None:
+    assert recusou_a_capacidade(fala, SERVE, P256) is False
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        None,
+        "",
+        "Tem aparelho para dar na troca?",
+        "Qual a capacidade do seu aparelho?",
+        "Anotei. E qual a memória dele?",
+        "Só temos o de 256GB. Serve, ou quer ver outro modelo?",
+        "Só temos o de 256GB. Posso confirmar com a equipe, pode ser?",
+        "O de 512GB só existe no Pro. Serve?",
+    ],
+)
+def test_negacao_sem_a_pergunta_da_capacidade_nao_recusa(resposta: str | None) -> None:
+    assert recusou_a_capacidade("não", resposta, P256) is False
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    ["Tem aparelho para dar na troca?", "Qual a capacidade do seu aparelho?", "E a memória dele?"],
+)
+def test_capacidade_citada_em_resposta_sobre_o_aparelho_dele_nao_recusa(resposta: str) -> None:
+    assert recusou_a_capacidade("128", resposta, P256) is False
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "O de 256GB sai por R$ 5.430,00 no pix.",
+        "Sai por R$ 5.430,00. Essa capacidade serve?",
+        "Só temos o de 256GB. Serve, ou quer ver outro modelo?",
+    ],
+)
+def test_outra_capacidade_citada_vale_enquanto_a_pergunta_esta_no_ar(resposta: str) -> None:
+    assert recusou_a_capacidade("não, queria o de 512", resposta, P256) == 512
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Só temos o de 256GB. Pode ser?",
+        "Sai por R$ 5.430,00. Essa capacidade serve?",
+        "Essa capacidade te atende?",
+    ],
+)
+def test_negacao_curta_vale_para_outras_formas_da_pergunta(resposta: str) -> None:
+    assert recusou_a_capacidade("não", resposta, P256) is None
+
+
+def test_negacao_a_aceita_outra_capacidade() -> None:
+    recusada = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
+    assert recusou_a_capacidade("não", "Você aceita outra capacidade?", recusada) is None
