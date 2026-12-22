@@ -61,10 +61,11 @@ _A_VISTA: Final = _mencao(r"\ba ?vista\b")
 """Sozinho e o Pix; junto do debito ("a vista no debito") so o qualifica."""
 _CREDITO: Final = (
     _mencao(r"\b(?P<n>\d{1,2})\s?(?:x|vez|vezes|parcelas?)\b"),
-    # "pode ser em 5": o numero solto depois de "em" e a parcela, salvo prazo ou medida
+    # "pode ser em 5": o numero solto depois de "em" so e a parcela no fim da oracao, ou seguido de
+    # palavra que fala do pagamento; "em 10 de janeiro", "em 10/01" e "em 2 lojas" nao sao (PR #515)
     re.compile(
-        r"\bem\s+(?P<n>\d{1,2})\b(?![.,]\d|\s*(?:%|x|vez|parcela|dias?\b|horas?\b|h\b|min|"
-        r"semanas?\b|mes\b|meses\b|gb\b))"
+        r"\bem\s+(?P<n>\d{1,2})(?=\s*(?:$|[.,;:!?)](?!\d))|"
+        r"\s+(?:mesmo|sem juros|no cartao|no credito|por favor|pfv?|entao|fica|quanto|da|ta)\b)"
     ),
     _mencao(r"\b(?:cartao(?:\s+de\s+credito)?|credito|parcel\w*)\b"),
 )
