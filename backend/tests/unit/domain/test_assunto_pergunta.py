@@ -37,6 +37,7 @@ def test_reconhece_o_assunto(texto: str, esperado: Passo) -> None:
         "Posso te mandar a foto?",
         "Quer conferir o iPhone 17 Pro?",
         "Fechamos assim?",
+        "Vamos prosseguir com essa oferta?",
         "",
     ],
 )

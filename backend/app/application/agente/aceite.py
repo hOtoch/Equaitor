@@ -1,5 +1,7 @@
 """`parece_aceite`: o cliente aceitou a ficha de confirmacao? (funcao pura, sem IO)
 
+`aceita_oferta` (spec 077): o cliente aceitou a oferta do valor, naquela forma de pagamento?
+
 Conservadora de proposito: na duvida devolve False e a IA pergunta de novo. Aceite e uma fala
 que e toda um "sim" (`domain/aceite`, spec 076: "blz", "demorou", "top") ou uma fala curta com um
 marcador afirmativo (sim, isso, pode fechar, fechado, confirmo, serve, ok, 👍...) que nao e
@@ -12,6 +14,7 @@ import re
 import unicodedata
 
 from app.domain.aceite import MARCADORES_DE_ACEITE, afirmacao_curta
+from app.domain.aceite_da_oferta import PedidoDeForma, quer_fechar, sem_a_forma
 
 _MAX_PALAVRAS = 20
 _EMOJIS = ("👍", "✅", "👌", "🤝", "🙌", "🤙", "💪")
@@ -49,3 +52,12 @@ def parece_aceite(fala: str) -> bool:
     if len(texto.split()) > _MAX_PALAVRAS or "\n" in fala.strip():
         return False
     return _NEGATIVOS.search(texto) is None and _PEDIDOS.search(texto) is None
+
+
+def aceita_oferta(fala: str, forma: PedidoDeForma | None) -> bool:
+    """`parece_aceite`, tirando da fala a forma da propria oferta ("pode ser em 5x" aceita a oferta
+    em 5x; "pode ser em 10x" nao), ou `quer_fechar` com a mesma forma ou sem forma."""
+    resto = sem_a_forma(fala, forma)
+    if resto is None:
+        return False
+    return quer_fechar(fala) or parece_aceite(resto)
