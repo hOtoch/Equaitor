@@ -124,3 +124,33 @@ def test_nao_prova(fala: str, resposta: str | None) -> None:
 
 def test_sem_modelo_na_ficha_a_resposta_que_cita_um_modelo_nao_prova() -> None:
     assert valores_aceitos("sim", "O iPhone 16 de 256GB serve?", None) == ValoresAceitos()
+
+
+@pytest.mark.parametrize(
+    ("resposta", "esperado"),
+    [
+        ("Você quer o de 256GB?", ValoresAceitos(capacidade_gb=256)),
+        ("Temos preto e Mist Blue. Vai ser o preto?", ValoresAceitos(cor="preto")),
+        ("Vamos de lacrado?", ValoresAceitos(condicao=Condicao.NOVO)),
+        ("Então fica com o de 256GB preto?", ValoresAceitos(capacidade_gb=256, cor="preto")),
+    ],
+)
+def test_pergunta_que_cita_o_valor_prova(resposta: str, esperado: ValoresAceitos) -> None:
+    """Integracao da spec 076: a pergunta direta sobre o valor ("quer o de 256GB?") nao diz
+    "capacidade" nem "serve" e tambem vale."""
+    assert valores_aceitos("sim", resposta, "iPhone 17") == esperado
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Você quer o preto ou o azul?",
+        "Quer ver o de 256GB?",
+        "Quer saber o preço do de 256GB?",
+        "Você quer o de 256GB no cartão?",
+        "Quer que eu separe o preto para amanhã?",
+        "Temos o de 256GB preto. Você quer?",
+    ],
+)
+def test_pergunta_direta_de_outro_assunto_nao_prova(resposta: str) -> None:
+    assert valores_aceitos("sim", resposta, "iPhone 17") == ValoresAceitos()

@@ -42,6 +42,11 @@ _DA_OFERTA: Final = frozenset(
     {AssuntoPergunta.CAPACIDADE, AssuntoPergunta.CONDICAO, AssuntoPergunta.COR}
 )
 _GENERICA: Final = re.compile(r"\b(?:serve|atende|pode ser|quer ess[ea])\b")
+_PELO_VALOR: Final = re.compile(
+    r"\b(?:quer|prefere|seria|vai (?:ser|querer|levar)|fica(?:r)? com|vamos) (?:mesmo )?"
+    r"(?:o|a|de|do|da|no|na|com)\b"
+)
+"""Pergunta direta sobre o valor ("quer o de 256GB?", "vai ser o preto?"): so vale se o cita."""
 _OUTRO_ASSUNTO: Final = re.compile(
     # o que `assuntos_da_resposta` nao reconhece
     r"\b(?:visita\w*|entrega\w*|agendar|marcar|hoje|amanha|endereco|vendedor|atendente|"
@@ -65,7 +70,14 @@ def _sobre_a_oferta(pergunta: str) -> bool:
     assuntos = set(assuntos_da_resposta(pergunta))
     if assuntos - _DA_OFERTA:
         return False
-    return bool(assuntos) or _GENERICA.search(pergunta) is not None
+    if assuntos or _GENERICA.search(pergunta):
+        return True
+    return _PELO_VALOR.search(pergunta) is not None and _cita_valor(pergunta)
+
+
+def _cita_valor(pergunta: str) -> bool:
+    trechos = [pergunta]
+    return bool(_capacidades(trechos) or _condicoes(trechos) or any(_nomes_de_cor(pergunta)))
 
 
 # --- o texto da resposta -----------------------------------------------------------------------
