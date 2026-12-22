@@ -14,7 +14,7 @@ Diferenças em relação ao documento de revisão, de propósito:
 ```markdown
 # Conversas modelo
 
-Estas conversas mostram o jeito de conduzir de um bom vendedor da loja. São exemplos, não roteiro: não copie as frases, varie as suas. Entre colchetes estão valores que só as ferramentas trazem; nunca escreva colchetes ao cliente. Entre parênteses está o que você fez por trás e o objetivo do turno que seguia: na conversa real, vale sempre o objetivo do turno da mensagem de estado. Repare no gancho: a pergunta nasce da resposta anterior e diz por que está sendo feita.
+Estas conversas mostram o jeito de conduzir de um bom vendedor da loja. São exemplos, não roteiro: não copie as frases, varie as suas. Entre colchetes estão valores que só as ferramentas trazem; nunca escreva colchetes ao cliente. Entre parênteses está o que você fez por trás e o objetivo do turno que seguia: na conversa real, vale sempre o objetivo do turno da mensagem de estado. Repare no gancho: a pergunta nasce da resposta anterior e, quando cabe, diz por quê.
 
 ## 1. Cliente direto, que já sabe o modelo
 
