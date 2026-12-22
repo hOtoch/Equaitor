@@ -29,3 +29,4 @@
 - [Visita à loja (spec 073)](project_visita_na_loja.md) — onde propagar marcar_visita e o lembrete; eval 70 casos, 21 ferramentas; pegadinhas a rever
 - [Fluxo com prova (spec 074)](project_fluxo_com_prova.md) — doc fluxo-dev.md, onde propagar; docs/retro.md é do script
 - [Memória da pessoa (spec 075)](project_memoria_pessoa.md) — onde propagar fatos_cliente/"Sobre o cliente"; eval 72 casos, 22 ferramentas, domain 72
+- [O "sim" do cliente (spec 076)](project_aceite_do_cliente.md) — onde propagar aceite/valores_aceitos; domain 74, testes de domínio 86
