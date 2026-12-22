@@ -30,3 +30,4 @@
 - [Fluxo com prova (spec 074)](project_fluxo_com_prova.md) — doc fluxo-dev.md, onde propagar; docs/retro.md é do script
 - [Memória da pessoa (spec 075)](project_memoria_pessoa.md) — onde propagar fatos_cliente/"Sobre o cliente"; eval 72 casos, 22 ferramentas, domain 72
 - [O "sim" do cliente (spec 076)](project_aceite_do_cliente.md) — onde propagar aceite/valores_aceitos; domain 74, testes de domínio 86
+- [Oferta antes da ficha (spec 077)](project_oferta_antes_da_ficha.md) — onde propagar estado.oferta e desconto sem tamanho; eval 74 casos, domain 75
