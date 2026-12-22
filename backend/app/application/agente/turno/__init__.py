@@ -12,11 +12,12 @@
 | | 8 | `perguntas.antes` (#107) |
 | | 9 | `visita` (spec 073; pedido de ver o aparelho ou fechar na loja) |
 | | 10 | `cor_mais_barata.antes` (spec 077; o aceite ou a recusa da cor oferecida) |
-| | 11 | `desconto_pedido` (spec 028) |
-| | 12 | `retorno.antes` (#222, spec 054) |
-| | 13 | `repeticao.antes` (spec 010) |
-| | 14 | `ameaca` (spec 024) |
-| | 15 | `abertura` (spec 056; so na 1a resposta da conversa) |
+| | 11 | `capacidade_unica` (spec 078; a recusa da unica capacidade e o parecido) |
+| | 12 | `desconto_pedido` (spec 028) |
+| | 13 | `retorno.antes` (#222, spec 054) |
+| | 14 | `repeticao.antes` (spec 010) |
+| | 15 | `ameaca` (spec 024) |
+| | 16 | `abertura` (spec 056; so na 1a resposta da conversa) |
 | depois do texto | 1 | `falha_consulta` (spec 029) |
 | | 2 | `preco_pedido` (PRD 008; rede minima, spec 054) |
 | | 3 | `ameaca` (spec 024; aviso de handoff, spec 054) |
@@ -83,6 +84,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
     from app.application.agente.turno import (
         abertura,
         ameaca,
+        capacidade_unica,
         cor_mais_barata,
         desconto_pedido,
         falha_consulta,
@@ -118,6 +120,7 @@ def ganchos_padrao(*, observador: ObservadorRodada | None = None) -> GanchosTurn
             perguntas.antes,
             visita.processar,
             cor_mais_barata.antes,
+            capacidade_unica.antes,
             desconto_pedido.antes,
             retorno.antes,
             repeticao.antes,

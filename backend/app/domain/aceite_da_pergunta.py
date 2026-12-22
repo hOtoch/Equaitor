@@ -49,6 +49,8 @@ class CapacidadePerguntada:
     "cor_recusada:rosa"."""
     recusada: bool = False
     """O cliente nao quer esta: a pergunta passa a ser se aceita outra capacidade."""
+    oferecido: str | None = None
+    """O aparelho parecido, com a `pedida_gb`, ja oferecido na recusa."""
 
 
 # --- a pergunta --------------------------------------------------------------------------------

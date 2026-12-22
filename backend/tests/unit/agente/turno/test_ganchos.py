@@ -80,6 +80,7 @@ def test_ordem_fixa_dos_ganchos() -> None:
         "perguntas.antes",
         "visita",
         "cor_mais_barata",
+        "capacidade_unica",
         "desconto_pedido",
         "retorno",
         "repeticao.antes",

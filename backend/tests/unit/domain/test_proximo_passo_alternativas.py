@@ -538,3 +538,38 @@ def test_com_outro_preferido_a_capacidade_nao_vira_alternativa() -> None:
 
     assert o.passo is Passo.NOME
     assert Passo.CAPACIDADE not in _passos(o)
+
+
+def test_recusada_sem_nenhuma_pedida_pergunta_qual_capacidade() -> None:
+    """PRD 078, regra 3: so "nao", sem citar capacidade."""
+    p = CapacidadePerguntada("iPhone 15", 256, recusada=True)
+    o = decidir(_situacao(nome_conhecido=True, capacidade_perguntada=p))
+
+    assert o.pergunta_modelo == "Qual capacidade você procura?"
+    texto = texto_do_objetivo(o)
+    assert "pergunte qual capacidade ele procura" in texto
+    assert "outra capacidade" not in texto
+
+
+def test_recusada_com_parecido_ja_oferecido_nao_diz_que_nao_ha() -> None:
+    p = CapacidadePerguntada(
+        "iPhone 15", 256, pedida_gb=512, recusada=True, oferecido="iPhone 15 Pro"
+    )
+    o = decidir(_situacao(nome_conhecido=True, capacidade_perguntada=p))
+
+    assert o.pergunta_modelo == "Você aceita outra capacidade?"
+    texto = texto_do_objetivo(o)
+    assert "já foi oferecido o iPhone 15 Pro de 512GB" in texto
+    assert "parecido" not in texto
+    assert "oferecido:" not in texto
+
+
+def test_oferta_do_parecido_diz_a_capacidade() -> None:
+    candidato = Candidato(
+        Passo.OFERECER_EQUIVALENTE,
+        "recusa_da_capacidade",
+        {"modelo": "iPhone 15 Pro", "capacidade": "512GB", "pedido": "iPhone 15"},
+    )
+    o = decidir(_situacao(nome_conhecido=True, candidatos=(candidato,)))
+
+    assert o.pergunta_modelo == "Quer conferir o iPhone 15 Pro de 512GB?"

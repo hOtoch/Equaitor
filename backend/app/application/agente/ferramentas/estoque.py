@@ -16,10 +16,11 @@ from app.application.agente.estado import (
     EstadoAtendimento,
     chave_aparelho,
     pergunta_do_modelo,
+    quer_a_que_nao_ha,
 )
 from app.application.config.modelos import LojaNaoEncontrada
 from app.application.llm import DefinicaoFerramenta
-from app.domain.aceite_da_pergunta import CapacidadePerguntada
+from app.domain.aceite_da_pergunta import CapacidadePerguntada, recusou_a_capacidade
 from app.domain.catalogo import (
     chave_cor,
     equivalentes,
@@ -27,6 +28,7 @@ from app.domain.catalogo import (
     normalizar_cor,
 )
 from app.domain.cores import cor_ao_cliente, familia_da_cor
+from app.domain.escolha import cita_modelo
 from app.domain.estoque import (
     BateriaDaCor,
     Condicao,
@@ -40,7 +42,12 @@ from app.domain.estoque import (
 from app.domain.pagamento import PixDinheiro, calcular_pagamento
 from app.domain.preco_aparelho import capacidade_pelo_uso, deve_perguntar_uso, opcao_padrao
 from app.domain.preferencia import CampoPreferencia, resolver_sem_preferencia, sem_preferencia_em
-from app.domain.proximo_passo import Candidato, Passo
+from app.domain.proximo_passo import (
+    Candidato,
+    Passo,
+    detalhe_da_capacidade,
+    texto_de_fora,
+)
 from app.domain.recomendacao import formatar_orcamento, teto_da_busca, usos_de
 from app.domain.repeticao import escolheu_condicao
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
@@ -122,6 +129,72 @@ async def dentro_do_orcamento(
     teto = teto_da_busca(orcamento)
     a_vista = await com_preco_a_vista(ctx, itens)
     return [i for i, av in zip(itens, a_vista, strict=True) if av.preco_pix <= teto]
+
+
+async def filtrar_pelo_pedido(
+    ctx: ContextoFerramentas, itens: list[ItemEstoque], estado: EstadoAtendimento
+) -> tuple[list[ItemEstoque], list[ItemEstoque]]:
+    """(sem as cores que o cliente recusou, desses os que cabem no orcamento dele)."""
+    sem_recusada = [i for i in itens if not _recusada(i, estado.cores_recusadas)]
+    orcamento = estado.ficha.orcamento_max
+    if orcamento is None or not sem_recusada:
+        return sem_recusada, sem_recusada
+    return sem_recusada, await dentro_do_orcamento(ctx, sem_recusada, orcamento)
+
+
+def ficou_de_fora(
+    da_loja: list[ItemEstoque], sem_recusada: list[ItemEstoque], dentro: list[ItemEstoque]
+) -> tuple[tuple[int, str], ...]:
+    """As capacidades de um modelo que a loja tem e os filtros tiraram (spec 078), com o motivo:
+    "cor_recusada:<cores>" ou "orcamento". Pelos dois motivos, vale o da cor, que e verdade."""
+    sobraram = {int(i.capacidade) for i in dentro}
+    na_cor_aceita = {int(i.capacidade) for i in sem_recusada}
+    fora: list[tuple[int, str]] = []
+    for gb in sorted({int(i.capacidade) for i in da_loja} - sobraram):
+        if gb in na_cor_aceita:
+            fora.append((gb, "orcamento"))
+            continue
+        cores = dict.fromkeys(
+            cor_ao_cliente(i.cor or "") for i in da_loja if int(i.capacidade) == gb
+        )
+        fora.append((gb, f"cor_recusada:{_e(list(cores))}"))
+    return tuple(fora)
+
+
+ORIGEM_DA_RECUSA = "recusa_da_capacidade"
+"""A origem do candidato do turno em que o cliente recusa a capacidade: a pergunta e cobrada."""
+
+
+def _nome_do_oferecido(nome: str) -> str:
+    """O parecido guardado (nome do catalogo) como o cliente le, com a marca."""
+    marca = inferir_marca(nome)
+    return _nome_exibicao(ModeloAparelho.de(nome, marca)) if marca else nome
+
+
+def passo_do_parecido(pedido: str, modelo: str, capacidade_gb: int) -> Candidato:
+    """Oferecer o aparelho parecido que tem a capacidade que o cliente quer (spec 078)."""
+    detalhe = {
+        "modelo": _nome_do_oferecido(modelo),
+        "capacidade": str(Capacidade(capacidade_gb)),
+        "pedido": pedido,
+    }
+    return Candidato(Passo.OFERECER_EQUIVALENTE, ORIGEM_DA_RECUSA, detalhe)
+
+
+def fatos_do_parecido(p: CapacidadePerguntada, modelo: str) -> str:
+    """O que a IA le junto com a oferta do parecido: sem preco, e sem dizer que a loja nao tem o
+    que so ficou de fora."""
+    assert p.pedida_gb is not None
+    capacidade = Capacidade(p.pedida_gb)
+    modelo = _nome_do_oferecido(modelo)
+    fora = ""
+    if p.fora:
+        fora = f" Do {p.modelo}, {texto_de_fora(p.fora)}: a loja tem, diga isso sem o preço."
+    return (
+        f"O cliente não quer a de {Capacidade(p.capacidade_gb)} do {p.modelo}: ofereça o {modelo} "
+        f"de {capacidade}, o aparelho parecido com essa capacidade. Não fale de preço agora; se "
+        f"ele topar, chame consultar_estoque com o {modelo}.{fora}"
+    )
 
 
 _ACIMA_DO_ORCAMENTO = (
@@ -478,16 +551,44 @@ def _assumida(campo: CampoPreferencia, item: ItemEstoque, motivo: str) -> dict[s
     raise ValueError(f"assumida nao se aplica ao campo {campo.value}")
 
 
-def _etapa_capacidades(itens: list[ItemEstoque], aviso: str = "") -> dict[str, Any]:
-    """As capacidades do modelo (ate 3, ordem crescente): so fatos; quem pergunta e o objetivo."""
+def _aviso_de_fora(fora: str) -> str:
+    return (
+        f"A loja também tem o que ficou de fora ({fora}): cite sem preço e não diga que não tem. "
+    )
+
+
+def _com_o_que_ficou_de_fora(
+    etapa: dict[str, Any], fora: tuple[tuple[int, str], ...]
+) -> dict[str, Any]:
+    """Cores ou condicoes da unica capacidade que sobrou, quando ele nao disse qual queria: a outra
+    vai junto, com o motivo (spec 078). A opcao unica (spec 059) fica como esta."""
+    if etapa.get("etapa") not in ("cores", "condicoes"):
+        return etapa
+    texto = texto_de_fora(fora)
+    mensagem = f"{_aviso_de_fora(texto)}{etapa.get('mensagem', '')}"
+    return {**etapa, "fora_da_oferta": texto, "mensagem": mensagem}
+
+
+def _etapa_capacidades(
+    itens: list[ItemEstoque], aviso: str = "", fora: tuple[tuple[int, str], ...] = ()
+) -> dict[str, Any]:
+    """As capacidades do modelo (ate 3, ordem crescente): so fatos; quem pergunta e o objetivo.
+    `fora`: o que a loja tem e os filtros tiraram (spec 078), sem preco."""
     todas = _resumo_capacidades(itens)
     resto = len(todas) - _MAX_OPCOES
+    quais = "as capacidades do modelo"
+    de_fora: dict[str, Any] = {}
+    if fora:
+        quais = "as capacidades que atendem ao pedido dele"
+        de_fora = {"fora_da_oferta": texto_de_fora(fora)}
+        aviso += _aviso_de_fora(de_fora["fora_da_oferta"])
     return {
         "etapa": "capacidades",
         "capacidades": todas[:_MAX_OPCOES],
         **({"outras_capacidades": resto} if resto > 0 else {}),
+        **de_fora,
         "mensagem": (
-            f"{aviso}Estas são as capacidades do modelo; não escolha por ele. Depois chame "
+            f"{aviso}Estas são {quais}; não escolha por ele. Depois chame "
             "consultar_estoque com a capacidade escolhida."
         ),
     }
@@ -588,25 +689,66 @@ def _pergunta_da_capacidade(
     pedida: Capacidade | None = None,
     *,
     perguntou: bool = False,
+    fora: tuple[tuple[int, str], ...] = (),
 ) -> CapacidadePerguntada | None:
     """A pergunta guardada depois de uma consulta do `modelo` (spec 078). `perguntou`: a consulta
     devolve a etapa das capacidades; com uma so, ela e a nova pergunta (`pedida`: a que o cliente
-    queria e nao ha). A pergunta antiga do mesmo modelo cai quando a loja deixa de ter so ela."""
+    queria e nao ha; `fora`: o que os filtros tiraram), sem perder a recusa da mesma capacidade. A
+    pergunta antiga do mesmo modelo cai quando a loja deixa de ter so ela."""
     capacidades = {int(i.capacidade) for i in filtrar(disponiveis, modelo)}
+    do_modelo = antes is not None and pergunta_do_modelo(antes, modelo)
     if perguntou and len(capacidades) == 1:
         gb = next(iter(capacidades))
         pedida_gb = None if pedida is None or int(pedida) == gb else int(pedida)
-        return CapacidadePerguntada(modelo.nome, gb, pedida_gb=pedida_gb)
-    if (
-        antes is not None
-        and pergunta_do_modelo(antes, modelo)
-        and capacidades != {antes.capacidade_gb}
-    ):
-        return None
+        nova = CapacidadePerguntada(modelo.nome, gb, pedida_gb=pedida_gb, fora=fora)
+        if antes is None or not do_modelo or antes.capacidade_gb != gb:
+            return nova
+        return replace(
+            nova,
+            pedida_gb=pedida_gb or antes.pedida_gb,
+            recusada=antes.recusada,
+            oferecido=antes.oferecido,
+        )
+    if antes is not None and do_modelo:
+        return replace(antes, fora=fora) if capacidades == {antes.capacidade_gb} else None
     return antes
 
 
 _PASSOS_DEPOIS_DA_CAPACIDADE = (Passo.CONDICAO, Passo.COR, Passo.ESCOLHER_OPCAO)
+
+
+def _recusou_agora(estado: EstadoAtendimento, ctx: ContextoFerramentas) -> str | None:
+    """O parecido a oferecer, quando a fala deste turno e a recusa da capacidade perguntada. Ja
+    oferecido (a ultima resposta o cita) nao se oferece de novo."""
+    p = estado.capacidade_perguntada
+    fala = ctx.fala_do_cliente
+    if p is None or not p.recusada or p.oferecido is None or p.pedida_gb is None or fala is None:
+        return None
+    if cita_modelo(estado.ultima_resposta_ia or "", p.oferecido):
+        return None
+    if recusou_a_capacidade(fala, estado.ultima_resposta_ia, p) is False:
+        return None
+    return p.oferecido
+
+
+def _resposta_do_parecido(
+    estado: EstadoAtendimento, p: CapacidadePerguntada, oferecido: str
+) -> _Saida:
+    """A consulta do modelo recusado, no turno da recusa: o mesmo passo do gancho, em vez de
+    "serve?" outra vez. A ficha nao guarda a capacidade que o modelo nao tem."""
+    assert p.pedida_gb is not None
+    ficha = estado.ficha
+    if quer_a_que_nao_ha(p, ficha.interesse):
+        ficha = ficha.com_interesse(capacidade=None)
+    conteudo = {
+        "status": "ok",
+        "total_opcoes": 0,
+        "confirmado": False,
+        "mensagem": f"Há o {_nome_do_oferecido(oferecido)} de {Capacidade(p.pedida_gb)}.",
+        "instrucao": fatos_do_parecido(p, oferecido),
+    }
+    novo = replace(estado, ficha=ficha, estoque_consultado=True)
+    return _Saida(conteudo, novo, passo_do_parecido(p.modelo, oferecido, p.pedida_gb))
 
 
 async def _consultar_estoque(
@@ -675,25 +817,49 @@ async def _consultar_estoque(
         bateria_minima = None
 
     todos = await ctx.estoque.buscar(ctx.loja_id, modelo)
+    sem_recusada, dentro = await filtrar_pelo_pedido(ctx, todos, estado)
     removidos = [i for i in todos if _recusada(i, recusadas)]
-    if removidos:
-        todos = [i for i in todos if not _recusada(i, recusadas)]
-        if not any(capacidade in (None, i.capacidade) for i in todos) and any(
-            capacidade in (None, i.capacidade) for i in removidos
-        ):
-            # so ha unidades da cor recusada (no modelo ou na capacidade pedida)
-            perguntada = _pergunta_da_capacidade(estado.capacidade_perguntada, modelo, todos)
-            return _so_cor_recusada(removidos, replace(estado, capacidade_perguntada=perguntada))
+    fora = ficou_de_fora(todos, sem_recusada, dentro)
+    sobra_uma = len({i.capacidade for i in filtrar(dentro, modelo)}) == 1
+    # spec 078: a pedida saiu pelos filtros e sobra uma: a consulta segue para ela, com o motivo
+    pedida_saiu = (
+        sobra_uma
+        and capacidade is not None
+        and int(capacidade) in {gb for gb, _ in fora}
+        and CampoPreferencia.CAPACIDADE not in prefs
+    )
+    no_ar = estado.capacidade_perguntada
+    if (
+        (oferecido := _recusou_agora(estado, ctx)) is not None
+        and no_ar is not None
+        and pergunta_do_modelo(no_ar, modelo)
+        and not any(int(i.capacidade) == no_ar.pedida_gb for i in filtrar(dentro, modelo))
+    ):
+        return _resposta_do_parecido(estado, no_ar, oferecido)
     orcamento = estado.ficha.orcamento_max
-    if orcamento is not None and todos:
+    if (
+        not pedida_saiu
+        and any(capacidade in (None, i.capacidade) for i in removidos)
+        and not any(capacidade in (None, i.capacidade) for i in sem_recusada)
+    ):
+        # so ha unidades da cor recusada (no modelo ou na capacidade pedida)
+        perguntada = _pergunta_da_capacidade(no_ar, modelo, sem_recusada, fora=fora)
+        return _so_cor_recusada(removidos, replace(estado, capacidade_perguntada=perguntada))
+    if not pedida_saiu and orcamento is not None and sem_recusada:
         # a busca filtra antes do LLM: nada alem do teto do cliente com a folga de 15%
-        dentro = await dentro_do_orcamento(ctx, todos, orcamento)
-        pedidos = [i for i in filtrar(todos, modelo, capacidade) if condicao in (None, i.condicao)]
+        pedidos = [
+            i for i in filtrar(sem_recusada, modelo, capacidade) if condicao in (None, i.condicao)
+        ]
         if not dentro or (pedidos and not any(i in dentro for i in pedidos)):
-            perguntada = _pergunta_da_capacidade(estado.capacidade_perguntada, modelo, dentro)
+            perguntada = _pergunta_da_capacidade(no_ar, modelo, dentro, fora=fora)
             novo = replace(estado, estoque_consultado=True, capacidade_perguntada=perguntada)
             return _Saida(_acima_do_orcamento(orcamento), novo)
-        todos = dentro
+    todos = dentro
+    # so com uma capacidade sobrando ha o risco de a IA dizer que a loja "so tem" ela
+    de_fora = fora if sobra_uma else ()
+    if pedida_saiu:
+        # a pedida nao esta no que sobra: nao filtra por ela, pela cor nem pela condicao
+        capacidade, cor, condicao, pedidas, varias = None, None, None, [], False
     aviso_condicao = ""
     if condicao is not None and not any(
         i.condicao is condicao and (capacidade is None or i.capacidade == capacidade)
@@ -794,12 +960,17 @@ async def _consultar_estoque(
         etapa, passo = await _nao_tem(
             modelo, _nome_exibicao(modelo), ctx, estado.ficha.interesse.modelo
         )
+    elif pedida_saiu:
+        ficha = ficha.com_interesse(capacidade=None, cor=None, sku_estoque_confirmado=None)
+        etapa = _etapa_capacidades(filtrar(todos, modelo), fora=de_fora)
+        tem_resposta = True
     elif aviso_condicao:
-        etapa = _etapa_capacidades(filtrar(todos, modelo), aviso_condicao)
+        etapa = _etapa_capacidades(filtrar(todos, modelo), aviso_condicao, de_fora)
     elif capacidade is not None and not any(i.capacidade == capacidade for i in todos):
         # a capacidade pedida nao existe: diz quais existem e nao grava a escolha
         ficha = ficha.com_interesse(capacidade=None, cor=None, sku_estoque_confirmado=None)
-        etapa = _etapa_capacidades(todos, f"Não há {capacidade} disponível deste modelo. ")
+        aviso = f"Não há {capacidade} disponível deste modelo. "
+        etapa = _etapa_capacidades(todos, aviso, de_fora)
         tem_resposta = True
     elif not itens:
         # a capacidade existe, mas nao nessa cor
@@ -827,6 +998,7 @@ async def _consultar_estoque(
                 nao_tem=faltou,
                 condicao_dita=condicao_dita,
                 baterias=baterias_cor,
+                ha_outra=bool(fora),
             )
             if unica is not None and not pergunta_no_ar:
                 ficha = ficha.com_interesse(capacidade=unica)
@@ -869,10 +1041,22 @@ async def _consultar_estoque(
             }
     else:
         etapa, unica = _etapa_apos_filtros(
-            itens, capacidade, condicao_dita=condicao_dita, baterias=baterias_cor
+            itens,
+            capacidade,
+            condicao_dita=condicao_dita,
+            baterias=baterias_cor,
+            ha_outra=bool(fora),
         )
         if unica is not None and not pergunta_no_ar:
             ficha = ficha.com_interesse(capacidade=unica)
+
+    if de_fora and capacidade_pedida is None:
+        etapa = _com_o_que_ficou_de_fora(etapa, de_fora)
+    if de_fora and etapa.get("etapa") == "capacidades":
+        # o objetivo leva o motivo mesmo sem a pergunta guardada (modelo que ele nao disse)
+        unica_gb = int(filtrar(todos, modelo)[0].capacidade)
+        sem_guardar = CapacidadePerguntada(modelo.nome, unica_gb, fora=de_fora)
+        passo = Candidato(Passo.CAPACIDADE, "estoque", detalhe_da_capacidade(sem_guardar))
 
     perguntada = estado.capacidade_perguntada
     if not modelo_provado and not confirmou_aceite:
@@ -884,6 +1068,7 @@ async def _consultar_estoque(
             todos,
             capacidade_pedida,
             perguntou=etapa.get("etapa") == "capacidades",
+            fora=fora,
         )
     if (
         todos
@@ -1008,17 +1193,32 @@ async def _consultar_estoque(
         ultimo_mostrado=ultimo_mostrado,
         capacidade_perguntada=perguntada,
     )
-    no_ar = novo.capacidade_perguntada
-    if (
-        no_ar is not None
-        and pergunta_do_modelo(no_ar, modelo)
-        and passo is not None
-        and passo.passo in _PASSOS_DEPOIS_DA_CAPACIDADE
-    ):
-        # spec 078: a consulta nao pula a capacidade que o cliente ainda nao respondeu
-        unica_gb = str(Capacidade(no_ar.capacidade_gb))
-        passo = Candidato(Passo.CAPACIDADE, "estoque", {"capacidade_unica": unica_gb})
-    return _Saida(conteudo, novo, passo)
+    return _Saida(conteudo, novo, _sem_pular_a_capacidade(passo, modelo, estado, novo, ctx))
+
+
+def _sem_pular_a_capacidade(
+    passo: Candidato | None,
+    modelo: ModeloAparelho,
+    antes: EstadoAtendimento,
+    novo: EstadoAtendimento,
+    ctx: ContextoFerramentas,
+) -> Candidato | None:
+    """Spec 078: a consulta nao pula a capacidade que o cliente ainda nao respondeu nem, no turno
+    da recusa, troca a oferta do parecido por outra pergunta (tambem a consulta do proprio
+    parecido)."""
+    p = novo.capacidade_perguntada
+    if p is None or passo is None:
+        return passo
+    depois = passo.passo in _PASSOS_DEPOIS_DA_CAPACIDADE
+    if pergunta_do_modelo(p, modelo):
+        # recusada, o "serve?" da opcao unica seria a mesma pergunta de novo
+        if depois or (p.recusada and passo.passo is Passo.ACEITA_OPCAO_UNICA):
+            unica_gb = str(Capacidade(p.capacidade_gb))
+            return Candidato(Passo.CAPACIDADE, "estoque", {"capacidade_unica": unica_gb})
+    elif depois and (oferecido := _recusou_agora(antes, ctx)) == modelo.nome:
+        assert p.pedida_gb is not None
+        return passo_do_parecido(p.modelo, oferecido, p.pedida_gb)
+    return passo
 
 
 _ROTULO_DO_CAMPO = {
@@ -1343,11 +1543,14 @@ def _etapa_apos_filtros(
     nao_tem: list[str] | None = None,
     condicao_dita: bool = True,
     baterias: tuple[BateriaDaCor, ...] = (),
+    ha_outra: bool = False,
 ) -> tuple[dict[str, Any], Capacidade | None]:
     """Varios itens compativeis: capacidades se ainda houver mais de uma, depois condicoes (novo e
     seminovo, se o cliente nao disse e ha os dois), depois cores.
 
     Devolve a etapa e, se o modelo so tem uma capacidade (nao ha o que escolher), qual e.
+    `ha_outra`: a loja tem outra que os filtros tiraram, entao a IA nao le que e a unica do
+    modelo (spec 078).
     """
     unica: Capacidade | None = None
     if capacidade is None:
@@ -1363,7 +1566,7 @@ def _etapa_apos_filtros(
             itens,
             capacidade,
             aviso,
-            unica=unica is not None,
+            unica=unica is not None and not ha_outra,
             nao_tem=nao_tem,
             condicao_unica=next(iter(condicoes))
             if len(condicoes) == 1 and not condicao_dita

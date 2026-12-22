@@ -123,9 +123,11 @@ async def test_so_cor_recusada() -> None:
 
 
 async def test_so_cor_recusada_na_capacidade_pedida() -> None:
+    """Sobrando mais de uma capacidade (com uma so, a consulta segue para ela: spec 078)."""
     itens = [
         item("P128", "iPhone 15", 128, "Black", 4199),
         item("R256", "iPhone 15", 256, "Pink", 4999),
+        item("R512", "iPhone 15", 512, "Pink", 5999),
     ]
     amb = await criar_ambiente(itens)
     r = await _consultar(amb, {"capacidade": "128GB"}, RECUSOU_PRETO)

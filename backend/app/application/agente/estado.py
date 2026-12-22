@@ -52,6 +52,7 @@ def _capacidade_perguntada_de_dict(dados: dict[str, Any] | None) -> CapacidadePe
         pedida_gb=dados.get("pedida_gb"),
         fora=fora,
         recusada=bool(dados.get("recusada", False)),
+        oferecido=dados.get("oferecido"),
     )
 
 
@@ -60,11 +61,19 @@ def pergunta_do_modelo(p: CapacidadePerguntada, modelo: ModeloAparelho) -> bool:
     return p.modelo.casefold() == modelo.nome.casefold()
 
 
+def quer_a_que_nao_ha(p: CapacidadePerguntada, interesse: InteresseInformado) -> bool:
+    """A ficha guarda a capacidade que o cliente pediu na recusa e o modelo perguntado nao tem (a IA
+    a registrou): a pergunta segue no ar (spec 078)."""
+    return (
+        p.recusada and interesse.capacidade is not None and int(interesse.capacidade) == p.pedida_gb
+    )
+
+
 def _em_aberto(p: CapacidadePerguntada, interesse: InteresseInformado) -> bool:
     """A capacidade nao entrou na ficha (nem pelo item confirmado, nem pelo "tanto faz") e o
     modelo e o mesmo."""
     return (
-        interesse.capacidade is None
+        (interesse.capacidade is None or quer_a_que_nao_ha(p, interesse))
         and interesse.sku_estoque_confirmado is None
         and CampoPreferencia.CAPACIDADE not in interesse.sem_preferencia
         and (interesse.modelo is None or pergunta_do_modelo(p, interesse.modelo))
