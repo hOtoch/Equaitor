@@ -2416,6 +2416,11 @@ export interface components {
             /** Eventos */
             eventos: components["schemas"]["EventoLeadSchema"][];
             /**
+             * Fatos Cliente
+             * @description O que o cliente contou sobre si.
+             */
+            fatos_cliente?: components["schemas"]["FatoClienteLeadSchema"][];
+            /**
              * Ficha
              * @description Ficha de qualificacao (JSON do dominio).
              */
@@ -2936,6 +2941,19 @@ export interface components {
              * @enum {string}
              */
             tipo: "caso_pendente" | "caso_sem_revisao" | "concordancia_baixa" | "sem_rodada";
+        };
+        /**
+         * FatoClienteLeadSchema
+         * @description Algo que o cliente contou sobre si, com as palavras dele.
+         */
+        FatoClienteLeadSchema: {
+            /** Texto */
+            texto: string;
+            /**
+             * Tipo
+             * @description para_quem, motivo, ocasiao ou preferencia.
+             */
+            tipo: string;
         };
         /** FerramentaRastroSchema */
         FerramentaRastroSchema: {

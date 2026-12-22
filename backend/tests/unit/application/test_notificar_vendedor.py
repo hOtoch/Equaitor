@@ -556,29 +556,19 @@ def test_aviso_sem_retirada_continua_como_antes() -> None:
     assert "- Cliente vai à loja em 25/11/2026" in _mensagem(resumo_rico(acordo=_acordo()))
 
 
-def test_aviso_ao_vendedor_mostra_orcamento_e_uso() -> None:
-    """#109: o vendedor recebe no WhatsApp o perfil de compra que o painel ja mostra."""
-    texto = montar_mensagem_vendedor(
-        lead_id=uuid4(),
-        lead_nome="Paula",
-        lead_telefone="5511999990000",
-        canal=Canal.WHATSAPP,
-        resumo=resumo_completo(orcamento_max=D("2500"), uso="fotos"),
-        url_painel=PAINEL,
-    )
-    assert "Orçamento: até R$ 2.500 · Usa para: fotos" in texto
+def test_aviso_ao_vendedor_mostra_o_sobre_o_cliente() -> None:
+    """#109 e spec 075: fatos, uso e orcamento chegam ao WhatsApp do vendedor, uma vez so."""
+    linhas = ["- Para quem: pra minha filha", "- Uso: fotos", "- Orçamento: até R$ 2.500,00"]
+    texto = _mensagem(resumo_completo(orcamento_max=D("2500"), uso="fotos", sobre_o_cliente=linhas))
+    assert "Sobre o cliente:\n" + "\n".join(linhas) + "\n" in texto
+    assert texto.count("fotos") == 1 and texto.count("2.500") == 1
+    assert "Usa para" not in texto
 
 
-def test_aviso_sem_orcamento_nem_uso_nao_tem_a_linha() -> None:
-    texto = montar_mensagem_vendedor(
-        lead_id=uuid4(),
-        lead_nome="Paula",
-        lead_telefone="5511999990000",
-        canal=Canal.WHATSAPP,
-        resumo=resumo_completo(),
-        url_painel=PAINEL,
-    )
-    assert "Orçamento" not in texto and "Usa para" not in texto
+def test_aviso_sem_linhas_nao_tem_o_sobre_o_cliente() -> None:
+    texto = _mensagem(resumo_completo())
+    assert "Sobre o cliente" not in texto
+    assert "Orçamento" not in texto and "Uso" not in texto
 
 
 async def test_handoff_do_simulador_nao_distribui_nem_avisa() -> None:

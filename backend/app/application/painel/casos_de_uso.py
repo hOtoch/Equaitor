@@ -10,7 +10,11 @@ from typing import Any
 from uuid import UUID
 
 from app.application.agente.acordo import quando_da_retirada, resumo_retirada
-from app.application.agente.estado import EstadoAtendimento, aparelho_desejado
+from app.application.agente.estado import (
+    EstadoAtendimento,
+    aparelho_desejado,
+    fatos_do_estado,
+)
 from app.application.auth.modelos import Solicitante
 from app.application.canal import Canal, CanalPort, MensagemSaida, TipoMensagem
 from app.application.config.modelos import ErroCampo, ErrosDeValidacao
@@ -116,6 +120,13 @@ class IndicacaoLead:
 
 
 @dataclass(frozen=True, slots=True)
+class FatoClienteLead:
+    tipo: str
+    """`para_quem`, `motivo`, `ocasiao` ou `preferencia`."""
+    texto: str
+
+
+@dataclass(frozen=True, slots=True)
 class DetalheLead:
     card: CardLead
     ficha: dict[str, Any]
@@ -141,6 +152,8 @@ class DetalheLead:
     motivo_retorno: str | None = None
     decisor: str | None = None
     indicacoes: list[IndicacaoLead] = field(default_factory=list)
+    fatos_cliente: list[FatoClienteLead] = field(default_factory=list)
+    """O que o cliente contou sobre si (spec 075); so leitura, nao decide nada."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +251,10 @@ def indicacoes_de(estado: EstadoAtendimento) -> list[IndicacaoLead]:
         if nome or telefone:
             indicacoes.append(IndicacaoLead(nome=nome, telefone=telefone))
     return indicacoes
+
+
+def fatos_cliente_de(estado: EstadoAtendimento) -> list[FatoClienteLead]:
+    return [FatoClienteLead(tipo=f.tipo.value, texto=f.texto) for f in fatos_do_estado(estado)]
 
 
 def _agora() -> datetime:
@@ -437,6 +454,7 @@ class CasosPainel:
             motivo_retorno=estado.motivo_retorno,
             decisor=estado.decisor,
             indicacoes=indicacoes_de(estado),
+            fatos_cliente=fatos_cliente_de(estado),
         )
 
     async def mover_etapa(

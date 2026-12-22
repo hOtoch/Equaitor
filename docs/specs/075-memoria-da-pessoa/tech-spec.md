@@ -64,7 +64,7 @@ def linhas_sobre_o_cliente(fatos, uso: str | None, orcamento_max: Dinheiro | Non
 - **Bloco no estado (T2).** `mensagem_estado` ganha "Sobre o cliente:" logo depois de "O que já sabemos", só quando `linhas_sobre_o_cliente` não está vazio.
 - **Fora da conversa (T3).**
   - `ResumoHandoff.sobre_o_cliente: list[str]`, com as mesmas linhas, e o texto ao vendedor com o trecho "Sobre o cliente".
-  - O contexto do redator do follow-up ganha o bloco "SOBRE O CLIENTE".
+  - O contexto do redator do follow-up ganha o bloco "SOBRE O CLIENTE", sem a linha do orçamento: o follow-up não cita valor, e `texto_tem_valor` descartaria o texto.
   - `DetalheLead.fatos_cliente: list[FatoClienteLead(tipo, texto)]` e o schema `FatoClienteLeadSchema`.
 
 ## Dados e migrations
@@ -110,4 +110,5 @@ Nenhuma. `fatos_cliente` fica em `fichas.dados`, e estado antigo vale "sem fatos
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial |
+| 2026-12-21 | Follow-up sem a linha do orçamento no "SOBRE O CLIENTE" (integração da T3)|
 | 2026-12-21 | Teste de conversa da T2 (`@pytest.mark.conversa`), exigido pelo fluxo da spec 074 |

@@ -23,6 +23,7 @@ from app.application.agente.emoji_saida import (
     perfil_proibe_emoji,
     sem_emoji_se_proibido,
 )
+from app.application.agente.estado import EstadoAtendimento, fatos_do_estado
 from app.application.agente.prompt import montar_sistema, resumo_do_que_sabemos
 from app.application.agente.regras_equipe import LeitorRegrasEquipe, ler_regras
 from app.application.agente.repositorio import RepositorioAtendimento
@@ -60,6 +61,7 @@ from app.domain.followup import (
     texto_tem_valor,
 )
 from app.domain.kanban import Etapa
+from app.domain.memoria import linhas_sobre_o_cliente
 from app.domain.perfil_atendimento import PerfilAtendimento
 
 log = logging.getLogger(__name__)
@@ -329,6 +331,17 @@ def _texto_das_mensagens(historico: list[MensagemLLM]) -> list[str]:
     return linhas[-_ULTIMAS_MENSAGENS:]
 
 
+def _sobre_o_cliente(estado: EstadoAtendimento) -> list[str]:
+    """O bloco "SOBRE O CLIENTE" do contexto (spec 075); vazio sem fatos nem uso.
+
+    Sem o orcamento: o follow-up nao cita valor (`texto_tem_valor` descartaria o texto).
+    """
+    linhas = linhas_sobre_o_cliente(fatos_do_estado(estado), estado.ficha.uso, None)
+    if not linhas:
+        return []
+    return ["", "SOBRE O CLIENTE (só para você, não repita em lista):", *linhas]
+
+
 class RedatorFollowupLLM:
     """Redige o follow-up com o `LLMPort` (sem ferramentas: so texto)."""
 
@@ -387,6 +400,7 @@ class RedatorFollowupLLM:
         partes = [
             "O QUE JÁ SABEMOS DO CLIENTE (só para você, não repita em lista):",
             *(f"- {i}" for i in resumo_do_que_sabemos(estado.ficha)),
+            *_sobre_o_cliente(estado),
             "",
             "ÚLTIMAS MENSAGENS:",
             *(_texto_das_mensagens(historico) or ["(sem histórico)"]),

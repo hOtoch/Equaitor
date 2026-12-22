@@ -36,6 +36,7 @@ from app.application.agente.estado import (
     EstadoAtendimento,
     aparelho_desejado,
     descrever_troca,
+    fatos_do_estado,
     fatos_do_lead,
 )
 from app.application.agente.prompt import ROTULOS_PENDENCIA, descrever_pagamento
@@ -56,6 +57,7 @@ from app.application.painel.portas import (
 from app.application.painel.publicador import PublicadorPainel, publicar_sem_falhar
 from app.domain.ficha import pendencias
 from app.domain.kanban import Etapa, calcular_etapa
+from app.domain.memoria import linhas_sobre_o_cliente
 from app.domain.metricas import (
     MOTIVO_MIDIA_NAO_SUPORTADA,
     MOTIVO_NEGOCIACAO,
@@ -264,6 +266,8 @@ class ResumoHandoff:
     """True quando o vendedor foi avisado mas a conversa segue com a IA (dono nao mudou)."""
     brindes_pedidos: list[str] = field(default_factory=list)
     """Brindes que o cliente pediu (anotados pela IA, que nao os promete); o vendedor decide."""
+    sobre_o_cliente: list[str] = field(default_factory=list)
+    """Linhas do "Sobre o cliente" (spec 075): o que ele contou, uso e orcamento. So informa."""
 
     @property
     def perfil_de_compra(self) -> str | None:
@@ -302,6 +306,7 @@ class ResumoHandoff:
             "uso": self.uso,
             "conversa_com_ia": self.conversa_com_ia,
             "brindes_pedidos": list(self.brindes_pedidos),
+            "sobre_o_cliente": list(self.sobre_o_cliente),
         }
 
     @classmethod
@@ -333,6 +338,7 @@ class ResumoHandoff:
             uso=dados.get("uso"),
             conversa_com_ia=bool(dados.get("conversa_com_ia", False)),
             brindes_pedidos=[str(b) for b in dados.get("brindes_pedidos") or []],
+            sobre_o_cliente=[str(x) for x in dados.get("sobre_o_cliente") or []],
         )
 
 
@@ -630,6 +636,9 @@ def montar_resumo_estruturado(
         uso=ficha.uso,
         conversa_com_ia=conversa_com_ia,
         brindes_pedidos=list(estado.brindes_pedidos),
+        sobre_o_cliente=linhas_sobre_o_cliente(
+            fatos_do_estado(estado), ficha.uso, ficha.orcamento_max
+        ),
     )
 
 
