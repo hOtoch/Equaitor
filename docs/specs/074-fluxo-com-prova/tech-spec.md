@@ -70,7 +70,8 @@ class Decisao:
     motivo: str = ""
 
 class ConsultaPR(Protocol):
-    def situacao(self, pr: str | None, cwd: Path) -> SituacaoPR: ...   # veredito, commit revisado, HEAD, checks
+    def situacao(self, pr: str | None, cwd: Path) -> SituacaoPR: ...   # veredito, commit revisado, HEAD, checks, mesmo_codigo
+    def workflow_da_execucao(self, execucao: str, cwd: Path, job: bool = False) -> str: ...   # o `gh run rerun` é do CD?
 
 def decidir(comando: str, cwd: Path, consulta: ConsultaPR) -> Decisao: ...
 ```
@@ -83,15 +84,17 @@ def decidir(comando: str, cwd: Path, consulta: ConsultaPR) -> Decisao: ...
 | `gh pr merge --auto` ou `--admin`; merge por `gh api`; ferramenta de auto-merge do app | bloquear |
 | qualquer outro | liberar |
 
-- O comando é separado por `shlex` em `;`, `&&`, `||`, `|` e quebra de linha, e o interior de `bash -c` também é lido. Texto entre aspas (mensagem de commit, `grep`) e heredoc não contam.
-- **Aprovação válida:** a última review que começa com `VEREDITO:` é `APROVADO`, e o `git patch-id --stable` do PR no commit revisado é igual ao do HEAD, ignorando `docs/`, `CLAUDE.md`, `context.md` e `.claude/agent-memory/`. Cobre rebase e commit de documentação. Commit revisado que não dá para buscar → bloquear.
+- O comando é separado em `;`, `&&`, `||`, `|` e quebra de linha por um leitor próprio (o `shlex` perde a quebra de linha depois de comentário e não conhece heredoc), e o interior de `bash -c`, `$(...)` e crases também é lido. Texto entre aspas (mensagem de commit, `grep`) e heredoc não contam.
+- **Aprovação válida:** a última review que começa com `VEREDITO:` é `APROVADO`, e o `git diff` do PR no commit revisado é igual ao do HEAD, sem contar a posição dos trechos (o `git patch-id` ignora espaços, e indentação de Python é código), ignorando `docs/`, `CLAUDE.md`, `context.md` e `.claude/agent-memory/`. Cobre rebase e commit de documentação. Commit revisado que não dá para buscar → bloquear.
 - **CI verde:** nenhum check pendente ou vermelho e ao menos um verde; `skipping` conta como verde.
+- **Mais rígido que a tabela:** `gh workflow run` sem nome, com número ou com variável, `gh run rerun` sem número e `git push` junto de `gh pr merge` no mesmo comando também são bloqueados. `gh pr merge --help` e `--disable-auto` são liberados.
+- O `settings.json` só chama o script se ele existir: numa branch sem o arquivo, o `python3` sairia com código 2 e travaria todos os comandos.
 - Matcher: Bash, Monitor, o terminal do app e o auto-merge do app.
 
 ### `retro.py`
 ```python
 def registrar(tabela: str, pr: int, tipos: Sequence[str]) -> tuple[str, list[str]]: ...  # nova tabela, tipos que pedem tarefa
-# CLI: retro.py registrar --pr N [--tipo slug]... | retro.py tarefa --tipo slug --chave EQ-<k>
+# CLI: retro.py registrar --pr N [--tipo slug[=descrição]]... | retro.py tarefa --tipo slug --chave EQ-<k>
 ```
 `docs/retro.md` tem uma linha por tipo: slug, descrição, PRs, situação (`observando`, `tarefa EQ-<k>` ou `checagem <onde>`). Duas ocorrências são dois PRs diferentes. O script só diz que falta a tarefa; quem cria no Jira é o orquestrador.
 
@@ -127,11 +130,11 @@ Nenhum teste usa rede.
 | T1 | Conferência da prova no PR e marcador `conversa` | 1 | — | `backend/scripts/{prova_pr,mudancas}.py`, `.github/workflows/prova.yml`, `backend/pyproject.toml`, `backend/tests/conftest.py`, `tests/unit/{test_prova_pr,test_marcador_conversa,test_workflow_prova,test_mudancas}.py`, marca em `tests/unit/application/agente/test_conversa_*.py` | EQ-566 |
 | T2 | Travas do Claude Code | 1 | — | `.claude/hooks/travas.py`, `.claude/settings.json`, `tests/unit/{test_travas,test_travas_patch}.py` | EQ-567 |
 | T3 | Prints e retro | 1 | — | `backend/scripts/{evidencias,retro}.py`, `docs/retro.md`, `tests/unit/{test_evidencias,test_retro}.py` | EQ-568 |
-| T4 | Skills, agentes e regras no fluxo novo | 2 | T1, T2, T3 | `.claude/skills/**`, `.claude/agents/{operario,revisor}.md`, `CLAUDE.md`, `tests/unit/test_instrucoes_agentes.py` | EQ-569 |
+| T4 | Skills, agentes e regras no fluxo novo | 2 | T1, T2, T3 | `.claude/skills/**`, `.claude/agents/{operario,revisor}.md`, `CLAUDE.md`, `backend/scripts/mudancas.py`, `tests/unit/{test_instrucoes_agentes,test_mudancas}.py` | EQ-569 |
 
 **Arquivos compartilhados e dono por onda:** `pyproject.toml`: T1 (só o marcador; sem `uv.lock`) · migrations, `openapi.json` e cliente TS: ninguém.
 
-O T1 também inclui `.claude/hooks/`, `.claude/settings.json` e `prova.yml` nos caminhos do job Backend, para os testes deles rodarem no CI.
+O T1 também inclui `.claude/hooks/`, `.claude/settings.json`, `prova.yml` e `docs/retro.md` nos caminhos do job Backend, para os testes deles rodarem no CI. O T4 faz o mesmo com os `.md` de `.claude/skills/` e `.claude/agents/` e com o `CLAUDE.md`, lidos pelo `test_instrucoes_agentes.py`.
 
 O T4 põe no fluxo: teste de conversa no operário e nos modelos da `/nova-task`; conferência no navegador e prints antes do `gh pr create`; seção `## Prova` no corpo; `/revisar` conferindo os "não se aplica"; retro depois do veredito final, num commit `docs(retro)`; troca de `evals.roteiro` por `evals.passo` e do texto sobre o merge publicar.
 
@@ -152,3 +155,4 @@ O T4 põe no fluxo: teste de conversa no operário e nos modelos da `/nova-task`
 |---|---|
 | 2026-12-21 | Rascunho inicial |
 | 2026-12-21 | Tech-spec aprovada pelo dono |
+| 2026-12-21 | Desvios da onda 1: leitor próprio no lugar do `shlex`, `git diff` no lugar do `git patch-id`, bloqueios mais rígidos, `retro.py` com descrição opcional; T4 também liga o job Backend para skills, agentes e `CLAUDE.md` |
