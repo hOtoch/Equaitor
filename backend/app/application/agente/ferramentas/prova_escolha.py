@@ -2,8 +2,9 @@
 
 Mesmo padrao do `_com_prova` do `registrar_compra`. Caso real de 2026-12-19: a IA gravou e confirmou
 aparelhos, cores e condicoes que o cliente nao escolheu ("qual dos 2 e melhor?" virou o iPhone 15
-preto). Cada valor so e gravado se: a fala cita; e igual ao da ficha (do mesmo modelo); ou vem do
-aparelho oferecido que o cliente escolheu (`domain/escolha.ler_escolha`). O que fica sem prova volta
+preto). Cada valor so e gravado se: a fala cita; e igual ao da ficha (do mesmo modelo); vem do
+aparelho oferecido que o cliente escolheu (`domain/escolha.ler_escolha`); ou e o valor unico que a
+IA perguntou e o cliente aceitou (`domain/aceite_da_pergunta`, spec 076). O que fica sem prova volta
 em `nao_registrado`, com a instrucao de nao presumir. Fala `None` (fora da conversa: eval, testes
 antigos, chamada interna) deixa tudo passar, como o `_com_prova`.
 """
@@ -16,6 +17,7 @@ from dataclasses import dataclass
 from app.application.agente.aceite import parece_aceite
 from app.application.agente.contexto import ContextoFerramentas
 from app.application.agente.estado import EstadoAtendimento
+from app.domain.aceite_da_pergunta import ValoresAceitos, valores_aceitos
 from app.domain.catalogo import chave_cor
 from app.domain.cores import cores_da_fala
 from app.domain.escolha import (
@@ -101,9 +103,10 @@ def provar_interesse(
     estado: EstadoAtendimento,
     ctx: ContextoFerramentas,
 ) -> Provado:
-    """Cada valor passa se a fala cita, se e igual ao da ficha (do mesmo modelo) ou se vem do
-    oferecido que o cliente escolheu e e igual ao dele. Valor que a IA nao mandou (`None`) fica
-    `None` sem aviso."""
+    """Cada valor passa se a fala cita, se e igual ao da ficha (do mesmo modelo), se vem do
+    oferecido que o cliente escolheu e e igual ao dele ou, com o modelo da ficha, se e o valor que o
+    cliente aceitou na pergunta da IA (o modelo nao tem essa prova). Valor que a IA nao mandou
+    (`None`) fica `None` sem aviso."""
     fala = ctx.fala_do_cliente
     if fala is None:
         return Provado(modelo, capacidade, condicao, cor, ())
@@ -112,6 +115,9 @@ def provar_interesse(
     escolhido = escolha.oferecido if isinstance(escolha, Escolheu) else None
     base = modelo or ficha.modelo
     mesmo_modelo_da_ficha = ficha.modelo is None or modelo is None or modelo == ficha.modelo
+    aceitos = ValoresAceitos()
+    if ficha.modelo is not None and base == ficha.modelo:
+        aceitos = valores_aceitos(fala, estado.ultima_resposta_ia, ficha.modelo.nome)
 
     def da_ficha(novo: object, atual: object) -> bool:
         return mesmo_modelo_da_ficha and atual is not None and novo == atual
@@ -135,16 +141,19 @@ def provar_interesse(
             and escolhido.cor is not None
             and chave_cor(cor, base) == chave_cor(escolhido.cor, base)
         )
+        or (aceitos.cor is not None and chave_cor(cor, base) == chave_cor(aceitos.cor, base))
     )
     capacidade_ok = capacidade is None or (
         da_ficha(capacidade, ficha.capacidade)
         or _capacidade_citada(fala, capacidade)
         or (escolhido is not None and escolhido.capacidade_gb == int(capacidade))
+        or int(capacidade) == aceitos.capacidade_gb
     )
     condicao_ok = condicao is None or (
         da_ficha(condicao, ficha.condicao)
         or _condicao_citada(fala, condicao)
         or (escolhido is not None and escolhido.condicao is condicao)
+        or condicao is aceitos.condicao
     )
     sem[ROTULO_MODELO] = not modelo_ok
     sem[ROTULO_COR] = not cor_ok

@@ -204,6 +204,43 @@ def test_sem_fala_e_sem_prova_do_modelo_parecido() -> None:
     assert p.modelo == m16
 
 
+def _so_temos_256() -> EstadoAtendimento:
+    """A IA perguntou de um valor so (caso real de 2026-12-22); a capacidade da ficha esta vazia."""
+    return EstadoAtendimento(
+        ficha=Ficha.vazia().com_interesse(modelo=M16E),
+        ultima_resposta_ia=(
+            "Não, desse modelo só temos *256GB* preto. Essa capacidade serve para o presente?"
+        ),
+    )
+
+
+def test_valor_aceito_na_pergunta_da_ia_passa() -> None:
+    """Spec 076: "serve" a pergunta de um valor so prova a capacidade e a cor perguntadas."""
+    p = provar_interesse(M16E, Capacidade(256), None, "Black", _so_temos_256(), _ctx("serve"))
+    assert (p.modelo, p.capacidade, p.cor) == (M16E, Capacidade(256), "Black")
+    assert p.nao_registrado == ()
+
+
+def test_valor_diferente_do_perguntado_nao_passa() -> None:
+    p = provar_interesse(M16E, Capacidade(128), None, "White", _so_temos_256(), _ctx("serve"))
+    assert (p.capacidade, p.cor) == (None, None)
+    assert p.nao_registrado == ("cor", "capacidade")
+
+
+def test_valor_aceito_nao_vale_para_outro_modelo() -> None:
+    p = provar_interesse(M15, Capacidade(256), None, None, _so_temos_256(), _ctx("serve"))
+    assert (p.modelo, p.capacidade) == (None, None)
+    assert p.nao_registrado == ("modelo", "capacidade")
+
+
+def test_item_do_valor_aceito_na_pergunta_da_ia() -> None:
+    """`provar_item` herda a regra, porque chama `provar_interesse`."""
+    item = _item("IP16E-256-PRE", "iPhone 16e", 256, "Preto")
+    outro = _item("IP16E-128-PRE", "iPhone 16e", 128, "Preto")
+    assert provar_item(item, _so_temos_256(), _ctx("serve"), [item, outro])
+    assert not provar_item(outro, _so_temos_256(), _ctx("serve"), [item, outro])
+
+
 # --- provar_item ------------------------------------------------------------------------------
 
 
