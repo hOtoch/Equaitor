@@ -36,7 +36,7 @@ A IA guarda os fatos que o cliente conta sobre si, com as palavras dele, e os us
 3. **Assuntos sensíveis.** Saúde, situação financeira pessoal, crise na família, religião, política e documentos não são anotados, mesmo que o cliente conte. A IA pode responder com empatia na hora, mas não registra.
 4. **Bloco "Sobre o cliente".** A cada turno, a IA vê no estado os fatos anotados, mais o uso e o orçamento que o sistema já guarda.
 5. **Retomar com naturalidade.** A IA retoma esses fatos sempre que couber, ligando-os ao que está dizendo ("pra fotos dos netos, a câmera dele é ótima"). A regra de não papaguear continua: nada de "você disse que..." ou "então a compra é para...".
-6. **Correção.** Se o cliente corrigir ("na verdade é pra mim"), o fato antigo do mesmo tipo é trocado pelo novo.
+6. **Correção.** Se o cliente corrigir ("na verdade é pra mim"), o fato antigo do mesmo tipo é trocado pelo novo. Vale para "para quem" e "ocasião", que têm um só valor; motivo e preferência acumulam até 3 cada (o cliente pode ter mais de um), e um novo empurra o mais antigo do tipo, como decidido na tech-spec.
 7. **Fora da conversa.** Os fatos aparecem:
    - no aviso ao vendedor (WhatsApp), num trecho "Sobre o cliente";
    - no detalhe do lead no painel, num quadro "Sobre o cliente";
@@ -87,3 +87,4 @@ A IA guarda os fatos que o cliente conta sobre si, com as palavras dele, e os us
 | Data | Mudança |
 |---|---|
 | 2026-12-21 | Rascunho inicial, com as respostas do dono: os quatro tipos de fato; conversa, aviso ao vendedor, painel e follow-up; só o que o cliente disse; sem assuntos sensíveis; retomar sempre que couber, sem papaguear |
+| 2026-12-22 | Regra 6 explicita que motivo e preferência acumulam até 3 (como a tech-spec aprovada); três furos do filtro sensível fechados na integração |

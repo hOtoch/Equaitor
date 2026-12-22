@@ -91,10 +91,12 @@ _SENSIVEL = tuple(
         # saude, doenca, internacao e remedio
         r"saude|doen(?:te|tes|ca|cas)|adoec\w+|intern(?:ad[oa]|acao|ou|aram)|hospital\w*|uti"
         r"|remedios?|medicament\w+|cirurgia\w*|cancer|quimioterapia|radioterapia|diabet\w+"
-        r"|depress\w+|ansiedade|autis\w+|alzheimer|parkinson|avc|infarto|gravid\w+|deficien\w+",
+        r"|depress\w+|ansiedade|autis\w+|alzheimer|parkinson|avc|infarto|gravid\w+|deficien\w+"
+        r"|asma|bronquite|epilep\w+|hiv|aids|acamad[oa]|(?:em|fazendo|faz) tratamento",
         # desemprego, divida e falencia
         r"desemprego|desempregad[oa]|demitid[oa]|demissao|me mandaram embora"
-        r"|perdi (?:o |meu )?(?:emprego|trabalho)|dividas?|endividad[oa]|emprestimo"
+        r"|perd(?:i|eu|emos|eram) (?:o |meu |seu |nosso )?(?:emprego|trabalho)"
+        r"|dividas?|endividad[oa]|emprestimo"
         r"|nome (?:ta |esta )?(?:sujo|no spc|no serasa)|serasa|spc|negativad[oa]"
         r"|fal(?:encia|iu|ido|ida|indo)|sem (?:dinheiro|grana)"
         r"|apertad[oa] (?:de (?:grana|dinheiro)|financeiramente)|contas? atrasadas?",
