@@ -309,18 +309,10 @@ def mensagem_fechamento(
     return "\n\n".join(paragrafos)
 
 
-def ficha_confirmacao(
-    estado: EstadoAtendimento,
-    proposta: Mapping[str, Any],
-    *,
-    desconto_conseguido: str | None = None,
-) -> str:
-    """A ficha que o cliente confere ANTES de fechar: aparelho, troca e valor final.
-
-    Montada pelo codigo, no mesmo estilo de `mensagem_fechamento`: so a forma de pagamento
-    escolhida (nunca as alternativas) e nenhum valor fora da proposta. O tamanho do desconto nao
-    entra no texto (spec 077): por isso `desconto_conseguido` e recebido e nao e usado.
-    """
+def _visao_da_proposta(
+    estado: EstadoAtendimento, proposta: Mapping[str, Any]
+) -> tuple[dict[str, Any], TipoPagamento]:
+    """A proposta no formato que `_valores` le (o mesmo do acordo) e a forma de pagamento dela."""
     ficha = estado.ficha
     tipo = ficha.pagamento.tipo
     assert tipo is not None, "ficha completa tem forma de pagamento"
@@ -334,12 +326,30 @@ def ficha_confirmacao(
             "bandeira": None if ficha.pagamento.bandeira is None else ficha.pagamento.bandeira.value
         },
     }
+    return visao, tipo
+
+
+def texto_da_oferta(estado: EstadoAtendimento, proposta: Mapping[str, Any]) -> str:
+    """O valor na forma escolhida, antes da ficha (spec 077): o usado na troca e o valor final, no
+    mesmo texto da ficha e sem pergunta (a do turno e do objetivo)."""
+    visao, tipo = _visao_da_proposta(estado, proposta)
+    return f"{_valores(visao, tipo, destaque=True)}."
+
+
+def ficha_confirmacao(estado: EstadoAtendimento, proposta: Mapping[str, Any]) -> str:
+    """A ficha que o cliente confere ANTES de fechar: aparelho, troca e valor final.
+
+    Montada pelo codigo, no mesmo estilo de `mensagem_fechamento`: so a forma de pagamento
+    escolhida (nunca as alternativas) e nenhum valor fora da proposta. O tamanho do desconto nao
+    entra no texto (spec 077).
+    """
+    visao, tipo = _visao_da_proposta(estado, proposta)
     paragrafos = [
         f"Confere {_seu_pedido(estado.tratamento)}:",
         f"{_aparelho(visao)}.",
         _valores(visao, tipo, destaque=True),
     ]
-    data = ficha.data_prevista_compra
+    data = estado.ficha.data_prevista_compra
     if data is not None:
         paragrafos.append(f"Data prevista da compra: {data.strftime('%d/%m/%Y')}")
     garantia = proposta.get("garantia")

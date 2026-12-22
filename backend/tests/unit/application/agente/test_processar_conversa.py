@@ -465,7 +465,9 @@ async def test_acordo_fechado_avisa_o_vendedor_sem_transferir_e_a_ia_segue() -> 
             RespostaRoteirizada(chamadas=[chamada("t3", "registrar_usado", USADO_EXEMPLO)]),
             RespostaRoteirizada(chamadas=[chamada("t4", "registrar_compra", COMPRA_HOJE_12X)]),
             RespostaRoteirizada(chamadas=[chamada("t5", "calcular_proposta")]),
-            texto("Aqui está a proposta. Pré-avaliação, valor final confirmado na loja."),
+            texto("Pré-avaliação, confirmada na loja. Vamos prosseguir com essa oferta?"),
+            RespostaRoteirizada(chamadas=[chamada("t5b", "calcular_proposta")]),
+            texto("ficha enviada pelo sistema"),
             # turno 2: o cliente aceita a ficha e a IA pergunta o dia e o horario da retirada
             RespostaRoteirizada(chamadas=[chamada("t6", "confirmar_pedido")]),
             texto("Perfeito! Qual dia e horário fica bom para você retirar na loja?"),
@@ -499,20 +501,22 @@ async def test_acordo_fechado_avisa_o_vendedor_sem_transferir_e_a_ia_segue() -> 
         "quero o iphone 16 preto de 128, tenho um 13 pra troca "
         f"({DETALHES_DO_USADO}), 12x no master, compro hoje"
     )
-    # o codigo manda a ficha de confirmacao, nao o texto do modelo
     assert len(c.canal.textos) == 1
-    assert c.canal.textos[0].startswith("Confere seu pedido:")
+    assert c.canal.textos[0].endswith("Vamos prosseguir com essa oferta?")
+    await c.turno("sim")
+    # o codigo manda a ficha de confirmacao, nao o texto do modelo
+    assert c.canal.textos[1].startswith("Confere seu pedido:")
     assert not (await c.atendimento.obter(c.loja_id, c.lead_id)).handoff_solicitado
 
     await c.turno("fechado, pode ser assim!")
-    assert "retirar na loja" in c.canal.textos[1]
+    assert "retirar na loja" in c.canal.textos[2]
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.pedido_confirmado and estado.acordo is None and not estado.handoff_solicitado
 
     await c.turno("sábado às 10h")
 
-    assert len(c.canal.textos) == 3
-    resposta = c.canal.textos[2]
+    assert len(c.canal.textos) == 4
+    resposta = c.canal.textos[3]
     # o codigo manda a mensagem de fechamento pronta, nao o texto do modelo
     assert not resposta.startswith("Fechado! Te esperamos")
     assert "\n\n📍 Rua das Palmeiras, 123" in resposta
@@ -600,6 +604,8 @@ async def test_estado_do_turno_lembra_de_fechar_o_acordo_depois_da_proposta() ->
                     chamada("t5", "calcular_proposta"),
                 ]
             ),
+            texto("Vamos prosseguir com essa oferta?"),
+            RespostaRoteirizada(chamadas=[chamada("t6", "calcular_proposta")]),
             texto("Proposta enviada."),
             texto("ok"),
         ]
@@ -608,7 +614,8 @@ async def test_estado_do_turno_lembra_de_fechar_o_acordo_depois_da_proposta() ->
         "quero o 16 preto de 128, tenho um 16 pra dar na troca "
         f"({DETALHES_DO_USADO}), compro hoje em 12x no mastercard"
     )
-    await c.turno("pode ser")
+    await c.turno("pode ser")  # o aceite da oferta traz a ficha
+    await c.turno("ok")
     ultima = c.llm.chamadas[-1].mensagens
     estados = [
         b.texto

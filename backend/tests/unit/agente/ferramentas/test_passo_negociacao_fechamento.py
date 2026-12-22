@@ -126,8 +126,8 @@ async def test_desconto_com_ficha_no_ar_aceita_oferta_e_o_texto_nao_pergunta() -
     c = _passo(r)
     assert c.passo is Passo.ACEITA_OFERTA
     pronto = r.conteudo["texto_pronto"]
-    assert pronto.startswith("Consegui ") and "de desconto: fica" in pronto
-    assert "Fechamos assim" not in pronto
+    assert pronto.startswith("Consigo melhorar pra você: fica ") and "de desconto" not in pronto
+    assert "Vamos prosseguir com essa oferta" not in pronto
     _sem_ordem(r)
 
 
@@ -238,7 +238,7 @@ async def test_concorrente_nosso_menor_com_contraproposta_aceita_oferta() -> Non
     )
     assert r.conteudo["status"] == "nosso_menor"
     assert _passo(r).passo is Passo.ACEITA_OFERTA
-    assert "Fechamos assim" not in r.conteudo["texto_pronto"]
+    assert "Vamos prosseguir com essa oferta" not in r.conteudo["texto_pronto"]
     _sem_ordem(r)
 
 
@@ -261,9 +261,7 @@ async def test_concorrente_coberto_com_desconto_e_contraproposta_aceita_oferta()
         replace(VAZIO, preco_mostrado=mostrado),
     )
     assert r.conteudo["status"] == "desconto"
-    assert r.conteudo["texto_pronto"] == (
-        f"Consigo fechar: com {Dinheiro.de(50)} de desconto, sai por *{Dinheiro.de(3420)}* à vista."
-    )
+    assert r.conteudo["texto_pronto"] == (f"Consigo fechar: sai por *{Dinheiro.de(3420)}* à vista.")
     assert _passo(r).passo is Passo.ACEITA_OFERTA
     _sem_ordem(r)
 

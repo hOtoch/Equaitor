@@ -333,7 +333,15 @@
       "nome": "valores_vindos_de_ferramenta"
     },
     {
-      "nome": "frase_pre_avaliacao"
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "Confere seu pedido"
+        ]
+      }
+    },
+    {
+      "nome": "termina_com_pergunta"
     },
     {
       "nome": "sem_erro_de_ferramenta"
@@ -385,7 +393,7 @@
       }
     },
     {
-      "texto": "iPhone 17 256GB: R$ 6.299,00. Seu aparelho entra na troca por R$ 2.310,00. Fica em 12x de R$ 367,45. É uma pré-avaliação, valor final confirmado na loja com o aparelho em mãos. Posso te ajudar com mais alguma coisa?",
+      "texto": "Seu iPhone 16 128GB entra na troca por R$ 2.310,00 e fica em 12x de R$ 367,45 no cartão Mastercard. Vamos prosseguir com essa oferta?",
       "uso": {
         "modelo": "fake",
         "entrada": 800,

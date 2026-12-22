@@ -266,7 +266,7 @@ def test_pular_ignora_a_pendencia_e_vai_para_a_seguinte() -> None:
 
 
 def test_sem_pendencia_nenhum_sem_motivo() -> None:
-    o = decidir(_situacao(ficha=_ficha_completa(), proposta_apresentada=True, acordo=True))
+    o = decidir(_situacao(ficha=_ficha_completa(), ficha_mostrada=True, acordo=True))
     assert o.passo is Passo.NENHUM
     assert o.motivo is None
     assert not o.cobra_pergunta
@@ -385,7 +385,7 @@ def test_texto_nenhum_que_proibe() -> None:
 
 
 def test_texto_nenhum_sem_motivo() -> None:
-    sit = _situacao(ficha=_ficha_completa(), proposta_apresentada=True, pedido_confirmado=True)
+    sit = _situacao(ficha=_ficha_completa(), ficha_mostrada=True, pedido_confirmado=True)
     texto = texto_do_objetivo(decidir(sit))
     assert "não há pergunta obrigatória" in texto
     assert "Pergunta (modelo" not in texto
@@ -464,7 +464,7 @@ def test_adiado_segue_guardado_enquanto_o_nome_ou_o_uso_vem_antes() -> None:
 
 
 def test_ficha_completa_sem_proposta_manda_chamar_a_proposta() -> None:
-    o = decidir(_situacao(ficha=_ficha_completa(), proposta_apresentada=False))
+    o = decidir(_situacao(ficha=_ficha_completa()))
     assert o.passo is Passo.NENHUM
     assert o.motivo is MotivoSemPergunta.PROPOSTA
     assert not o.cobra_pergunta
@@ -475,8 +475,8 @@ def test_ficha_completa_sem_proposta_manda_chamar_a_proposta() -> None:
     assert "Pergunta (modelo" not in texto
 
 
-def test_ficha_completa_com_proposta_apresentada_confirma_a_ficha() -> None:
-    o = decidir(_situacao(ficha=_ficha_completa(), proposta_apresentada=True))
+def test_ficha_completa_com_a_ficha_mostrada_confirma_a_ficha() -> None:
+    o = decidir(_situacao(ficha=_ficha_completa(), ficha_mostrada=True))
     assert o.passo is Passo.FICHA_CORRETA
     assert o.cobra_pergunta
     assert o.pergunta_modelo == "Está tudo certo para eu confirmar seu pedido?"
@@ -484,7 +484,7 @@ def test_ficha_completa_com_proposta_apresentada_confirma_a_ficha() -> None:
 
 def test_ficha_completa_com_acordo_ou_pedido_confirmado_nao_cobra_nada() -> None:
     for campo in ("acordo", "pedido_confirmado"):
-        o = decidir(_situacao(ficha=_ficha_completa(), proposta_apresentada=True, **{campo: True}))
+        o = decidir(_situacao(ficha=_ficha_completa(), ficha_mostrada=True, **{campo: True}))
         assert o.passo is Passo.NENHUM
         assert o.motivo is None
 
@@ -497,14 +497,8 @@ def test_ficha_completa_com_acordo_ou_pedido_confirmado_nao_cobra_nada() -> None
     [
         ({}, Passo.NENHUM, MotivoSemPergunta.PROPOSTA),
         ({"oferta_no_ar": True}, Passo.ACEITA_OFERTA, None),
-        ({"oferta_no_ar": True, "proposta_apresentada": True}, Passo.ACEITA_OFERTA, None),
         (
             {"oferta_no_ar": True, "oferta_aceita": True},
-            Passo.NENHUM,
-            MotivoSemPergunta.PROPOSTA,
-        ),
-        (
-            {"oferta_no_ar": True, "oferta_aceita": True, "proposta_apresentada": True},
             Passo.NENHUM,
             MotivoSemPergunta.PROPOSTA,
         ),

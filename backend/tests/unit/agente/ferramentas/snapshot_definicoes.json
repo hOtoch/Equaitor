@@ -429,7 +429,7 @@
   },
   {
     "nome": "calcular_proposta",
-    "descricao": "ÚNICA fonte de valores (preço, troca, parcelas). Chame quando o cliente pedir preço ou valores. Se a ficha estiver incompleta devolve bloqueado=true com as pendências: NÃO cite nenhum valor. Com a ficha completa devolve a proposta pronta (formatada em reais) e a frase obrigatória, que deve ser dita ao cliente. Repasse os valores exatamente como vieram; nunca calcule nem arredonde por conta própria.",
+    "descricao": "ÚNICA fonte de valores (preço, troca, parcelas). Chame quando o cliente pedir preço ou valores. Se a ficha estiver incompleta devolve bloqueado=true com as pendências: NÃO cite nenhum valor. Com a ficha completa devolve a oferta do valor (status oferta: envie o texto_pronto e espere o cliente aceitar) ou, depois do aceite, a ficha de confirmação, que o sistema envia. Repasse os valores exatamente como vieram; nunca calcule nem arredonde por conta própria.",
     "esquema_json": {
       "type": "object",
       "properties": {},
@@ -440,7 +440,7 @@
   },
   {
     "nome": "liberar_desconto",
-    "descricao": "Trata o pedido de desconto ou brinde do cliente. Use SOMENTE quando ele pedir (ou quando ameaçar ir embora por causa do preço). Com o preço do aparelho já mostrado libera o próximo degrau na hora e devolve o texto_pronto (com a ficha já no ar ele diz o desconto e o valor novo: não reenvie a ficha; quando o cliente aceitar, chame calcular_proposta). Sem preço mostrado só anota o pedido (a primeira ficha já traz o degrau). Acima do teto o sistema passa a negociação ao vendedor e você só avisa o cliente. Brinde não transfere: o sistema anota o pedido, e você diz que o vendedor vê o brinde com o cliente na hora de fechar e segue a venda. Nunca prometa desconto por conta própria nem invente valores.",
+    "descricao": "Trata o pedido de desconto ou brinde do cliente. Use SOMENTE quando ele pedir (ou quando ameaçar ir embora por causa do preço). Com o preço do aparelho já mostrado libera o próximo degrau na hora e devolve o texto_pronto com o valor novo, na forma de pagamento que o cliente perguntou (com a ficha já no ar, não a reenvie; quando o cliente aceitar, chame calcular_proposta). Sem preço mostrado só anota o pedido (a primeira ficha já traz o degrau). Acima do teto o sistema passa a negociação ao vendedor e você só avisa o cliente. Brinde não transfere: o sistema anota o pedido, e você diz que o vendedor vê o brinde com o cliente na hora de fechar e segue a venda. Nunca prometa desconto por conta própria nem invente valores.",
     "esquema_json": {
       "type": "object",
       "properties": {
@@ -467,7 +467,7 @@
   },
   {
     "nome": "confirmar_pedido",
-    "descricao": "Registra que o cliente CONFIRMOU a ficha do pedido (calcular_proposta devolve a ficha e o sistema a envia). Só funciona numa rodada posterior à da ficha, com o 'sim' do cliente (sim, pode fechar, confirmo...) e a ficha inalterada; pergunta, pedido de desconto ou mudança não contam. Depois chame fechar_acordo. Se recusar, siga a instrução do erro.",
+    "descricao": "Registra que o cliente CONFIRMOU a ficha do pedido (calcular_proposta a devolve depois do aceite da oferta e o sistema a envia; o 'sim' à oferta não vale aqui). Só funciona numa rodada posterior à da ficha, com o 'sim' do cliente (sim, pode fechar, confirmo...) e a ficha inalterada; pergunta, pedido de desconto ou mudança não contam. Depois chame fechar_acordo. Se recusar, siga a instrução do erro.",
     "esquema_json": {
       "type": "object",
       "properties": {},

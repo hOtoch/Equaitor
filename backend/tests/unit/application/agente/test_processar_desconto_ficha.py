@@ -4,13 +4,16 @@ Caso de 2026-12-11 (anonimizado): iPhone 15 Pro Max seminovo, ficha no ar sobre 
 A cliente disse "se fizer 3.300 no Pix eu fecho hoje" e a IA reenviou a ficha inteira com R$ 100
 de desconto (R$ 3.370,00), sem responder aos R$ 3.300. Agora a contraproposta vai para
 `comparar_concorrente` (origem contraproposta) e a resposta fala do valor dela; e todo desconto com
-a ficha no ar vira uma frase ("Consegui R$ 50,00 de desconto: fica R$ 3.420,00 no Pix. Fechamos
-assim?"), com a ficha final uma vez so depois do aceite.
+a ficha no ar vira uma frase ("Consigo melhorar pra você: à vista no Pix fica R$ 3.420,00.
+Vamos prosseguir com essa oferta?", sem o tamanho do desconto desde a spec 077), com a ficha final
+uma vez so depois do aceite.
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
+
+import pytest
 
 from app.adapters.outbound.llm.fake import RespostaRoteirizada, Roteiro
 from app.application.agente.estado import EstadoAtendimento
@@ -26,6 +29,9 @@ PIX_HOJE = {
     "tipo_pagamento": "pix",
 }
 MOSTRADO = {"sku": "IP15PM-256-SEMI", "preco_pix": "3470.00"}
+_OFERTA_COM_DESCONTO = (
+    "Consigo melhorar pra você: à vista no Pix fica R$ 3.420,00. Vamos prosseguir com essa oferta?"
+)
 
 
 async def _cenario_com_ficha(roteiro: list[Roteiro]) -> Cenario:
@@ -72,11 +78,12 @@ async def test_contraproposta_com_a_ficha_no_ar_responde_ao_valor_e_nao_reenvia_
     assert estado.handoff_solicitado and estado.desconto.liberado == Dinheiro.de(100)
 
 
+@pytest.mark.conversa
 async def test_desconto_aceite_e_ficha_final_uma_vez_so() -> None:
     c = await _cenario_com_ficha(
         [
             _chama("t1", "liberar_desconto", pedido="mais_desconto", motivo="pediu desconto"),
-            texto("Consegui R$ 50,00 de desconto: fica R$ 3.420,00 no Pix. Fechamos assim?"),
+            texto(_OFERTA_COM_DESCONTO),
             _chama("t2", "calcular_proposta"),
             texto("ficha enviada pelo sistema"),
             _chama("t3", "confirmar_pedido"),
@@ -84,9 +91,11 @@ async def test_desconto_aceite_e_ficha_final_uma_vez_so() -> None:
         ]
     )
     await c.turno("tem como melhorar o valor?")
-    assert c.canal.textos == [
-        "Consegui R$ 50,00 de desconto: fica R$ 3.420,00 no Pix. Fechamos assim?"
-    ]
+    resultado = resultados_json(c.llm.chamadas[1].mensagens[-1])[0]
+    assert resultado["texto_pronto"] == (
+        f"Consigo melhorar pra você: à vista no Pix fica *{Dinheiro.de(3420)}*."
+    )
+    assert c.canal.textos == [_OFERTA_COM_DESCONTO]
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.ficha_desatualizada and not estado.pedido_confirmado
 

@@ -306,11 +306,27 @@ def _sem_acordo_velho(antes: EstadoAtendimento, depois: EstadoAtendimento) -> Es
 def _sem_confirmacao_velha(
     antes: EstadoAtendimento, depois: EstadoAtendimento
 ) -> EstadoAtendimento:
-    """O aceite cai quando o pedido muda; a retirada ou entrega combinada cai junto com ele."""
-    novo = _sem_aceite_velho(antes, depois)
+    """O aceite cai quando o pedido muda; a retirada ou entrega combinada cai junto com ele, e a
+    oferta do valor tambem (spec 077)."""
+    novo = _sem_oferta_velha(antes, _sem_aceite_velho(antes, depois))
     if novo.retirada is not None and not novo.pedido_confirmado:
         return replace(novo, retirada=None)
     return novo
+
+
+def _pedido_mudou(antes: EstadoAtendimento, depois: EstadoAtendimento) -> bool:
+    return (
+        depois.ficha != antes.ficha
+        or depois.desconto != antes.desconto
+        or depois.ultima_proposta != antes.ultima_proposta
+    )
+
+
+def _sem_oferta_velha(antes: EstadoAtendimento, depois: EstadoAtendimento) -> EstadoAtendimento:
+    """O pedido mudou sem a ferramenta refazer a oferta? O valor visto deixa de valer."""
+    if depois.oferta is None or depois.oferta is not antes.oferta:
+        return depois
+    return replace(depois, oferta=None) if _pedido_mudou(antes, depois) else depois
 
 
 def _sem_aceite_velho(antes: EstadoAtendimento, depois: EstadoAtendimento) -> EstadoAtendimento:
@@ -322,9 +338,6 @@ def _sem_aceite_velho(antes: EstadoAtendimento, depois: EstadoAtendimento) -> Es
         return depois  # a propria ferramenta mexeu na confirmacao
     if depois.confirmacao is None and not depois.pedido_confirmado:
         return depois
-    mudou = (
-        depois.ficha != antes.ficha
-        or depois.desconto != antes.desconto
-        or depois.ultima_proposta != antes.ultima_proposta
-    )
-    return replace(depois, confirmacao=None, pedido_confirmado=False) if mudou else depois
+    if not _pedido_mudou(antes, depois):
+        return depois
+    return replace(depois, confirmacao=None, pedido_confirmado=False)

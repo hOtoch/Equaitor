@@ -789,6 +789,7 @@ class _Turno:
             objetivo=texto_do_objetivo(objetivo),
             acordo_fechado=estado.acordo is not None,
             confirmacao_mostrada=estado.confirmacao is not None,
+            oferta_no_ar=estado.oferta is not None,
             pedido_confirmado=estado.pedido_confirmado,
             desconto_pedido_antes=estado.desconto_pedido_antes,
             elogio_ja_feito=elogio_ja_feito(estado),
@@ -1204,14 +1205,19 @@ class _Turno:
         return True
 
     async def _esquecer_ficha_nao_vista(self) -> None:
-        """A resposta foi descartada: a ficha mostrada nesta rodada nao chegou ao cliente.
+        """A resposta foi descartada: a ficha mostrada (ou a oferta feita, spec 077) nesta rodada
+        nao chegou ao cliente.
 
-        Sem isso, um "sim" que ele mandou antes de ver a ficha valeria como confirmacao.
+        Sem isso, um "sim" que ele mandou antes de ve-la valeria como confirmacao ou aceite.
         """
-        conf = self._estado.confirmacao
-        if conf is None or conf.get("rodada") != self._rodada:
+        visto = self._estado
+        if (visto.confirmacao or {}).get("rodada") == self._rodada:
+            visto = replace(visto, confirmacao=None, pedido_confirmado=False)
+        if (visto.oferta or {}).get("rodada") == self._rodada:
+            visto = replace(visto, oferta=None)
+        if visto is self._estado:
             return
-        self._estado = replace(self._estado, confirmacao=None, pedido_confirmado=False)
+        self._estado = visto
         await self._c._atendimento.salvar(
             self._conversa.loja_id, self._conversa.lead_id, self._estado
         )

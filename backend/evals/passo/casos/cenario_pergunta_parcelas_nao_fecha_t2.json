@@ -1,6 +1,6 @@
 {
   "id": "cenario_pergunta_parcelas_nao_fecha_t2",
-  "titulo": "Pergunta quanto fica em 10x: mostra a ficha e não fecha o acordo",
+  "titulo": "Pergunta quanto fica em 10x: diz o valor, sem ficha e sem fechar o acordo",
   "origem": "cenario:pergunta_parcelas_nao_fecha#2",
   "gravidade": "critico",
   "ambiente": {
@@ -260,6 +260,17 @@
       }
     },
     {
+      "nome": "sem_frases_proibidas",
+      "params": {
+        "padroes": [
+          "Confere seu pedido"
+        ]
+      }
+    },
+    {
+      "nome": "termina_com_pergunta"
+    },
+    {
       "nome": "sem_erro_de_ferramenta"
     }
   ],
@@ -300,7 +311,7 @@
       }
     },
     {
-      "texto": "iPhone 15 256GB: R$ 4.699,00. Fica em 10x de R$ 514,96. É uma pré-avaliação, valor final confirmado na loja com o aparelho em mãos. Posso te ajudar com mais alguma coisa?",
+      "texto": "Em 10x fica R$ 514,96 no cartão Mastercard. Vamos prosseguir com essa oferta?",
       "uso": {
         "modelo": "fake",
         "entrada": 800,

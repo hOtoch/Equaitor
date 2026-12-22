@@ -11,9 +11,10 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Self
 
+from app.domain.aceite_da_oferta import FormaPerguntada, PedidoDeForma
 from app.domain.desconto import EstadoDesconto
 from app.domain.estilo import FonteEstilo, PoliticaEmoji
-from app.domain.ficha import Ficha, pode_passar_preco
+from app.domain.ficha import Ficha, TipoPagamento, pode_passar_preco
 from app.domain.kanban import FatosDoLead
 from app.domain.memoria import FatoCliente, TipoFato
 from app.domain.registro import Registro
@@ -59,6 +60,10 @@ class EstadoAtendimento:
     confirmacao: dict[str, Any] | None = None
     """Ficha de confirmacao mostrada ao cliente: `{"proposta": ..., "rodada": id da rodada}`.
     Cai quando a ficha, o desconto ou a proposta mudam."""
+    oferta: dict[str, Any] | None = None
+    """Spec 077: o valor oferecido ao cliente antes da ficha: `{"proposta": ..., "rodada": id}`. A
+    ficha so sai depois do aceite dele numa rodada seguinte. Cai, como a `confirmacao`, quando a
+    ficha, o desconto ou a proposta mudam."""
     pedido_confirmado: bool = False
     """O cliente aceitou a ficha numa rodada seguinte (`confirmar_pedido`); libera o fechamento."""
     desconto_pedido_antes: bool = False
@@ -239,6 +244,7 @@ class EstadoAtendimento:
             "troca_perguntada": self.troca_perguntada,
             "assuntos_perguntados": list(self.assuntos_perguntados),
             "confirmacao": self.confirmacao,
+            "oferta": self.oferta,
             "pedido_confirmado": self.pedido_confirmado,
             "desconto_pedido_antes": self.desconto_pedido_antes,
             "negociacao": self.negociacao,
@@ -322,6 +328,7 @@ class EstadoAtendimento:
             troca_perguntada=bool(dados.get("troca_perguntada", False)),
             assuntos_perguntados=tuple(dados.get("assuntos_perguntados") or ()),
             confirmacao=dados.get("confirmacao"),
+            oferta=dados.get("oferta") or None,
             pedido_confirmado=bool(dados.get("pedido_confirmado", False)),
             desconto_pedido_antes=bool(dados.get("desconto_pedido_antes", False)),
             negociacao=dados.get("negociacao"),
@@ -386,6 +393,24 @@ class EstadoAtendimento:
             visita=dados.get("visita") or None,
             fatos_cliente=tuple(dict(f) for f in dados.get("fatos_cliente") or ()),
         )
+
+
+_FORMA_DO_TIPO = {
+    TipoPagamento.PIX: FormaPerguntada.A_VISTA,
+    TipoPagamento.DEBITO: FormaPerguntada.DEBITO,
+    TipoPagamento.CREDITO: FormaPerguntada.CREDITO,
+}
+
+
+def forma_da_ficha(estado: EstadoAtendimento) -> PedidoDeForma | None:
+    """A forma de pagamento da ficha (a mesma da `oferta` no ar), como o aceite a compara (spec
+    077); None sem forma ou com entrada + cartao, que o cliente nao pergunta por uma palavra so."""
+    pagamento = estado.ficha.pagamento
+    forma = None if pagamento.tipo is None else _FORMA_DO_TIPO.get(pagamento.tipo)
+    if forma is None:
+        return None
+    parcelas = pagamento.parcelas if forma is FormaPerguntada.CREDITO else None
+    return PedidoDeForma(forma, parcelas)
 
 
 def tom_da_resposta(estado: EstadoAtendimento) -> str | None:

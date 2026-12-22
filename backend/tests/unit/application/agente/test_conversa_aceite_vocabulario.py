@@ -63,13 +63,16 @@ async def test_giria_e_elogio_confirmam_a_ficha_mostrada(aceite: str) -> None:
                     chamada("a5", "calcular_proposta", None),
                 ]
             ),
+            texto("Vamos prosseguir com essa oferta?"),
+            RespostaRoteirizada(chamadas=[chamada("a6", "calcular_proposta", None)]),
             texto("segue"),
             RespostaRoteirizada(chamadas=[chamada("b1", "confirmar_pedido", None)]),
             texto("Pedido confirmado."),
         ]
     )
     await c.turno("quero o iphone 16 128 preto, sem troca, crédito mastercard em 10x, hoje")
-    assert c.canal.textos[0].startswith("Confere seu pedido:")
+    await c.turno("sim")
+    assert c.canal.textos[1].startswith("Confere seu pedido:")
 
     await c.turno(aceite)
 

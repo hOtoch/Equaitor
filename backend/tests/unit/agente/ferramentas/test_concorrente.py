@@ -13,7 +13,7 @@ from typing import Any
 
 from app.application.agente.estado import EstadoAtendimento
 from app.application.config.entradas import EntradaLinhaTroca
-from app.domain.ficha import Ficha
+from app.domain.ficha import Ficha, TipoPagamento
 from app.domain.pagamento import valor_negociado
 from app.domain.valores import Capacidade, Dinheiro, ModeloAparelho
 from tests.unit.application.agente.apoio_ferramentas import (
@@ -92,10 +92,7 @@ async def test_concorrente_mais_barato_libera_ate_cobrir() -> None:
     r = await _comparar(amb, _estado(MOSTRADO_5000), "4900")
     assert not r.erro and r.conteudo["status"] == "desconto"
     assert r.estado.desconto.liberado == Dinheiro.de(100)
-    assert r.conteudo["texto_pronto"] == (
-        f"Consigo cobrir: com {Dinheiro.de(100)} de desconto, sai por "
-        f"*{Dinheiro.de(4900)}* à vista."
-    )
+    assert r.conteudo["texto_pronto"] == (f"Consigo cobrir: sai por *{Dinheiro.de(4900)}* à vista.")
     assert not r.estado.handoff_solicitado
 
 
@@ -276,9 +273,7 @@ async def test_contraproposta_que_o_sistema_cobre_fecha_com_o_valor_novo() -> No
     assert not r.erro and r.conteudo["status"] == "desconto"
     assert r.conteudo["origem"] == "contraproposta"
     assert r.estado.desconto.liberado == Dinheiro.de(50)
-    assert r.conteudo["texto_pronto"] == (
-        f"Consigo fechar: com {Dinheiro.de(50)} de desconto, sai por *{Dinheiro.de(3420)}* à vista."
-    )
+    assert r.conteudo["texto_pronto"] == (f"Consigo fechar: sai por *{Dinheiro.de(3420)}* à vista.")
 
 
 async def test_contraproposta_acima_do_nosso_preco_nao_da_desconto() -> None:
@@ -286,7 +281,7 @@ async def test_contraproposta_acima_do_nosso_preco_nao_da_desconto() -> None:
     r = await _contraproposta(amb, _estado(MOSTRADO_3470), "3600")
     assert r.conteudo["status"] == "nosso_menor"
     assert r.estado.desconto.liberado == Dinheiro.zero()
-    assert "Fechamos assim?" not in r.conteudo["texto_pronto"]
+    assert "Vamos prosseguir com essa oferta" not in r.conteudo["texto_pronto"]
     assert str(Dinheiro.de(3470)) in r.conteudo["texto_pronto"]
 
 
@@ -344,7 +339,7 @@ async def test_contraproposta_com_a_ficha_no_ar_nao_refaz_a_ficha() -> None:
     assert "mensagem_ao_cliente" not in r.conteudo
     assert r.estado.ficha_desatualizada is True
     assert r.conteudo["texto_pronto"] == (
-        f"Consegui {Dinheiro.de(50)} de desconto: fica *{Dinheiro.de(3420)}* no Pix."
+        f"Consigo melhorar pra você: à vista no Pix fica *{Dinheiro.de(3420)}*."
     )
 
 
@@ -407,7 +402,7 @@ async def test_cobre_com_troca_e_parcela() -> None:
     )  # fmt: skip
     assert esperado.a_vista == Dinheiro.de(3900)
     texto = r.conteudo["texto_pronto"]
-    assert f"com {Dinheiro.de(100)} de desconto" in texto
+    assert texto.startswith("Consigo cobrir: sai por ") and "de desconto" not in texto
     assert f"*{esperado.a_vista}* à vista" in texto
     assert f"{esperado.parcelas}x de {esperado.valor_parcela}" in texto
     assert f"a troca de {Dinheiro.de(1000)} já descontada" in texto
@@ -426,3 +421,113 @@ async def test_concorrente_sem_troca_mantem_o_texto() -> None:
     amb = await _amb_5000()
     r = await _comparar(amb, _estado(MOSTRADO_5000), "4900")
     assert r.conteudo["texto_pronto"].endswith(f"sai por *{Dinheiro.de(4900)}* à vista.")
+
+
+# --- spec 077: o texto sai na forma que o cliente perguntou ---------------------------------------
+
+
+async def _perguntando(
+    amb: Ambiente, estado: EstadoAtendimento, fala: str, reais: str, **entrada: Any
+) -> Any:
+    r = await na_rodada(amb, "r2", fala).rodar(
+        "comparar_concorrente", {**_valor(reais), **entrada}, estado
+    )
+    assert not r.erro, r.conteudo
+    return r
+
+
+async def test_nosso_menor_no_cartao_diz_a_parcela_e_grava_a_forma() -> None:
+    amb = await _amb_3470()
+    r = await _perguntando(
+        amb, _estado(MOSTRADO_3470), "vi por 9 mil, e o de vocês em 10x?", "9000"
+    )
+
+    assert r.conteudo["status"] == "nosso_menor"
+    assert r.conteudo["texto_pronto"].startswith("No nosso, fica 10x de até *")
+    assert "à vista" not in r.conteudo["texto_pronto"]
+    assert r.estado.ficha.pagamento.parcelas == 10
+    assert r.estado.oferta is None  # nada foi apresentado ainda
+
+
+async def test_desconto_de_concorrente_no_cartao_diz_so_a_parcela() -> None:
+    amb = await _amb_3470()
+    r = await _perguntando(
+        amb,
+        _estado(MOSTRADO_3470),
+        "se fizer 3.420 eu fecho em 10x",
+        "3420",
+        origem="contraproposta",
+    )
+
+    assert r.conteudo["status"] == "desconto"
+    texto = r.conteudo["texto_pronto"]
+    assert texto.startswith("Consigo fechar: fica 10x de até *") and "à vista" not in texto
+
+
+async def test_concorrente_acima_do_teto_no_cartao_passa_ao_vendedor_na_mesma_forma() -> None:
+    amb = await _amb_3470()
+    r = await _perguntando(amb, _estado(MOSTRADO_3470), "na outra ta 3 mil, e em 10x aqui?", "3000")
+
+    assert r.conteudo["status"] == "vendedor"
+    assert r.conteudo["texto_pronto"].startswith("Consigo melhorar pra você: fica 10x de até *")
+
+
+async def test_concorrente_com_a_ficha_no_cartao_e_pergunta_a_vista_vira_oferta_no_pix() -> None:
+    amb = await _amb_3470()
+    estado, _ = await amb.seq(
+        VAZIO,
+        (
+            "registrar_interesse",
+            {"modelo": "iPhone 15 Pro Max", "capacidade": "256GB", "cor": None},
+        ),
+        (
+            "consultar_estoque",
+            {"modelo": "iPhone 15 Pro Max", "capacidade": "256GB", "cor": "Preto"},
+        ),
+        ("registrar_usado", {"tem_troca": False}),
+        ("registrar_compra", COMPRA_HOJE_12X),
+        ("calcular_proposta", {}),
+    )
+    r = await _perguntando(
+        amb,
+        replace(estado, preco_mostrado=MOSTRADO_3470),
+        "vi por 3.420 à vista na outra",
+        "3420",
+    )
+
+    assert r.conteudo["status"] == "desconto"
+    assert r.conteudo["texto_pronto"] == (
+        f"Consigo melhorar pra você: à vista no Pix fica *{Dinheiro.de(3420)}*."
+    )
+    assert r.estado.ficha.pagamento.tipo is TipoPagamento.PIX
+    assert r.estado.oferta is not None and r.estado.oferta["proposta"] == r.estado.ultima_proposta
+    assert r.estado.confirmacao is None and r.estado.ficha_desatualizada
+
+
+async def test_nosso_menor_em_outra_forma_com_a_ficha_no_ar_vira_oferta() -> None:
+    amb = await _amb_3470()
+    estado, _ = await amb.seq(
+        VAZIO,
+        (
+            "registrar_interesse",
+            {"modelo": "iPhone 15 Pro Max", "capacidade": "256GB", "cor": None},
+        ),
+        (
+            "consultar_estoque",
+            {"modelo": "iPhone 15 Pro Max", "capacidade": "256GB", "cor": "Preto"},
+        ),
+        ("registrar_usado", {"tem_troca": False}),
+        ("registrar_compra", COMPRA_HOJE_12X),
+        ("calcular_proposta", {}),
+    )
+    r = await _perguntando(
+        amb,
+        replace(estado, preco_mostrado=MOSTRADO_3470),
+        "vi por 9 mil, e o de vocês à vista?",
+        "9000",
+    )
+
+    assert r.conteudo["status"] == "nosso_menor"
+    assert r.conteudo["texto_pronto"] == f"O nosso já sai por *{Dinheiro.de(3470)}* à vista."
+    assert r.estado.oferta is not None and r.estado.oferta["rodada"] == "r2"
+    assert r.estado.confirmacao is None

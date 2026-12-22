@@ -34,7 +34,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Final
 
-from app.application.agente.estado import EstadoAtendimento, estilo_da_resposta
+from app.application.agente.aceite import aceita_oferta
+from app.application.agente.estado import (
+    EstadoAtendimento,
+    estilo_da_resposta,
+    forma_da_ficha,
+)
 from app.application.agente.turno.tipos import ContextoTurno
 from app.application.agente.turno.visita import cita_o_dia, pede_a_visita
 from app.domain.abertura import e_pergunta_de_cumprimento
@@ -242,7 +247,9 @@ def montar_situacao(
         candidatos=(*_candidatos_de_parada(ctx, estado), *candidatos),
         adiado=candidato_do_estado(estado.passo_adiado),
         estoque_consultado=estado.estoque_consultado,
-        proposta_apresentada=estado.proposta_apresentada,
+        oferta_no_ar=estado.oferta is not None,
+        oferta_aceita=_oferta_aceita(ctx, estado),
+        ficha_mostrada=estado.confirmacao is not None,
         acordo=estado.acordo is not None,
         pedido_confirmado=estado.pedido_confirmado,
         pedido_pendente=estado.pedido_antes_do_nome,
@@ -253,6 +260,14 @@ def montar_situacao(
         dia_da_visita_dito=_dia_da_visita_dito(ctx, estado),
         hora_visita_perguntada=estado.hora_visita_perguntada,
     )
+
+
+def _oferta_aceita(ctx: ContextoTurno, estado: EstadoAtendimento) -> bool:
+    """O cliente aceitou, nesta fala, o valor oferecido (spec 077): o objetivo passa a ser chamar a
+    proposta, que devolve a ficha."""
+    if estado.oferta is None:
+        return False
+    return aceita_oferta("\n".join(ctx.textos), forma_da_ficha(estado))
 
 
 def origem_do_objetivo(objetivo: Objetivo, candidatos: Sequence[Candidato]) -> str:

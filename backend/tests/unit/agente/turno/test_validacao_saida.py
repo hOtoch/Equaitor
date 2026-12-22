@@ -193,6 +193,8 @@ async def test_orquestrador_fechamento_no_pix_leva_a_chave() -> None:
                     chamada("t5", "calcular_proposta"),
                 ]
             ),
+            texto("Vamos prosseguir com essa oferta?"),
+            RespostaRoteirizada(chamadas=[chamada("t5b", "calcular_proposta")]),
             texto("Aqui está a proposta."),
             RespostaRoteirizada(chamadas=[chamada("t6", "confirmar_pedido")]),
             RespostaRoteirizada(chamadas=[chamada("t6a", "agendar_retirada", RETIRADA)]),
@@ -209,8 +211,10 @@ async def test_orquestrador_fechamento_no_pix_leva_a_chave() -> None:
         "nada, bateria 79, câmera ok, nenhuma peça trocada), no pix, compro hoje"
     )
     assert CHAVE not in c.canal.textos[0]
+    await c.turno("sim")
+    assert c.canal.textos[1].startswith("Confere seu pedido:") and CHAVE not in c.canal.textos[1]
     await c.turno("sim, pode fechar")
-    fechamento = c.canal.textos[1]
+    fechamento = c.canal.textos[2]
     assert f"Chave: {CHAVE}" in fechamento
     assert "Favorecido:" in fechamento
     assert "saida_corrigida" not in c.tipos_de_evento()

@@ -85,17 +85,17 @@ async def _confirmar_pedido(
     atual igual a confirmada e uma fala de aceite (que nao seja pergunta nem pedido)."""
     if estado.ficha_desatualizada:
         raise ErroFerramenta(
-            "A ficha que o cliente viu está desatualizada: o desconto mudou o valor depois dela. "
-            "O 'sim' dele ao valor novo ainda não confirma o pedido. Chame calcular_proposta: o "
+            "A ficha que o cliente viu está desatualizada: o valor mudou depois dela. O 'sim' "
+            "dele à oferta do valor novo ainda não confirma o pedido. Chame calcular_proposta: o "
             "sistema envia a ficha final, e o pedido só se confirma depois do 'sim' dele a essa "
             "ficha, numa mensagem seguinte."
         )
     conf = estado.confirmacao
     if conf is None or pendencias(estado.ficha):
         raise ErroFerramenta(
-            "A ficha de confirmação ainda não foi mostrada ao cliente. Chame calcular_proposta: o "
-            "sistema envia a ficha, e o pedido só se confirma depois do 'sim' dele, numa mensagem "
-            "seguinte."
+            "A ficha de confirmação ainda não foi mostrada ao cliente: o 'sim' dele à oferta do "
+            "valor não confirma o pedido. Chame calcular_proposta: com o aceite o sistema envia a "
+            "ficha, e o pedido só se confirma depois do 'sim' dele a ela, numa mensagem seguinte."
         )
     if estado.pedido_confirmado:
         return await _apos_confirmar(ctx, estado)
@@ -107,8 +107,8 @@ async def _confirmar_pedido(
         )
     if not mesma_proposta(await montar_proposta(ctx, estado), conf.get("proposta")):
         raise ErroFerramenta(
-            "A ficha mudou desde a que o cliente viu. Chame calcular_proposta: o sistema envia a "
-            "ficha nova."
+            "A ficha mudou desde a que o cliente viu. Chame calcular_proposta: o sistema refaz a "
+            "oferta do valor e, depois do aceite, envia a ficha nova."
         )
     if ctx.fala_do_cliente is not None and not parece_aceite(ctx.fala_do_cliente):
         raise RecusaDeNegocio(
@@ -128,8 +128,8 @@ async def _fechar_acordo(
     e (no Pix) a chave da loja."""
     if not estado.proposta_apresentada or estado.ultima_proposta is None:
         raise ErroFerramenta(
-            "Ainda não há proposta apresentada ao cliente. Chame calcular_proposta: o sistema "
-            "envia a ficha, e o acordo só fecha depois que ele confirmar."
+            "Ainda não há proposta apresentada ao cliente. Chame calcular_proposta: vem a oferta "
+            "do valor e, depois do aceite, a ficha; o acordo só fecha depois que ele confirmar."
         )
     faltas = pendencias(estado.ficha)
     if faltas:
@@ -146,14 +146,14 @@ async def _fechar_acordo(
     if not mesma_proposta(await montar_proposta(ctx, estado), estado.ultima_proposta):
         raise ErroFerramenta(
             "A proposta mudou desde a última que o cliente viu (a ficha ou o estoque mudou). "
-            "Chame calcular_proposta: o sistema envia a ficha nova, e o acordo só fecha depois "
-            "que ele confirmar."
+            "Chame calcular_proposta: vem a oferta nova e, depois do aceite, a ficha; o acordo só "
+            "fecha depois que ele confirmar."
         )
     if not estado.pedido_confirmado:
         raise RecusaDeNegocio(
-            "O cliente ainda não confirmou a ficha do pedido. Mostre a ficha (calcular_proposta) "
-            "e, só depois do 'sim' dele numa mensagem seguinte, chame confirmar_pedido e então "
-            "fechar_acordo.",
+            "O cliente ainda não confirmou a ficha do pedido. O aceite da oferta não basta: "
+            "chame calcular_proposta para a ficha e, só depois do 'sim' dele a ela numa mensagem "
+            "seguinte, chame confirmar_pedido e então fechar_acordo.",
             passo=_ficha_correta("fechar_acordo"),
         )
     perfil = await ctx.config.obter_perfil(ctx.loja_id)
@@ -284,8 +284,9 @@ async def _chamar_vendedor(
 _DEF_CONFIRMAR_PEDIDO = DefinicaoFerramenta(
     nome="confirmar_pedido",
     descricao=(
-        "Registra que o cliente CONFIRMOU a ficha do pedido (calcular_proposta devolve a "
-        "ficha e o sistema a envia). Só funciona numa rodada posterior à da ficha, com o "
+        "Registra que o cliente CONFIRMOU a ficha do pedido (calcular_proposta a devolve "
+        "depois do aceite da oferta e o sistema a envia; o 'sim' à oferta não vale aqui). Só "
+        "funciona numa rodada posterior à da ficha, com o "
         "'sim' do cliente (sim, pode fechar, confirmo...) e a ficha inalterada; pergunta, "
         "pedido de desconto ou mudança não contam. Depois chame fechar_acordo. Se recusar, "
         "siga a instrução do erro."
