@@ -25,6 +25,7 @@ import { usePodeAgir, usePodeResetar } from "@/lib/sessao"
 import { descreverFicha, descreverProposta } from "./ficha"
 import {
   descreverEntrega,
+  descreverFatos,
   descreverIndicacoes,
   descreverOrcamentoEUso,
   descreverPerfilCliente,
@@ -129,14 +130,35 @@ function ResumoHandoff({ detalhe }: { detalhe: DetalheLead }) {
   )
 }
 
-/** Seções do M13: cada uma só aparece quando o lead tem o dado. */
+/** Seções do M13 e da 075: cada uma só aparece quando o lead tem o dado. */
 function SecoesM13({ detalhe }: { detalhe: DetalheLead }) {
   const orcamento = descreverOrcamentoEUso(detalhe)
   const entrega = descreverEntrega(detalhe)
   const recontato = descreverRecontato(detalhe)
   const indicacoes = descreverIndicacoes(detalhe)
+  const fatos = descreverFatos(detalhe)
   return (
     <>
+      {fatos.length ? (
+        <section aria-label="Sobre o cliente">
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Sobre o cliente</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="flex flex-col gap-2">
+                {fatos.map((f, n) => (
+                  <li key={n} className="text-sm text-foreground">
+                    {f.rotulo ? <span className="text-muted-foreground">{f.rotulo}: </span> : null}
+                    {f.texto}
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
+
       {orcamento ? (
         <section aria-label="Orçamento e uso">
           <Card size="sm">

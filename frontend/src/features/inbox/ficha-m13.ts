@@ -1,6 +1,6 @@
 /**
  * Apresentação dos campos do M13 do detalhe do lead (cliente, orçamento, retirada, recontato e
- * indicações). Só formata o que o backend já calculou; campo ausente = seção ausente.
+ * indicações) e dos fatos que o cliente contou sobre si (075). Só formata o que o backend já calculou; campo ausente = seção ausente.
  */
 import type { DetalheLead } from "@/lib/api"
 
@@ -29,6 +29,13 @@ const MOTIVOS_RETORNO: Record<string, string> = {
 const DECISORES: Record<string, string> = {
   sim: "Sim, ele decide",
   nao: "Não, outra pessoa decide",
+}
+
+const TIPOS_FATO: Record<string, string> = {
+  para_quem: "Para quem",
+  motivo: "Motivo",
+  ocasiao: "Ocasião",
+  preferencia: "Preferência",
 }
 
 function vazio(valor: string | null | undefined): string | null {
@@ -106,4 +113,11 @@ export function descreverIndicacoes(d: DetalheLead): IndicacaoDescrita[] {
     nome: vazio(i.nome) ?? "Sem nome",
     telefone: vazio(i.telefone) ? formatarTelefone(i.telefone) : null,
   }))
+}
+
+export type FatoDescrito = { rotulo: string | null; texto: string }
+
+/** O que o cliente contou sobre si; tipo desconhecido fica sem rótulo. */
+export function descreverFatos(d: DetalheLead): FatoDescrito[] {
+  return (d.fatos_cliente ?? []).map((f) => ({ rotulo: TIPOS_FATO[f.tipo] ?? null, texto: f.texto }))
 }

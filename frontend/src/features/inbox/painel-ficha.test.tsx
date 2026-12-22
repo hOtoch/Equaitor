@@ -12,7 +12,7 @@ vi.mock("@/lib/sessao", async (importOriginal) => ({
   usePodeResetar: () => sessao.podeResetar,
 }))
 
-const SECOES_NOVAS = ["Orçamento e uso", "Entrega ou retirada", "Recontato", "Indicações"]
+const SECOES_NOVAS = ["Sobre o cliente", "Orçamento e uso", "Entrega ou retirada", "Recontato", "Indicações"]
 
 describe("PainelFicha: seções do M13", () => {
   it("mostra registro, perfil e tratamento do cliente", () => {
@@ -127,6 +127,35 @@ describe("PainelFicha: seções do M13", () => {
     render(<PainelFicha detalhe={DETALHE_M13} />)
 
     expect(screen.queryByRole("button", { name: "Ver rastro" })).not.toBeInTheDocument()
+  })
+})
+
+describe("PainelFicha: sobre o cliente", () => {
+  it("mostra Sobre o cliente", () => {
+    render(<PainelFicha detalhe={DETALHE_M13} />)
+
+    const secao = screen.getByRole("region", { name: "Sobre o cliente" })
+    const itens = within(secao).getAllByRole("listitem")
+    expect(itens.map((i) => i.textContent)).toEqual([
+      "Para quem: pra minha filha",
+      "Motivo: o meu atual trava muito",
+      "Ocasião: aniversário dela no sábado",
+      "Preferência: não gosto de celular grande",
+    ])
+  })
+
+  it("tipo desconhecido mostra só o texto, sem rótulo", () => {
+    const novo = detalhe({ card: CARD_JOAO, fatos_cliente: [{ tipo: "outro_tipo", texto: "trabalho na rua" }] })
+    render(<PainelFicha detalhe={novo} />)
+
+    const secao = screen.getByRole("region", { name: "Sobre o cliente" })
+    expect(within(secao).getByRole("listitem").textContent).toBe("trabalho na rua")
+  })
+
+  it("sem fatos, sem quadro", () => {
+    render(<PainelFicha detalhe={detalhe({ card: CARD_JOAO, fatos_cliente: [] })} />)
+
+    expect(screen.queryByRole("region", { name: "Sobre o cliente" })).not.toBeInTheDocument()
   })
 })
 
