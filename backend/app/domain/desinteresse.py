@@ -78,22 +78,22 @@ _PEDIDOS_DE_DESCONTO: Final[tuple[tuple[str, ...], ...]] = (
 
 
 def _palavras(texto: str) -> list[str]:
-    return _PALAVRAS.findall(_DESCONTO_DADO.sub(" ", _sem_acento(texto)))
+    """As palavras da fala, sem a pergunta sobre o desconto que ja saiu (nao e pedido)."""
+    sem_a_pergunta = _ORACAO.sub(
+        lambda m: " " if _fala_do_desconto_dado(m.group()) else m.group(), _sem_acento(texto)
+    )
+    return _PALAVRAS.findall(sem_a_pergunta)
 
 
-_QUEM_DEU: Final = r"(?:(?:voces?|vcs?|a loja)\s+)?(?:(?:ja|me)\s+)*"
-_DESCONTO_DADO: Final = re.compile(
-    # "quanto voces deram de desconto?", "quanto foi o desconto?"
-    rf"\b(?:de\s+)?quanto\s+{_QUEM_DEU}(?:deram|deu|foi|ficou|teve|tive|ganhei)\s+"
-    r"(?:de|o|esse)\s+(?:desconto|descontinho|abatimento)\b|"
-    # "quanto de desconto voces deram?", "qual foi o desconto?"
-    r"\b(?:quanto\s+de|qual\s+o|que)\s+(?:desconto|descontinho|abatimento)\s+(?:que\s+)?"
-    rf"{_QUEM_DEU}(?:deram|deu|foi|teve|tive|ganhei)\b|"
-    r"\bqual\s+foi\s+o\s+(?:desconto|abatimento)\b|"
-    # "esse valor ja ta com desconto?"
+_ORACAO: Final = re.compile(r"[^,.;!?\n]+")
+_O_DESCONTO: Final = re.compile(r"\b(?:desconto|descontinho|abatimento)\b")
+_JA_DADO: Final = re.compile(
+    r"\b(?:deram|deu|ganhei|ganhamos|tive|teve|foi|ficou|saiu|fizeram|liberaram|aplicaram)\b"
+)
+_DE_QUANTO: Final = re.compile(r"\b(?:quantos?|qual|que\s+(?:desconto|descontinho|abatimento))\b")
+_JA_COM_DESCONTO: Final = re.compile(
     r"\bja\s+(?:ta|esta|e|vem|saiu|sai)\s+com\s+(?:o\s+|esse\s+)?(?:desconto|abatimento)\b"
 )
-"""Pergunta sobre o desconto que ja saiu (PRD 077): nao e pedido de outro."""
 
 
 def _sem_acento(texto: str) -> str:
@@ -103,7 +103,14 @@ def _sem_acento(texto: str) -> str:
 def pergunta_do_desconto_dado(texto: str) -> bool:
     """'quanto voces deram de desconto?', 'esse valor ja ta com desconto?'. Pode vir junto de um
     pedido novo ('... da mais um?'): quem decide e `pede_desconto`, que ignora esta pergunta."""
-    return _DESCONTO_DADO.search(_sem_acento(texto)) is not None
+    return any(_fala_do_desconto_dado(o) for o in _ORACAO.findall(_sem_acento(texto)))
+
+
+def _fala_do_desconto_dado(oracao: str) -> bool:
+    """A oracao pergunta de quanto foi o desconto, no passado, ou se o valor ja vem com ele."""
+    if _JA_COM_DESCONTO.search(oracao):
+        return True
+    return all(p.search(oracao) for p in (_O_DESCONTO, _JA_DADO, _DE_QUANTO))
 
 
 def _tem_sequencia(palavras: list[str], frase: tuple[str, ...]) -> bool:
