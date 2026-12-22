@@ -53,6 +53,8 @@ class CapacidadePerguntada:
     """O aparelho parecido, com a `pedida_gb`, ja oferecido na recusa."""
     refazer: bool = False
     """A resposta do turno da recusa foi descartada: o cliente ainda nao a viu."""
+    outra_perguntada: bool = False
+    """A ultima resposta que o cliente viu tinha "voce aceita outra capacidade?" como objetivo."""
     encerrada: bool = False
     """Ele tambem nao quis outra capacidade: a pergunta nao volta, e o passo e ver outro modelo."""
 
@@ -538,7 +540,8 @@ _ENTRE_ORACOES_DA_FALA: Final = re.compile(
     r"mas|porque|pq)\s+"
 )
 _REJEITA: Final = re.compile(
-    r"\bnao (?:quero|preciso|precisa|queria|vou querer|serve|gostei|da|atende|compensa)\b|"
+    r"\bnao (?:quero|aceito|topo|preciso|precisa|queria|vou querer|serve|gostei|da|atende|"
+    r"compensa)\b|"
     r"\b(?:nem|dispenso|pouc[oa]|pequen[oa]|car[oa])\b"
 )
 _NAO_NO_FIM: Final = re.compile(r"\bnao\W*$")
@@ -572,34 +575,33 @@ def _sem_a_capacidade(texto: str, gb: int) -> str:
     return re.sub(rf"(?:\b(?:[oa]|de|ess[ea]) )*\b{numero}\b", " ", texto)
 
 
-def _nao_e_quer(oracao: str, numero: int) -> bool:
-    """ "nao queria o de 512" e "nao o de 512", de quem pediu 512: o "nao" responde a pergunta, sem
-    a virgula. "Nao quero o de 512" e "eu nao queria" sao rejeicao mesmo."""
+def _nao_e_quer(texto: str, pedida_gb: int | None) -> bool:
+    """ "Nao queria o de 512" e "nao o de 512", a fala inteira, de quem pediu 512: o "nao" responde
+    a pergunta, sem a virgula. "Nao quero o de 512" e "eu nao queria" sao rejeicao mesmo."""
+    if pedida_gb is None:
+        return False
+    numero = f"{pedida_gb // 1024} ?(?:tb|teras?|t)" if pedida_gb >= 1024 else str(pedida_gb)
     return (
-        re.match(rf"nao (?:eu )?(?:queria )?(?:um |[oa] )?(?:de )?{numero}\b", oracao) is not None
+        re.fullmatch(
+            rf"nao (?:eu )?(?:queria )?(?:um |[oa] )?(?:de )?{numero} ?(?:gb|gigas?|g)?"
+            r"(?: (?:mesmo|entao|por favor|viu))*\W*",
+            texto,
+        )
+        is not None
     )
 
 
-def _capacidades_na_recusa(texto: str, gb: int, pedida_gb: int | None) -> tuple[set[int], bool]:
+def _capacidades_na_recusa(texto: str, gb: int) -> tuple[set[int], bool]:
     """(as outras capacidades que ele quer, se ele aceita a `gb`), oracao por oracao, sem as que
     falam do aparelho dele. Pergunta ("o de 512 nao tem?") nunca e rejeicao."""
     queridas: set[int] = set()
     aceita = False
     for frase in _ORACAO_DA_FALA.findall(texto):
-        for i, oracao in enumerate(_ENTRE_ORACOES_DA_FALA.split(frase.strip())):
+        for oracao in _ENTRE_ORACOES_DA_FALA.split(frase.strip()):
             if _APARELHO_DELE.search(oracao):
                 continue
-            citadas = capacidades_citadas(oracao)
-            for citada in citadas:
+            for citada in capacidades_citadas(oracao):
                 numero = citada // 1024 if citada >= 1024 else citada
-                if (
-                    not (aceita or i)  # "o de 256, nao o de 512" ja respondeu
-                    and citada == pedida_gb
-                    and len(citadas) == 1
-                    and _nao_e_quer(oracao, numero)
-                ):
-                    queridas.add(citada)
-                    continue
                 rejeitada = not oracao.endswith("?") and bool(
                     _REJEITA.search(oracao)
                     or (citada == gb and _NAO_NO_FIM.search(oracao))
@@ -637,6 +639,43 @@ def _perguntou_a_capacidade(ultima_resposta: str, p: CapacidadePerguntada) -> bo
     )
 
 
+def _texto_da_fala(fala: str) -> str:
+    """A fala normalizada, sem valores em dinheiro. Cada mensagem do cliente e uma linha: a quebra
+    separa as oracoes, como a virgula."""
+    linhas = (_VALOR_EM_DINHEIRO.sub(" ", _normalizar(linha)) for linha in fala.splitlines())
+    return ", ".join(" ".join(linha.split()) for linha in linhas if linha.strip())
+
+
+_NEGA: Final = re.compile(r"\b(?:na+o+|naum|n+|nops?|nope|negativo|nem|nenhum\w*|nunca)\b|👎")
+_NAO_QUE_NAO_NEGA: Final = re.compile(
+    r"\bnao (?:sei|entendi|entendo|lembro|tenho(?! interesse)|tem (?:problema|importancia)|"
+    r"precisa ser|me importo|importa|ligo|faz diferenca)\b|"
+    r"\b(?<!nao )(?:pode ser|aceito|topo|serve)\b"
+)
+"""Duvida, outro assunto ou "tanto faz": nao encerram o assunto."""
+
+
+def negou_outra_capacidade(fala: str, ultima_resposta: str | None, p: CapacidadePerguntada) -> bool:
+    """O cliente nega "voce aceita outra capacidade?", que ja foi feita (`outra_perguntada`): com
+    qualquer negativa, ou repetindo a capacidade que pediu. A marca vem do objetivo da resposta
+    anterior, entao a frase da IA nao importa; so nao pode ter passado a outro assunto."""
+    if not (p.outra_perguntada and ultima_resposta):
+        return False
+    if not _a_pergunta_segue_no_ar(_normalizar(ultima_resposta)):
+        return False
+    texto = _texto_da_fala(fala)
+    if "?" in texto or _cita_outro_modelo(texto, p.modelo):
+        return False
+    queridas, aceita = _capacidades_na_recusa(texto, p.capacidade_gb)
+    if _nao_e_quer(texto, p.pedida_gb):
+        return True
+    if aceita or queridas - {p.pedida_gb}:
+        return False  # ficou com a unica, ou quer uma terceira
+    if queridas:
+        return True
+    return _NEGA.search(texto) is not None and _NAO_QUE_NAO_NEGA.search(texto) is None
+
+
 def recusou_a_capacidade(
     fala: str, ultima_resposta: str | None, p: CapacidadePerguntada
 ) -> int | None | Literal[False]:
@@ -647,14 +686,14 @@ def recusou_a_capacidade(
     passou a perguntar outra coisa) ou a negacao curta ("nao", "nao serve") a essa pergunta."""
     if not ultima_resposta:
         return False
-    # cada mensagem do cliente e uma linha: a quebra separa as oracoes, como a virgula
-    linhas = (_VALOR_EM_DINHEIRO.sub(" ", _normalizar(linha)) for linha in fala.splitlines())
-    texto = ", ".join(" ".join(linha.split()) for linha in linhas if linha.strip())
+    texto = _texto_da_fala(fala)
     if _cita_outro_modelo(texto, p.modelo):
         return False  # mudou de aparelho: nao e a capacidade
-    queridas, aceita = _capacidades_na_recusa(texto, p.capacidade_gb, p.pedida_gb)
+    queridas, aceita = _capacidades_na_recusa(texto, p.capacidade_gb)
     if aceita:
         return False
+    if p.pedida_gb is not None and _nao_e_quer(texto, p.pedida_gb):
+        queridas = {p.pedida_gb}
     if queridas:
         if not _a_pergunta_segue_no_ar(_normalizar(ultima_resposta)):
             return False

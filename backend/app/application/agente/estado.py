@@ -54,6 +54,7 @@ def _capacidade_perguntada_de_dict(dados: dict[str, Any] | None) -> CapacidadePe
         recusada=bool(dados.get("recusada", False)),
         oferecido=dados.get("oferecido"),
         refazer=bool(dados.get("refazer", False)),
+        outra_perguntada=bool(dados.get("outra_perguntada", False)),
         encerrada=bool(dados.get("encerrada", False)),
     )
 

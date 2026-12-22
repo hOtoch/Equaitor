@@ -40,6 +40,7 @@ from app.domain.aceite import afirmacao_curta
 from app.domain.aceite_da_pergunta import (
     CapacidadePerguntada,
     aceitou_a_capacidade,
+    negou_outra_capacidade,
     recusou_a_capacidade,
     sim_a_outro_assunto,
 )
@@ -149,6 +150,20 @@ async def _ficar_com_o_parecido(
     return replace(estado, ficha=ficha, capacidade_perguntada=None, estoque_consultado=False)
 
 
+def _encerrar(estado: EstadoAtendimento, p: CapacidadePerguntada) -> ResultadoEntrada:
+    """Ele tambem nao quer outra capacidade: vem o orcamento, uma vez. Com o orcamento ja dito o
+    decisor o descarta e fica a CAPACIDADE, que encerrada vira "quer ver outro modelo?"."""
+    outro_modelo = Candidato(Passo.CAPACIDADE, ORIGEM_DA_RECUSA)
+    orcamento = Candidato(Passo.ORCAMENTO, ORIGEM_DA_RECUSA)
+    ja_encerrada = estado.capacidade_perguntada is not None and (
+        estado.capacidade_perguntada.encerrada
+    )
+    return ResultadoEntrada(
+        estado=replace(estado, capacidade_perguntada=replace(p, encerrada=True)),
+        candidatos=(outro_modelo,) if ja_encerrada else (outro_modelo, orcamento),
+    )
+
+
 async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntrada:
     p = estado.capacidade_perguntada
     fctx = _ferramentas(ctx)
@@ -160,25 +175,18 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
         novo = await _ficar_com_o_parecido(fctx, estado, p.oferecido, p.pedida_gb)
         return ResultadoEntrada(estado=novo)
     querida = recusou_a_capacidade(fala, estado.ultima_resposta_ia, p)
+    negou = negou_outra_capacidade(fala, estado.ultima_resposta_ia, p)
     if p.refazer and not (querida or _ficou_com_a_unica(fala, estado.ultima_resposta_ia, p)):
         querida = p.pedida_gb  # a resposta da recusa nao chegou a ele: sai agora
-    elif querida is None and p.recusada and p.pedida_gb is not None:
-        # com o orcamento ja dito, o decisor descarta o ORCAMENTO e fica a CAPACIDADE, que
-        # encerrada vira "quer ver outro modelo?"
-        return ResultadoEntrada(
-            estado=replace(estado, capacidade_perguntada=replace(p, encerrada=True)),
-            candidatos=(
-                Candidato(Passo.CAPACIDADE, ORIGEM_DA_RECUSA),
-                Candidato(Passo.ORCAMENTO, ORIGEM_DA_RECUSA),
-            ),
-        )
+    elif not querida and p.recusada and p.pedida_gb is not None and (querida is None or negou):
+        return _encerrar(estado, p)
     elif querida is False or (querida is None and p.recusada):
         return ResultadoEntrada(estado=estado)
     pedida = querida if querida is not None else p.pedida_gb
     recusada = replace(
         p,
         recusada=True,
-        encerrada=False,
+        encerrada=pedida == p.pedida_gb and (p.encerrada or negou),
         pedida_gb=pedida,
         oferecido=p.oferecido if pedida == p.pedida_gb else None,
     )
@@ -208,11 +216,13 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
         ),
         None,
     )
+    if achado is None and recusada.encerrada:
+        return _encerrar(estado, recusada)
     if achado is None:
         return ResultadoEntrada(
             estado=replace(estado, capacidade_perguntada=recusada), candidatos=(pergunta,)
         )
-    recusada = replace(recusada, oferecido=achado)
+    recusada = replace(recusada, oferecido=achado, encerrada=False)
     return ResultadoEntrada(
         estado=replace(estado, capacidade_perguntada=recusada),
         notas=(fatos_do_parecido(recusada, achado),),

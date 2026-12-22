@@ -1337,7 +1337,7 @@ Quem junta as duas com o vocabulário de "sim" é `application/agente/aceite.py:
 
 **Visão leiga:** quando só dá para oferecer uma capacidade, o código anota o que mandou perguntar e, na resposta do cliente, decide três coisas: ele **aceitou**, ele **recusou** (e qual quer), ou falou de outra coisa. Na dúvida, não grava.
 
-`CapacidadePerguntada(modelo, capacidade_gb, pedida_gb=None, fora=(), recusada=False, oferecido=None, refazer=False, encerrada=False)`; `fora` é uma tupla de `(capacidade, motivo)`, com o motivo `"orcamento"` ou `"cor_recusada:<cor>"`.
+`CapacidadePerguntada(modelo, capacidade_gb, pedida_gb=None, fora=(), recusada=False, oferecido=None, refazer=False, outra_perguntada=False, encerrada=False)`; `fora` é uma tupla de `(capacidade, motivo)`, com o motivo `"orcamento"` ou `"cor_recusada:<cor>"`.
 
 | Função | O que decide |
 |---|---|

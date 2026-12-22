@@ -709,6 +709,7 @@ def _pergunta_da_capacidade(
             recusada=antes.recusada,
             oferecido=antes.oferecido,
             refazer=antes.refazer,
+            outra_perguntada=antes.outra_perguntada,
             encerrada=antes.encerrada,
         )
     if antes is not None and do_modelo:
