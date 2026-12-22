@@ -125,3 +125,4 @@ Caminhos a partir de `backend/`.
 |---|---|
 | 2026-12-22 | Rascunho inicial |
 | 2026-12-22 | Onda 1: `sem_a_forma` entra no domínio, usada por `aceita_oferta`; `assunto_pergunta.py` não precisou mudar; a checagem do teto no eval passa a ler o resultado inteiro (T4) |
+| 2026-12-22 | Onda 2: a oferta não leva a frase de pré-avaliação (ela continua na ficha, que sempre sai antes da confirmação); `SituacaoTurno.proposta_apresentada` saiu; a fumaça `fecha_acordo_pix` ganhou o turno do aceite; na comparação com concorrente, a forma citada pelo cliente também vira a da oferta |
