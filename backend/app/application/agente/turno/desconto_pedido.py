@@ -20,6 +20,11 @@ regra e do codigo (CLAUDE.md 1.1), em duas camadas, a partir da fala (`domain/ne
 
 O texto do degrau, da comparacao e da cor mais barata vem sempre da ferramenta; o gancho so garante
 que ela foi chamada. A ameaca de ir embora tem o gancho dela (`ameaca`).
+
+Spec 077 (caso de 2026-12-22: "se eu comprar a vista voces fazem um desconto?" respondido em 5x,
+com "R$ 50,00 de desconto"): a nota e a reescrita citam a forma que o cliente perguntou
+(`domain/aceite_da_oferta.forma_perguntada`, a mesma leitura das ferramentas) e mandam nao dizer
+o tamanho do desconto. A oferta no ar tambem conta como preco ja mostrado.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from typing import Any
 from app.application.agente.estado import EstadoAtendimento
 from app.application.agente.texto_resposta import e_mensagem_pronta
 from app.application.agente.turno.tipos import ContextoTurno, ResultadoEntrada
+from app.domain.aceite_da_oferta import FormaPerguntada, forma_perguntada
 from app.domain.negociacao_fala import (
     ameaca_ir_embora,
     cita_concorrente,
@@ -53,6 +59,30 @@ class _Fala(StrEnum):
     DESCONTO = "desconto"
     COMPARAR = "comparar"
     CONCORRENTE_SEM_VALOR = "concorrente_sem_valor"
+
+
+_SEM_TAMANHO = (
+    "Não diga de quanto é o desconto, nem em reais nem em porcentagem: só o valor final já com ele."
+)
+
+
+def _forma_em_palavras(ctx: ContextoTurno) -> str | None:
+    """A forma de pagamento que o cliente perguntou neste turno, em palavras; None sem uma forma
+    unica."""
+    pedido = forma_perguntada("\n".join(ctx.textos))
+    if pedido is None:
+        return None
+    if pedido.forma is FormaPerguntada.A_VISTA:
+        return "à vista (Pix)"
+    if pedido.forma is FormaPerguntada.DEBITO:
+        return "no débito"
+    return "no cartão" if pedido.parcelas is None else f"em {pedido.parcelas}x no cartão"
+
+
+def _da_forma(forma: str | None) -> str:
+    if forma is None:
+        return ""
+    return f" Ele perguntou {forma}: responda só nessa forma, sem o valor em outra."
 
 
 def _nota_de_desconto() -> str:
@@ -111,7 +141,8 @@ def _situacao(ctx: ContextoTurno, estado: EstadoAtendimento) -> tuple[_Fala, Dec
         achada = _classificar(texto)
         if achada is None:
             continue
-        if achada[0] is not _Fala.CONCORRENTE_SEM_VALOR and estado.preco_mostrado is None:
+        sem_preco = estado.preco_mostrado is None and estado.oferta is None
+        if achada[0] is not _Fala.CONCORRENTE_SEM_VALOR and sem_preco:
             return None  # sem preco mostrado a ferramenta nao tem o que comparar
         return achada
     return None
@@ -130,10 +161,11 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
     if situacao is None:
         return ResultadoEntrada(estado=estado)
     fala, valor = situacao
+    regras = f"{_da_forma(_forma_em_palavras(ctx))} {_SEM_TAMANHO}"
     if fala is _Fala.COMPARAR and valor is not None:
-        nota = _nota_de_comparar(valor)
+        nota = _nota_de_comparar(valor) + regras
     elif fala is _Fala.DESCONTO:
-        nota = _nota_de_desconto()
+        nota = _nota_de_desconto() + regras
     else:
         nota = _NOTA_SEM_VALOR
     candidatos = (
@@ -166,13 +198,16 @@ async def falta(
         )
     if _resolvida(resultados):
         return None
+    forma = _forma_em_palavras(ctx)
+    regras = "" if forma is None else f". Ele perguntou {forma}: responda só nessa forma"
+    regras += ", sem dizer de quanto é o desconto"
     if fala is _Fala.COMPARAR and valor is not None:
         return (
             f"o cliente citou o valor {valor} (concorrente ou contraproposta). Chame "
-            f"`comparar_concorrente` com valor {valor} e responda com o `texto_pronto` dela"
+            f"`comparar_concorrente` com valor {valor} e responda com o `texto_pronto` dela{regras}"
         )
     return (
         "o cliente pediu desconto e o preço já foi mostrado. Chame `liberar_desconto` (pedido "
         "`mais_desconto`) e responda com o `texto_pronto` dela, sem repetir o preço nem oferecer "
-        "outra cor que seja mais cara"
+        f"outra cor que seja mais cara{regras}"
     )

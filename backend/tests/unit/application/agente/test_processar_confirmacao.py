@@ -244,6 +244,11 @@ async def test_mudar_as_parcelas_apos_a_ficha_gera_nova_ficha_e_o_sim_antigo_nao
     assert estado.pedido_confirmado
 
 
+def _diz_o_valor_novo(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
+    """A IA repassa o valor novo do desconto: sem ele o código o poria na resposta (spec 077)."""
+    return texto(resultados_json(mensagens[-1])[0]["texto_pronto"])
+
+
 async def test_escada_de_desconto_50_100_e_depois_vendedor_com_negociacao() -> None:
     c = await criar_cenario(
         [
@@ -256,9 +261,9 @@ async def test_escada_de_desconto_50_100_e_depois_vendedor_com_negociacao() -> N
             _chamadas(("b3", "calcular_proposta", None)),
             texto("ficha enviada pelo sistema"),
             _chamadas(("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})),
-            texto("segue"),
+            _diz_o_valor_novo,
             _chamadas(("d1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "mais"})),
-            texto("segue"),
+            _diz_o_valor_novo,
             _chamadas(("e1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "de novo"})),
             texto("Vou chamar um vendedor para continuar a negociação com você."),
             texto("Cliente quer mais desconto."),  # observacoes do resumo
@@ -270,11 +275,11 @@ async def test_escada_de_desconto_50_100_e_depois_vendedor_com_negociacao() -> N
     await c.turno("tem desconto?")
     # spec 028: o desconto com a ficha no ar nao reenvia a ficha (so a IA responde, com o texto
     # pronto da ferramenta)
-    assert c.canal.textos[3] == "segue"
     resultado = resultados_json(c.llm.chamadas[-1].mensagens[-1])[0]
     assert resultado["texto_pronto"].startswith("Consigo melhorar pra você: fica 10x de ")
+    assert c.canal.textos[3] == resultado["texto_pronto"]
     await c.turno("só isso? faz mais um pouco")
-    assert c.canal.textos[4] == "segue"
+    assert c.canal.textos[4].startswith("Consigo melhorar pra você: ")
     estado = await c.atendimento.obter(c.loja_id, c.lead_id)
     assert estado.desconto.liberado == Dinheiro.zero() + Dinheiro.de("100")
     assert estado.ficha_desatualizada

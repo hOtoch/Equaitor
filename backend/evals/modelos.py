@@ -34,6 +34,10 @@ class ExecucaoFerramenta:
     erro: bool = False
     erro_interno: bool = False
     """Excecao nao tratada dentro da ferramenta (o orquestrador devolveu a mensagem generica)."""
+    inteiro: dict[str, Any] | None = None
+    """O resultado como a ferramenta o devolveu, com o que a IA nao recebe (o tamanho do
+    desconto, spec 077). So as checagens de regra de negocio o leem; `resultado` e o que a IA viu.
+    None fora de uma rodada do ambiente (historico semeado, fixtures)."""
 
 
 @dataclass(frozen=True, slots=True)

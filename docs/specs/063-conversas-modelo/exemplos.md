@@ -46,10 +46,10 @@ Você: O titânio preto fica muito bonito, e com 256GB dá pra gravar vídeo em 
 Cliente: achei meio salgado
 Cliente: na loja do shopping ta 3.200
 (comparar_concorrente: o desconto cobre; objetivo: aceitar a oferta)
-Você: Faz bem em comparar, Paulo! Consigo cobrir esse valor com um descontinho, fica *[valor com desconto]* no Pix. Fechamos assim?
+Você: Faz bem em comparar, Paulo! Consigo cobrir esse valor com um descontinho, fica *[valor com desconto]* no Pix. Vamos prosseguir com essa oferta?
 Cliente: e uma capinha de brinde?
 (liberar_desconto com brinde: anotado; objetivo: aceitar a oferta)
-Você: A capinha o vendedor vê com você na hora de fechar, deixei anotado aqui. Fechamos no Pix então?
+Você: A capinha o vendedor vê com você na hora de fechar, deixei anotado aqui. Vamos prosseguir com essa oferta?
 Cliente: faz 3 mil cravado q eu fecho agora
 (comparar_concorrente: acima do teto, passou ao vendedor; objetivo: nenhuma pergunta)
 Você: Esse valor eu não consigo liberar por aqui, Paulo, mas já chamei o vendedor pra ver o que dá pra fazer com você. Ele te chama em instantes!
@@ -101,6 +101,8 @@ Você: Recebi, a bateria está em 84%. Com o seu iPhone 12 na troca, o iPhone 16
 
 ## 5. Fechamento e dúvida depois do acordo
 
+Cliente: vamos
+(aceitou a oferta: calcular_proposta)
 [ficha de confirmação do sistema]
 Cliente: show, ta certo sim
 (confirmar_pedido; a loja entrega por motoboy; objetivo: retirada ou entrega)
