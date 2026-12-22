@@ -1918,6 +1918,14 @@
             "title": "Eventos",
             "type": "array"
           },
+          "fatos_cliente": {
+            "description": "O que o cliente contou sobre si.",
+            "items": {
+              "$ref": "#/components/schemas/FatoClienteLeadSchema"
+            },
+            "title": "Fatos Cliente",
+            "type": "array"
+          },
           "ficha": {
             "additionalProperties": true,
             "description": "Ficha de qualificacao (JSON do dominio).",
@@ -3319,6 +3327,26 @@
           "taxa"
         ],
         "title": "FaltaSchema",
+        "type": "object"
+      },
+      "FatoClienteLeadSchema": {
+        "description": "Algo que o cliente contou sobre si, com as palavras dele.",
+        "properties": {
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          },
+          "tipo": {
+            "description": "para_quem, motivo, ocasiao ou preferencia.",
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "texto"
+        ],
+        "title": "FatoClienteLeadSchema",
         "type": "object"
       },
       "FerramentaRastroSchema": {

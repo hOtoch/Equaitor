@@ -18,6 +18,7 @@ from app.application.painel.casos_de_uso import (
     ColunaKanban,
     DetalheLead,
     EnvioMensagem,
+    FatoClienteLead,
     IndicacaoLead,
     ResumoPendencias,
     RetiradaLead,
@@ -315,6 +316,17 @@ class IndicacaoLeadSchema(BaseModel):
         return cls(nome=i.nome, telefone=i.telefone)
 
 
+class FatoClienteLeadSchema(BaseModel):
+    """Algo que o cliente contou sobre si, com as palavras dele."""
+
+    tipo: str = Field(description="para_quem, motivo, ocasiao ou preferencia.")
+    texto: str
+
+    @classmethod
+    def de(cls, f: FatoClienteLead) -> FatoClienteLeadSchema:
+        return cls(tipo=f.tipo, texto=f.texto)
+
+
 class DetalheLeadSchema(BaseModel):
     card: CardLeadSchema
     ficha: dict[str, Any] = Field(description="Ficha de qualificacao (JSON do dominio).")
@@ -348,6 +360,9 @@ class DetalheLeadSchema(BaseModel):
     motivo_retorno: str | None = None
     decisor: str | None = Field(None, description="sim, nao ou desconhecido.")
     indicacoes: list[IndicacaoLeadSchema] = Field(default_factory=list)
+    fatos_cliente: list[FatoClienteLeadSchema] = Field(
+        default_factory=list, description="O que o cliente contou sobre si."
+    )
 
     @classmethod
     def de(cls, d: DetalheLead) -> DetalheLeadSchema:
@@ -375,6 +390,7 @@ class DetalheLeadSchema(BaseModel):
             motivo_retorno=d.motivo_retorno,
             decisor=d.decisor,
             indicacoes=[IndicacaoLeadSchema.de(i) for i in d.indicacoes],
+            fatos_cliente=[FatoClienteLeadSchema.de(f) for f in d.fatos_cliente],
         )
 
 
