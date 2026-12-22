@@ -1043,7 +1043,19 @@ class _Turno:
                         self._contexto_turno(), antes, self._estado, tuple(self._ferramentas)
                     ),
                     oferta_cor_barata_feita=antes.oferta_cor_barata_feita,
+                    cor_barata_oferecida=antes.cor_barata_oferecida,
                 )
+                cor_nao_chegou = (
+                    self._estado.oferta_cor_barata_feita != antes.oferta_cor_barata_feita
+                )
+                if cor_nao_chegou and self._estado.ficha == antes.ficha:
+                    # a cor mais barata derruba a oferta anterior; sem chegar ao cliente, ela volta
+                    restaurado = replace(
+                        restaurado,
+                        oferta=antes.oferta,
+                        confirmacao=antes.confirmacao,
+                        ficha_desatualizada=antes.ficha_desatualizada,
+                    )
                 if restaurado != self._estado:
                     await self._aplicar_estado(restaurado)
             await self._registrar_uso()

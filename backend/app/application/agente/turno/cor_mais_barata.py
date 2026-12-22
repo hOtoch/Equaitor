@@ -27,6 +27,7 @@ from dataclasses import dataclass, replace
 from decimal import InvalidOperation
 from typing import Any
 
+from app.application.agente.aceite import aceita_oferta
 from app.application.agente.acordo import destacar
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta
 from app.application.agente.estado import EstadoAtendimento
@@ -34,7 +35,8 @@ from app.application.agente.ferramentas.preco import _a_vista
 from app.application.agente.texto_resposta import e_mensagem_pronta
 from app.application.agente.turno.tipos import ContextoTurno, SaidaProcessada
 from app.application.estoque import EstoqueIndisponivel
-from app.domain.cores import cor_mais_barata, familia_da_cor, lista_de_cores
+from app.domain.aceite_da_oferta import forma_perguntada
+from app.domain.cores import cor_mais_barata, cores_da_fala, familia_da_cor, lista_de_cores
 from app.domain.desinteresse import mostra_desinteresse
 from app.domain.estoque import ItemEstoque
 from app.domain.perguntas_resposta import inserir_antes_da_pergunta
@@ -97,8 +99,39 @@ async def oferta_da_cor_barata(
     return OfertaCorBarata(chave_do_aparelho(referencia), barata.sku, cores[0], texto)
 
 
-def com_oferta_feita(estado: EstadoAtendimento, chave: str) -> EstadoAtendimento:
-    return replace(estado, oferta_cor_barata_feita=(*estado.oferta_cor_barata_feita, chave))
+def com_oferta_feita(estado: EstadoAtendimento, oferta: OfertaCorBarata) -> EstadoAtendimento:
+    """Marca a cor como oferecida. O proximo "sim" responde a ela: a oferta (ou a ficha) da cor
+    anterior deixa de valer (spec 077, revisao do PR #515). Pedido ja confirmado nao cai."""
+    novo = replace(
+        estado,
+        oferta_cor_barata_feita=(*estado.oferta_cor_barata_feita, oferta.chave),
+        cor_barata_oferecida={
+            "sku": oferta.sku,
+            "cor": oferta.cor,
+            "texto_pronto": oferta.texto_pronto,
+        },
+    )
+    if estado.pedido_confirmado or estado.acordo is not None:
+        return novo
+    viu_a_ficha = estado.confirmacao is not None or estado.ficha_desatualizada
+    return replace(novo, oferta=None, confirmacao=None, ficha_desatualizada=viu_a_ficha)
+
+
+def cor_barata_aceita(estado: EstadoAtendimento, fala: str | None) -> str | None:
+    """O sku da cor mais barata, se a ultima resposta a ofereceu e o cliente a aceitou agora
+    ("sim", "quero o preto"). Outra cor na fala, recusa ou pergunta nao aceitam."""
+    oferecida = estado.cor_barata_oferecida
+    if oferecida is None or not fala or "?" in fala:
+        return None
+    if not _ja_traz_o_valor(estado.ultima_resposta_ia or "", str(oferecida.get("texto_pronto"))):
+        return None
+    familia = familia_da_cor(str(oferecida.get("cor")))
+    cores = cores_da_fala(fala)
+    if familia in cores.recusadas or (cores.pedidas and cores.pedidas != (familia,)):
+        return None
+    if cores.pedidas or aceita_oferta(fala, forma_perguntada(fala)):
+        return str(oferecida["sku"])
+    return None
 
 
 def _normalizar(texto: str) -> str:
@@ -190,7 +223,7 @@ async def processar(
         return SaidaProcessada(texto=texto)
     oferta, ja_marcada = decisao
     evento = (EVENTO_OFERECIDA, {"sku": oferta.sku, "cor": oferta.cor, "chave": oferta.chave})
-    novo_estado = None if ja_marcada else com_oferta_feita(estado, oferta.chave)
+    novo_estado = None if ja_marcada else com_oferta_feita(estado, oferta)
     if _ja_traz_o_valor(texto, oferta.texto_pronto):
         return SaidaProcessada(texto=texto, eventos=(evento,), estado=novo_estado)
     return SaidaProcessada(

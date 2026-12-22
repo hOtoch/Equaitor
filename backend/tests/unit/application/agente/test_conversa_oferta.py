@@ -94,6 +94,13 @@ def _repassa_o_texto_pronto(mensagens: list[MensagemLLM]) -> RespostaRoteirizada
     return texto(f"{_resultado(mensagens, 'texto_pronto')['texto_pronto']} {PERGUNTA}")
 
 
+def _repassa_o_texto_pronto_ou_segue(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
+    """Com a oferta, repassa; com a ficha, o sistema troca o texto por ela."""
+    if any("texto_pronto" in r for r in resultados_json(mensagens[-1])):
+        return _repassa_o_texto_pronto(mensagens)
+    return texto("ficha enviada pelo sistema")
+
+
 def _ate_o_preco_dito() -> list[Roteiro]:
     return [
         _chama(
@@ -249,3 +256,134 @@ async def test_a_vista_responde_so_o_pix(a_ia_corrige: bool) -> None:
         assert resposta.endswith(PERGUNTA)
     else:
         assert resposta == f"{sem_valor} {pronto[0]}"
+
+
+def _com_o_preto_mais_barato(c: Cenario) -> None:
+    fonte = c.amb.ctx.estoque._fonte  # type: ignore[attr-defined]
+    fonte._itens[c.loja_id].append(item("IP17-256-PRETO", "iPhone 17", 256, "Preto", 6000))
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    ("fala", "cor"),
+    [
+        ("sim", "Preto"),
+        ("fechado", "Preto"),
+        ("quero o preto", "Preto"),
+        ("não, prefiro o azul", "Mist Blue"),
+        ("fecho no azul em 5x", "Mist Blue"),
+    ],
+)
+async def test_sim_a_cor_mais_barata_nao_aceita_a_oferta_antiga(fala: str, cor: str) -> None:
+    """Revisão do PR #515: com a oferta do azul no ar, "tem desconto?" oferece o preto; o "sim"
+    trazia a ficha do azul, no preço antigo. Agora leva ao preto, com oferta nova."""
+    c = await _cenario(
+        [
+            *_oferta_em_5x(),
+            _chama(("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})),
+            _repassa_o_texto_pronto,
+            _chama(("d1", "calcular_proposta", None)),
+            _repassa_o_texto_pronto_ou_segue,
+        ]
+    )
+    _com_o_preto_mais_barato(c)
+    await c.turno(PEDIDO)
+    await c.turno(QUANTO_EM_5X)
+    do_azul = _valor(await _estado(c), "valor_parcela")
+
+    await c.turno("tem desconto?")
+    assert "Na cor Preto" in c.canal.textos[-1]
+    assert (await _estado(c)).oferta is None
+
+    await c.turno(fala)
+    resposta = c.canal.textos[-1]
+    estado = await _estado(c)
+    assert estado.ficha.interesse.cor == cor
+    if cor == "Preto":
+        assert FICHA not in resposta and resposta.endswith(PERGUNTA), resposta
+        assert _valor(estado, "valor_parcela") != do_azul
+        assert estado.confirmacao is None
+    elif fala.startswith("fecho"):
+        assert resposta.startswith(FICHA) and "Mist Blue" in resposta  # valor do azul ja dito
+    else:
+        assert FICHA not in resposta and _valor(estado, "valor_parcela") == do_azul
+
+
+@pytest.mark.conversa
+async def test_quanto_deram_de_desconto_nao_libera_outro() -> None:
+    """Tabela do PRD 077 (revisão do PR #515): a pergunta sobre o desconto já dado liberava mais um
+    degrau. Mesmo com a IA chamando a ferramenta, o valor não muda."""
+    ja_e_o_final = "Esse valor já é o final, com a melhor condição que consigo."
+    c = await _cenario(
+        [
+            *_oferta_em_5x(),
+            _chama(("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "à vista"})),
+            _repassa_o_texto_pronto,
+            _chama(("d1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "x"})),
+            texto(f"{ja_e_o_final} {PERGUNTA}"),
+        ]
+    )
+    await c.turno(PEDIDO)
+    await c.turno(QUANTO_EM_5X)
+    await c.turno(DESCONTO_A_VISTA)
+    antes = await _estado(c)
+    chamadas = len(c.llm.chamadas)
+
+    await c.turno("quanto vocês deram de desconto?")
+    depois = await _estado(c)
+    assert depois.desconto == antes.desconto
+    assert depois.oferta == antes.oferta
+    assert c.canal.textos[-1] == f"{ja_e_o_final} {PERGUNTA}"
+    assert len(c.llm.chamadas) == chamadas + 2  # sem pedido de reescrita
+    assert "o valor que você já passou é o final" in _textos_do_sistema(c, chamadas)
+
+
+@pytest.mark.conversa
+async def test_cor_mais_barata_pelo_gancho_tambem_derruba_a_oferta() -> None:
+    """A IA não chama a ferramenta: o gancho acrescenta a cor, e o "sim" vale para ela."""
+    c = await _cenario(
+        [
+            *_oferta_em_5x(),
+            *[texto("Entendo, é um investimento mesmo.")] * 2,
+            _chama(("d1", "calcular_proposta", None)),
+            _repassa_o_texto_pronto_ou_segue,
+        ]
+    )
+    _com_o_preto_mais_barato(c)
+    await c.turno(PEDIDO)
+    await c.turno(QUANTO_EM_5X)
+    await c.turno("achei caro")
+    assert "Na cor Preto" in c.canal.textos[-1], c.canal.textos[-1]
+    assert (await _estado(c)).oferta is None
+
+    await c.turno("sim")
+    assert (await _estado(c)).ficha.interesse.cor == "Preto"
+    assert FICHA not in c.canal.textos[-1] and c.canal.textos[-1].endswith(PERGUNTA)
+
+
+async def test_cor_mais_barata_descartada_devolve_a_oferta() -> None:
+    """A mensagem com a cor não saiu (o cliente escreveu no meio): a oferta que ele viu vale."""
+    caixa: list[Cenario] = []
+
+    def _o_cliente_escreve(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
+        caixa[0].cliente_diz("oi?")
+        return _repassa_o_texto_pronto(mensagens)
+
+    c = await _cenario(
+        [
+            *_oferta_em_5x(),
+            _chama(("c1", "liberar_desconto", {"pedido": "mais_desconto", "motivo": "pediu"})),
+            _o_cliente_escreve,
+        ]
+    )
+    caixa.append(c)
+    _com_o_preto_mais_barato(c)
+    await c.turno(PEDIDO)
+    await c.turno(QUANTO_EM_5X)
+    antes = await _estado(c)
+
+    await c.turno("tem desconto?")
+    assert "resposta_descartada" in c.tipos_de_evento()
+    depois = await _estado(c)
+    assert antes.oferta is not None and depois.oferta == antes.oferta
+    assert depois.cor_barata_oferecida is None
