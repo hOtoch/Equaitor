@@ -55,7 +55,7 @@ Alvo: `$ARGUMENTS` (uma tarefa, com ou sem subtarefas; mapeamento e status em CL
    Se o conflito mudou comportamento, rode os testes das duas tarefas.
 6. **Bateria rápida** (a suíte completa fica para o CI): backend `uv run ruff check . && uv run ruff format --check . &&
    uv run mypy app evals && uv run lint-imports && uv run pytest -m "not integration" -n auto`; frontend `npm run lint && npm run typecheck &&
-   npm test -- --run` se a onda mexeu nele (sem `build`); ERP simulado se mexeu; `evals.roteiro --modo fake` se mexeu no agente.
+   npm test -- --run` se a onda mexeu nele (sem `build`); ERP simulado se mexeu; `evals.passo --modo fake` se mexeu no agente.
    Quebrou → corrija antes da próxima onda (`git commit --amend` se o culpado é o último commit; senão `fix(<escopo>): ... (EQ-<k>)`).
 7. `git push` e espere o CI da branch (`gh run watch $(gh run list --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId')`):
    é ele que roda a bateria completa, com integração e build. Vermelho → corrija como no passo 6.
@@ -76,16 +76,43 @@ Alvo: `$ARGUMENTS` (uma tarefa, com ou sem subtarefas; mapeamento e status em CL
 1. Tarefa com subtarefas: atualize `context.md` (§9 status ✅/PR, §10 decisões novas, §11 questões, §12 Status com o que foi feito, o que ficou
    de fora e riscos), marque a spec como implementada no histórico e no índice `docs/specs/README.md`. Commit `docs(context): fecha EQ-<k>`.
    Tarefa única: atualize o índice `docs/specs/README.md`; em `context.md`, só registre em §10/§12 se houver decisão ou risco que valha registrar.
-2. `gh pr create --base main --head <branch> --title "<EQ-<k>: título | tipo(escopo): título>" --body-file <arquivo>` com:
+2. **Prova da tela** (o PR muda `.tsx`/`.css` de `frontend/src/`, fora testes): antes de abrir o PR, suba o projeto com a
+   branch (como no passo 5.1), abra a tela no navegador, confira (console e logs sem erro) e publique os prints, na
+   raiz do checkout do PR: `python3 backend/scripts/evidencias.py --spec <NNN> <imagens...>` (`.png`/`.jpg`/`.webp` até 2 MB;
+   para ter o arquivo, capture no Chrome com `save_to_disk`). Ele imprime o markdown que vai em **Tela**.
+   Só dados de demonstração na tela: a imagem fica no repositório.
+3. `gh pr create --base main --head <branch> --title "<EQ-<k>: título | tipo(escopo): título>" --body-file <arquivo>` com:
    - resumo e link da spec;
    - seção **Jira** com o link da tarefa e de cada subtarefa: `[EQ-<k>](https://otochpower.atlassian.net/browse/EQ-<k>)`;
-   - **Evidência TDD** por tarefa (red e green, copiados dos relatórios dos operários);
+   - seção **Prova** (obrigatória se o PR muda código; o check `Prova` confere), uma linha por critério, com o red e o
+     green dos relatórios dos operários:
+     ```markdown
+     ## Prova
+     | Tarefa | Critério | Teste | Prova |
+     |---|---|---|---|
+     | EQ-<k> | <critério do PRD> | `<arquivo>::<teste>` | red: <n> failed; green: <n> passed |
+
+     - **Conversa:** `<arquivo>::<teste de conversa>`
+     - **Tela:** <markdown do evidencias.py>
+     ```
+     Caminhos a partir da raiz do repositório; teste Python sempre com `::test_x`, no frontend basta o arquivo.
+     **Conversa** (teste marcado com `conversa`) e **Tela** só são exigidas quando os arquivos pedem; sem elas,
+     `não se aplica: <motivo>` na mesma linha. Bloco de código e comentário HTML dentro da seção não contam;
    - resultado da bateria rápida local e o link do CI verde (job "skipped" conta como verde: o CI só roda os jobs das pastas que mudaram);
    - como testar manualmente (a partir dos critérios de aceite do PRD).
-3. Mova as tarefas para `Em análise` (`transitionJiraIssue`) e comente em cada uma o link do PR (`addOrEditJiraIssueComment`).
+4. Check `Prova` vermelho (`gh pr checks <n> --watch`) → corrija o corpo com `gh pr edit <n> --body-file <arquivo>`
+   (roda de novo sem push). Atualize-o também quando uma correção mudar teste ou tela.
+5. Mova as tarefas para `Em análise` (`transitionJiraIssue`) e comente em cada uma o link do PR (`addOrEditJiraIssueComment`).
 
 ## 4. Revisão independente
 Siga a skill `/revisar` com o número do PR (loop de até 3 rodadas com o agente `revisor`, contexto novo a cada rodada).
+
+## 4b. Retro (depois do veredito final, antes do merge)
+Na branch do PR: `python3 backend/scripts/retro.py registrar --pr <n> [--tipo slug[=descrição]]...`, um `--tipo` por tipo de
+bloqueante de qualquer rodada (reaproveite os slugs de `docs/retro.md`; sem `--tipo` = sem bloqueantes). Se ele pedir tarefa,
+crie no Jira uma Tarefa `pos-revisao` com a checagem automática proposta, citando os dois PRs, e anote com
+`python3 backend/scripts/retro.py tarefa --tipo slug --chave EQ-<k>`. Tudo num commit só,
+`docs(retro): PR #<n> (EQ-<k>)`; `git push` e espere o CI do novo HEAD (a aprovação continua valendo: só mudou `docs/`).
 
 ## 5. Avaliação local, merge e relatório
 - **APROVADO e CI verde** (job "skipped" conta como verde) → **não faça o merge ainda** (decisão do dono, 2026-12-15: ele avalia a mudança rodando no local antes de ir para produção):
@@ -98,7 +125,9 @@ Siga a skill `/revisar` com o número do PR (loop de até 3 rodadas com o agente
      Nada pago no local (sem eval real, sem LLM real) sem o OK explícito dele.
   3. Mostre ao dono como avaliar (o "Como testar" do PR, com os endereços locais) e pergunte no `wrap_up` se pode fazer o merge.
      **Pediu ajuste** → é uma rodada de correção: TDD, commit `fix(...)`, push, CI verde e nova rodada do revisor (`/revisar`), depois de volta ao passo 1.
-  4. **Só com o OK do dono** no chat: `gh pr merge <n> --rebase --delete-branch` (rebase preserva 1 commit por tarefa no `main`), `git checkout main && git pull`,
+  4. **Só com o OK do dono** no chat: `gh pr merge <número> --rebase --delete-branch`, com o número e sozinho no comando
+     (rebase preserva 1 commit por tarefa no `main`). A trava bloqueia sem `VEREDITO: APROVADO` válido ou com CI pendente
+     ou vermelho; com tudo certo pede o clique do dono, que não substitui o OK no chat. Depois `git checkout main && git pull`,
      remova as worktrees que sobraram (`git worktree remove .worktrees/<nome>`) e mova as subtarefas e a tarefa-mãe para `Concluído`
      (`transitionJiraIssue`; nada fecha sozinho, não há `Closes`). Se a branch tem um merge da `main`
      (`canBeRebased` falso no GraphQL), use `--merge`. Conflito com a `main` → `git rebase origin/main`, bateria rápida, push com
@@ -110,5 +139,6 @@ Siga a skill `/revisar` com o número do PR (loop de até 3 rodadas com o agente
 ## Regras
 - Nunca faça merge com o CI vermelho ou pendente, sem `VEREDITO: APROVADO` da rodada mais recente, nem sem o OK do dono depois da avaliação local.
 - IMPORTANTES e SUGESTÕES do revisor não seguram o merge: viram tarefas `pos-revisao` no Jira (ver `/revisar`).
-- Nunca rode eval real, nada pago, nem dispare o CD pelo botão manual (`gh workflow run CD`) sem o OK explícito do usuário (CLAUDE.md §1.6). O deploy automático do merge (com o OK do dono) é o fluxo normal.
+- Nunca rode eval real nem nada pago sem o OK explícito do usuário (CLAUDE.md §1.6). O CD é só do botão do dono: nunca o dispare
+  (a trava bloqueia). O merge não publica.
 - Operário não fala com o usuário: perguntas passam por você.

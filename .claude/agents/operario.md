@@ -36,7 +36,9 @@ a chave (`EQ-<k>`) e a descrição da tarefa do Jira, o caminho absoluto da work
      Mexeu em repositório/adaptador de banco → inclua os testes de integração dele (Postgres de teste na 5433; se estiver fora, diga no relatório).
      O `uv sync` cria o `.venv` da worktree na primeira vez.
    - frontend (se mexeu; sem `node_modules` na worktree, `npm ci` antes): `npm run lint && npm run typecheck && npm test -- --run <pastas/arquivos que você mexeu>`.
-   - Mexeu no agente ou no prompt: `uv run python -m evals.roteiro --modo fake`.
+   - Mexeu na conversa (o que a IA diz ou decide): um dos testes do passo 1 é de conversa, com o marcador
+     `@pytest.mark.conversa` (2+ turnos do `ProcessarConversa`, ferramentas e ganchos reais, LLM fake; a marca falha
+     com 1 turno; modelo: `tests/unit/application/agente/test_conversa_*.py`). Rode `uv run python -m evals.passo --modo fake`.
    - Mudou rota/schema da API? `uv run python scripts/exportar_openapi.py` e `npm run gerar:api` (o `test_openapi.py` quebra se ficar defasado).
 5. **Exatamente UM commit** sobre o SHA base:
    ```
@@ -58,6 +60,8 @@ a chave (`EQ-<k>`) e a descrição da tarefa do Jira, o caminho absoluto da work
 - Fora da posse: <arquivos fora da lista da tarefa, ou "nenhum">
 - TDD red: <comando + resumo da falha>
 - TDD green: <comando + resumo (n passed)>
+- Prova: <por critério: `caminho a partir da raiz::test_x` (no frontend basta o arquivo)>
+- Conversa: <`caminho::test_x` marcado com `conversa` | não se aplica: motivo> · Tela: <telas alteradas | não se aplica>
 - Lint/tipos/camadas: <resumo>
 - Desvios da spec: <ou "nenhum">
 - Pontos para o orquestrador: <conflitos prováveis, dívidas, perguntas>
