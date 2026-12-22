@@ -100,8 +100,8 @@ Alvo: `$ARGUMENTS` (uma tarefa, com ou sem subtarefas; mapeamento e status em CL
      `não se aplica: <motivo>` na mesma linha. Bloco de código e comentário HTML dentro da seção não contam;
    - resultado da bateria rápida local e o link do CI verde (job "skipped" conta como verde: o CI só roda os jobs das pastas que mudaram);
    - como testar manualmente (a partir dos critérios de aceite do PRD).
-4. Check `Prova` vermelho (`gh pr checks <n> --watch`) → corrija o corpo com `gh pr edit <n> --body-file <arquivo>`
-   (roda de novo sem push). Atualize-o também quando uma correção mudar teste ou tela.
+4. Check `Prova` vermelho (`gh pr checks <n> --watch`) → corrija o corpo com `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<arquivo>`
+   (roda de novo sem push; o `gh pr edit` falha com o `gh` 2.72 por causa dos projetos clássicos). Atualize-o também quando uma correção mudar teste ou tela.
 5. Mova as tarefas para `Em análise` (`transitionJiraIssue`) e comente em cada uma o link do PR (`addOrEditJiraIssueComment`).
 
 ## 4. Revisão independente

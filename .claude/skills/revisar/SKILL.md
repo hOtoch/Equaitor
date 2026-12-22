@@ -56,7 +56,7 @@ PR: `$ARGUMENTS`. Você é o **orquestrador**: prepara a revisão, lança o `rev
    listada com as chaves num comentário do PR.
 6. Rode a bateria rápida (`/executar`, etapa 2.6). **Não rode o `doc-sync-onboarding` de novo** (ele roda uma vez por PR): se a
    correção mudou algo documentado (rota, coluna, variável, comportamento descrito), ajuste a linha do doc no mesmo commit `fix(...)`.
-   `git push`, atualize a `## Prova` do corpo se mudou teste ou tela (`gh pr edit <n> --body-file <arquivo>`; print novo pelo
+   `git push`, atualize a `## Prova` do corpo se mudou teste ou tela (`gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<arquivo>`; print novo pelo
    `evidencias.py`), espere o CI verde (job "skipped" conta como verde) e vá para a rodada seguinte.
 
 ## Depois da 3ª rodada reprovada
