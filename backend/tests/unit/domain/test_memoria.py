@@ -103,6 +103,11 @@ def test_trecho_na_fala_recusa_o_que_nao_esta_ou_e_curto(trecho: str, fala: str)
         "tô com o nome no Serasa",
         "a empresa faliu",
         "tô sem dinheiro",
+        # furos achados no doc-sync da spec 075
+        "meu marido perdeu o emprego",
+        "minha filha tem asma",
+        "minha mãe está acamada",
+        "ela tá em tratamento",
         # crise na familia
         "me separei",
         "estou separada",
