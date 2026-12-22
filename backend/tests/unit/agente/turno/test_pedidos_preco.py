@@ -108,7 +108,8 @@ async def test_orquestrador_conta_pelo_codigo_e_persiste_sem_o_llm_tocar() -> No
     assert (await c.atendimento.obter(c.loja_id, c.lead_id)).pedidos_de_preco == 2
     await c.turno("blz, obrigado")  # mensagem sem pedido: nao soma
     assert (await c.atendimento.obter(c.loja_id, c.lead_id)).pedidos_de_preco == 2
-    estado_2 = [m for m in c.llm.chamadas[1].mensagens if m.papel == "system"][-1]
+    # o 1o turno e a saudacao (sem LLM): a chamada 0 e a do 2o turno, o do 2o pedido de preco
+    estado_2 = [m for m in c.llm.chamadas[0].mensagens if m.papel == "system"][-1]
     assert "consultar_preco" in _blocos(estado_2)
     assert "já pediu preço 2 vezes" not in _blocos(estado_2)
 

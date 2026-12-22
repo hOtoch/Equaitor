@@ -18,6 +18,7 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from typing import Any, Final
 
+from app.domain.aceite import MARCADORES_DE_ACEITE, afirmacao_curta
 from app.domain.aparelho import MODELOS_IPHONE
 from app.domain.catalogo import canonico_exato, chave_cor
 from app.domain.cores import cores_da_fala, familia_da_cor
@@ -290,10 +291,7 @@ _NUMEROS_POR_EXTENSO: Final = {"1": 1, "um": 1, "2": 2, "dois": 2, "3": 3, "tres
 _MAIS_BARATO: Final = re.compile(
     r"\b(?:o|a|no|na|pelo|pela|do|da)\s+(?:mais\s+(?:barat[oa]|em conta|baixo)|menor preco)\b"
 )
-_ACEITE_CURTO: Final = re.compile(
-    r"^\W*(?:sim|isso|esse|essa|esse mesmo|essa mesma|ok|okay|beleza|pode|pode ser|bora|fechado|"
-    r"fechou|quero|serve)\b"
-)
+_ACEITE_CURTO: Final = re.compile(rf"^\W*(?:{MARCADORES_DE_ACEITE}|esse|essa|pode|quero)\b")
 _MAX_PALAVRAS_DO_ACEITE_CURTO: Final = 5
 
 
@@ -375,7 +373,7 @@ def ler_escolha(fala: str, oferecidos: Sequence[Oferecido]) -> Escolha:
     primeiro", "o segundo", "o ultimo") ou "o mais barato"/"o mais em conta" -> `Escolheu`. Modelo
     citado que nao e oferecido, mas e o comeco de um oferecido com sufixo ("16" x "16e") ->
     `Parecido`. Dois ou mais citados, ou nada -> `NaoEscolheu`. Com um unico oferecido, o aceite
-    curto ("pode ser", "esse") escolhe esse.
+    curto ("pode ser", "esse") ou a fala que e toda um "sim" (`domain/aceite`) escolhe esse.
     """
     if not oferecidos or not fala.strip() or e_pergunta(fala):
         return NaoEscolheu()
@@ -400,10 +398,10 @@ def ler_escolha(fala: str, oferecidos: Sequence[Oferecido]) -> Escolha:
     parecido = _parecido(fala, oferecidos)
     if parecido is not None:
         return parecido
-    if (
-        len(oferecidos) == 1
-        and len(normal.split()) <= _MAX_PALAVRAS_DO_ACEITE_CURTO
-        and (_tem_aceite(normal) or _ACEITE_CURTO.search(normal) is not None)
+    curta = len(normal.split()) <= _MAX_PALAVRAS_DO_ACEITE_CURTO
+    if len(oferecidos) == 1 and (
+        afirmacao_curta(fala)
+        or (curta and (_tem_aceite(normal) or _ACEITE_CURTO.search(normal) is not None))
     ):
         return Escolheu(oferecidos[0])
     return NaoEscolheu()

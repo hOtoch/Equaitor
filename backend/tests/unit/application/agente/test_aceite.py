@@ -15,6 +15,11 @@ from app.application.agente.aceite import parece_aceite
         "Sim, tá tudo certo", "pode confirmar", "está correto sim", "sím", "isso mesmo", "✅",
         # aceite da opcao unica ("Serve para voce?"), caso real de 2026-12-19
         "pode ser", "serve", "serve sim",
+        # o "sim" do jeito que o cliente fala (spec 076)
+        "tá ótimo", "com certeza", "dá sim", "essa mesma", "quero sim", "vou querer",
+        "por mim tudo bem", "tenho", "claro", "ss", "blz", "demorou", "de boa", "tranquilo",
+        "suave", "tmj", "top", "legal", "massa", "ótimo", "maravilha", "adorei",
+        "show, fechado então, obrigado",
     ],
 )  # fmt: skip
 def test_aceites(fala: str) -> None:
@@ -30,6 +35,9 @@ def test_aceites(fala: str) -> None:
         "qual o endereço", "ok, mas tem brinde?", "sim, não precisa de mais nada",
         "mudar para pix", "pode dar uma capinha de brinde", "beleza, e a bateria?",
         "sim\nquanto custa o frete?", "tá caro, abaixa um pouco",
+        # elogio ou giria com pergunta, negacao, desconto ou mudanca (spec 076)
+        "top, tem outro?", "legal, mas queria outro", "serve?", "não serve", "quero desconto",
+        "quero outro", "massa, e a garantia?",
     ],
 )  # fmt: skip
 def test_nao_aceites(fala: str) -> None:

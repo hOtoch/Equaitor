@@ -14,6 +14,7 @@ from collections.abc import Collection, Sequence
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 
+from app.domain.aceite import MARCADORES_DE_RESPOSTA, afirmacao_curta
 from app.domain.estoque import Condicao
 from app.domain.evidencia import Assunto, afirma_troca, fala_cita
 from app.domain.preco_aparelho import pede_preco
@@ -87,13 +88,14 @@ _SEM_PREFERENCIA = re.compile(
 #309: "tambem nao, mas me fale o valor..." respondeu a pergunta do vidro traseiro)."""
 
 _PALAVRA_AFIRMATIVA = (
-    r"(sim|s|tem|tenho|isso|exato|claro|pode|ser|ok|okay|blz|beleza|uhum|aham|certo|"
+    rf"({MARCADORES_DE_RESPOSTA}|s|tem|exato|pode|ser|ok|okay|blz|beleza|certo|"
     r"certinh[oa]|mesmo|ta|esta|senhora?)"
 )
 _AFIRMATIVA = re.compile(rf"^\W*{_PALAVRA_AFIRMATIVA}(\W+{_PALAVRA_AFIRMATIVA})*\W*$")
 """Resposta a pergunta de sim/nao ("A tela esta trincada?" -> "sim"; "Pode ser o preto?" ->
 "pode ser"): vale para qualquer assunto, como a negativa de `_SEM_PREFERENCIA`. So a fala inteira
-afirmativa conta: "tem desconto no pix?" e outra pergunta, nao resposta (revisao do PR #241)."""
+afirmativa conta: "tem desconto no pix?" e outra pergunta, nao resposta (revisao do PR #241). As
+formas de dizer "sim" que sao a mensagem inteira vem de `domain/aceite` (spec 076)."""
 
 _CAPACIDADE = re.compile(
     r"\b(64|128|256|512)(?!\d)|\b\d ?(tb|tera)\b|\b\d{2,4} ?(gb|gigas?|giga)\b"
@@ -191,7 +193,7 @@ def cita_cor(fala: str) -> bool:
 
 def _respondeu_uma(assunto: AssuntoPergunta, fala: str) -> bool:
     normal = _normalizar(fala)
-    if _SEM_PREFERENCIA.search(normal) or _AFIRMATIVA.search(normal):
+    if _SEM_PREFERENCIA.search(normal) or _AFIRMATIVA.search(normal) or afirmacao_curta(fala):
         return True
     if assunto is AssuntoPergunta.CAPACIDADE:
         return _CAPACIDADE.search(normal) is not None
