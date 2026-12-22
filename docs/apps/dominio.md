@@ -1,6 +1,6 @@
 # Domínio (regras de negócio)
 
-> Código: `backend/app/domain/` (71 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `visita.py`, da spec 073, `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, `escolha.py`, da spec 069, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (83 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
+> Código: `backend/app/domain/` (72 arquivos sem o `__init__.py`, mais o pacote `qualidade/`; entre eles `memoria.py`, da spec 075, `visita.py`, da spec 073, `pendencia.py`, da spec 047, `proximo_passo.py`, da spec 052, `assunto_pergunta.py`, da spec 067, `escolha.py`, da spec 069, e `horario_loja.py` e `fora_do_horario.py`, da spec 053; entre eles `credencial_erp.py` e `taxas_erp.py`, documentados em [estoque-erp.md](estoque-erp.md), e `cadastro_erp.py`, `cadastro_erp_traducao.py` e `cadastro_erp_validacao.py`, documentados em [cadastro-erp.md](cadastro-erp.md)) · Testes: `backend/tests/unit/domain/` (84 arquivos sem o `__init__.py`, mais `qualidade/` com 3) e `backend/tests/unit/test_camadas.py`
 
 ## Visão geral (para quem não é técnico)
 
@@ -1238,6 +1238,21 @@ Sem migration, sem dependência nova. `escolha.py` importa só `aparelho`, `cata
 
 `SituacaoTurno` ganhou `visita_pedida`, `visita_marcada`, `dia_da_visita_dito` e `hora_visita_perguntada` (todos `False` por padrão).
 
+### 51. Memória da pessoa: o que o cliente conta sobre si (`memoria.py`, spec 075)
+
+**Visão leiga:** é o caderninho do vendedor: para quem é o celular, por que a troca, uma data ou ocasião e gostos pessoais, escritos com as palavras do cliente. As regras daqui dizem o que pode ser anotado (só o que ele escreveu, nunca assunto delicado) e quanto cabe. Nada disso decide preço, etapa ou troca.
+
+| Peça | O que faz |
+|---|---|
+| `TipoFato` | `para_quem`, `motivo`, `ocasiao`, `preferencia`; a ordem é a das linhas do bloco |
+| `FatoCliente(tipo, texto)` | O trecho do cliente, só com os espaços normalizados (acento e caixa originais) |
+| `trecho_na_fala(trecho, fala)` | Sem acento, caixa nem pontuação, o trecho (pelo menos 3 letras) é substring da fala |
+| `assunto_sensivel(texto)` | Lista de padrões: saúde, doença, internação e remédio; desemprego, dívida e falência; separação, luto e morte de pessoa; religião; política; CPF, RG, CNH, identidade, passaporte e documentos. "O celular morreu" e "saúde da bateria" são tirados antes da conferência |
+| `anotar_fato(fatos, novo)` | Texto cortado em `MAX_TEXTO` (120). Mesmo tipo e texto não duplica. `POR_TIPO`: 1 para `para_quem` e `ocasiao` (o novo substitui), 3 para `motivo` e `preferencia` (sai o mais antigo do tipo). `MAX_FATOS` = 8 no total |
+| `linhas_sobre_o_cliente(fatos, uso, orcamento_max)` | "- Para quem: ...", "- Motivo: ...", "- Ocasião: ...", "- Preferência: ...", depois "- Uso: ..." e "- Orçamento: até R$ ..."; sem nada, lista vazia |
+
+Quem chama: `anotar_contexto` e `prompt.mensagem_estado` ([agente.md](agente.md)), o resumo do handoff, o follow-up e o detalhe do lead.
+
 ## Fluxos principais (com diagramas)
 
 ### Como as funções de domínio se encadeiam até a proposta
@@ -1377,6 +1392,7 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 
 | Arquivo | Cobre |
 |---|---|
+| `test_memoria.py` | Spec 075: prova do trecho, assuntos sensíveis e controles negativos, limites e substituição, linhas do bloco |
 | `test_perfil_atendimento.py`, `test_palavroes.py`, `test_estilo.py` | Filtros, validação dos campos novos e palavrões, `exigir_aceite`, transições, `perfil_vigente` (com `versao_id`) e restauração do anterior; tabela de verdade do estilo do turno (sem perfil a linha é igual à de `linha_de_registro`) |
 | `test_dinheiro.py` | arredondamento half-up, parse pt-BR, formatação, operadores, `float` rejeitado, propriedades de soma/subtração |
 | `test_aparelho.py`, `test_capacidade.py`, `test_bandeira.py` | normalização de modelo, `Capacidade` (GB/TB), `Bandeira.parse` |
@@ -1527,6 +1543,11 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - **`partes_citadas` é lista de palavras (spec 071).** Mesma natureza de `evidencia.py`: falso negativo só faz a IA perguntar de novo uma parte do usado; falso positivo ("original" em outro contexto vale como peça, "%" solto como bateria) deixa gravar uma parte que o cliente não descreveu. `afirma_sem_avarias` aceita "perfeito" mesmo dito de outra coisa ("o celular novo é perfeito"); a aplicação só o usa para tela, traseira e carcaça sem danos.
 - **`quer_ver_na_loja` é por regras (spec 073).** "Dar uma olhada" sem ida nem "pessoalmente" não conta ("queria dar uma olhada nele" sozinho fica de fora), e uma frase de visita fora das regras também não; o contrário (um falso positivo) é limitado pelo desligamento do pedido depois de dois turnos que mudam de assunto sem pergunta (ver [agente.md](agente.md)).
 - **`visita_em_aberto` compara só a data (spec 073).** No dia marcado, depois da hora, a visita ainda conta como marcada.
+- **A prova do fato é substring, sem limite de palavra (spec 075).** `trecho_na_fala` aceita "gosto de celular grande" dentro de "não gosto de celular grande" (o sentido se inverte) e "ana" dentro de "banana".
+- **O filtro de assunto sensível é lista de palavras e erra para os dois lados (spec 075).** Pode deixar passar uma doença ou um aperto financeiro com palavras fora da lista ("meu marido perdeu o emprego", "tem asma" e "acamada" entraram na integração); são barrados "app de saúde", "preciso abrir documentos pesados" e "meu voto é no azul". Termo novo entra com teste em `test_memoria.py`.
+- **`uso` entra no bloco "Sobre o cliente" sem o filtro sensível (spec 075).** É texto livre da IA gravado pelas ferramentas de interesse; vai ao estado, ao aviso ao vendedor e ao follow-up como está.
+- **Correção de `motivo` e `preferencia` não apaga o antigo (spec 075).** O PRD diz que o fato corrigido do mesmo tipo é trocado; o código (como a tech-spec) só substitui em `para_quem` e `ocasiao`, e acumula até 3 nos outros dois. Fato repetido também não volta a ser o mais novo.
+- **`MAX_FATOS` nunca corta hoje (spec 075).** A soma de `POR_TIPO` é 8, igual a `MAX_FATOS`.
 
 ## Specs relacionadas
 
@@ -1577,3 +1598,4 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - [069-escolha-do-cliente](../specs/069-escolha-do-cliente/prd.md): `domain/escolha.py` (`ler_escolha`, `cita_modelo`, `e_pergunta`, `Oferecido`) e a exceção das opções em `ignoradas` (`domain/repeticao.py`; seção 49) (tarefa EQ-520, subtarefa EQ-528 e EQ-529) ([tech-spec](../specs/069-escolha-do-cliente/tech-spec.md)).
 - [071-correcoes-conversa-iphone17](../specs/071-correcoes-conversa-iphone17/prd.md): `ParteUsado`, `partes_citadas` e `afirma_sem_avarias` em `domain/evidencia.py` (seção 15) (tarefa EQ-544, subtarefa EQ-546) ([tech-spec](../specs/071-correcoes-conversa-iphone17/tech-spec.md)).
 - [073-visita-na-loja](../specs/073-visita-na-loja/prd.md): `domain/visita.py`, `quer_ver_na_loja`, `Passo.HORARIO_VISITA` e os equivalentes da mesma marca primeiro (seções 23 e 50) (tarefa EQ-559, subtarefa EQ-560) ([tech-spec](../specs/073-visita-na-loja/tech-spec.md)).
+- [075-memoria-da-pessoa](../specs/075-memoria-da-pessoa/prd.md): `domain/memoria.py` (seção 51) (tarefa EQ-484, subtarefa EQ-575) ([tech-spec](../specs/075-memoria-da-pessoa/tech-spec.md)).

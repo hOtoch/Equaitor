@@ -211,6 +211,7 @@ No celular (telas estreitas), abrir uma conversa a coloca em **tela cheia**: o n
 | Ficha | Aparelho desejado, usado/troca, data prevista da compra e forma de pagamento. |
 | Pendências | O que ainda falta saber para a IA poder passar preço (por exemplo "Saúde da bateria do usado"). "Ficha completa: nada pendente." quando não falta nada. |
 | Proposta | Quando já existe: preço do aparelho, troca, desconto, forma, parcelas e total. Todos os números vêm do sistema. |
+| Sobre o cliente | O que o cliente contou sobre si, com as palavras dele: para quem é, o motivo da troca, a ocasião e preferências. Só aparece quando há algo anotado; é só leitura. Uso e orçamento ficam no quadro "Orçamento e uso". A IA não anota assunto delicado (saúde, dinheiro pessoal, luto, religião, política, documentos). |
 | Recomeçar do zero | Botão **Resetar conversa** (ver abaixo). |
 
 ### Tarefa: assumir uma conversa e responder
@@ -305,6 +306,7 @@ Clique no **nome** do cartão: abre Conversas na **Lista**, já na conversa daqu
 O que acontece quando a visita é marcada:
 
 - O **vendedor recebe um WhatsApp**, por exemplo "Motivo: Cliente vai à loja ver o iPhone 16 128GB Preto em 22/12 às 15:00." (o aviso começa com "Novo cliente esperando atendimento.", como os demais). Se o cliente remarcar ou desmarcar, chega um novo aviso.
+- O aviso traz o trecho **"Sobre o cliente"** quando a IA anotou algo (para quem é, ocasião etc.), com o uso e o orçamento; vale para todos os avisos ao vendedor.
 - O cartão vai para **Com o vendedor**, mas a conversa continua com a IA (não é preciso assumir).
 - O cliente recebe um **lembrete** 2 horas antes (visita antes das 11h: às 9h; só o dia: às 9h; só o período: manhã 9h, tarde 13h, noite 18h), respeitando o **Horário da IA**. Não sai se alguém assumiu a conversa, se a venda foi fechada ou se a loja está com a IA pausada.
 - A visita não tem tela própria nem aparece no cartão: está no aviso ao vendedor e nas mensagens da conversa. A loja não reserva o aparelho.
@@ -574,7 +576,7 @@ Depois de cada ação a lista recarrega. A senha provisória **não fica guardad
 
 **Para quem é:** o admin da plataforma, não o dono da loja. O item **Eval da IA** só aparece no menu do admin; quem abrir o endereço sem ser admin vê "Acesso só para o admin".
 
-**Para que serve:** o eval é a prova que mede a IA (70 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
+**Para que serve:** o eval é a prova que mede a IA (72 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
 
 **Como usar:**
 1. Na lista de rodadas, aperte **Rodar eval**. A prova roda no servidor, com a IA de verdade, e **custa dinheiro** (até US$ 1,00 por rodada; leva uns 20 minutos). O botão fica desligado com o aviso "Já há uma rodada em andamento" ou "Limite de 3 rodadas por dia". A barra de andamento se atualiza sozinha. Rodada que falhou antes de gastar não conta no limite.
@@ -736,7 +738,7 @@ Quem entra como admin geral da plataforma vê o painel só para leitura (a tela 
 
 ### Follow-up automático
 
-**O que é:** a IA **retoma a conversa** com o cliente que parou de responder, **uma mensagem por vez e só no horário comercial**. Clientes que já estão com o vendedor **não** recebem follow-up da IA. Esta área tem três blocos na grade, cada um com o seu painel: **Follow-up automático**, **Se o vendedor não responder** e **Programa de indicação**. O prazo e as opções do segundo (quando a IA volta a atender um cliente que ficou esperando o vendedor, ou que ficou calado depois de passar ao vendedor) valem mesmo com o follow-up **desligado**.
+**O que é:** a IA **retoma a conversa** com o cliente que parou de responder, **uma mensagem por vez e só no horário comercial**. Clientes que já estão com o vendedor **não** recebem follow-up da IA. A mensagem pode retomar o que o cliente contou sobre si (por exemplo, o presente da filha), sem citar valores. Esta área tem três blocos na grade, cada um com o seu painel: **Follow-up automático**, **Se o vendedor não responder** e **Programa de indicação**. O prazo e as opções do segundo (quando a IA volta a atender um cliente que ficou esperando o vendedor, ou que ficou calado depois de passar ao vendedor) valem mesmo com o follow-up **desligado**.
 
 #### Painel "Follow-up automático"
 
