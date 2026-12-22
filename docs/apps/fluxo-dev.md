@@ -135,7 +135,7 @@ trava quer evitar). Resolva o que o motivo diz. O dono, no terminal dele ou no s
 | "o código mudou depois da aprovação" | Nova rodada de revisão. |
 | "não consegui buscar o commit revisado" | O commit sumiu do remoto ou o `git fetch` falhou: confira a rede; se a história foi reescrita, nova rodada. |
 | "o HEAD do PR não tem nenhum check" / "check pendente" | `gh pr checks <n> --watch`. |
-| "check vermelho" | Corrija. Se for o `Prova`, ajuste o corpo (`gh pr edit <n> --body-file <arquivo>`; roda de novo sem push). |
+| "check vermelho" | Corrija. Se for o `Prova`, ajuste o corpo (`gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<arquivo>`; roda de novo sem push). |
 | "Merge só por gh pr merge..." | `gh pr merge <n> --rebase --delete-branch`, sozinho no comando. |
 | "git push e gh pr merge no mesmo comando" | Faça o push, espere o CI e rode o merge depois. |
 | "gh pr merge em outro repositório precisa do número" | Passe o número do PR. |
@@ -182,7 +182,7 @@ sequenceDiagram
         S-->>G: check Prova verde
     else falta algo
         S-->>G: check vermelho com a lista do que falta
-        O->>G: gh pr edit (roda de novo, sem push)
+        O->>G: corpo corrigido pela API (roda de novo, sem push)
     end
 ```
 

@@ -58,6 +58,12 @@ def test_nao_cita_o_eval_antigo(arquivo: str) -> None:
 
 
 @pytest.mark.parametrize("arquivo", INSTRUCOES)
+def test_nao_manda_editar_o_corpo_com_gh_pr_edit(arquivo: str) -> None:
+    """PR #512, 2026-12-21: com o `gh` 2.72 o `gh pr edit` falha e nao edita o PR."""
+    assert "gh pr edit <n>" not in _ler(arquivo)
+
+
+@pytest.mark.parametrize("arquivo", INSTRUCOES)
 def test_nao_diz_que_o_merge_publica(arquivo: str) -> None:
     achado = _MERGE_PUBLICA.search(_sem_marcacao(_ler(arquivo)))
     assert achado is None, achado and achado.group(0)
