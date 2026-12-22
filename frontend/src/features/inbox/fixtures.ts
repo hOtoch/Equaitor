@@ -156,7 +156,7 @@ export const RESUMO_API: NonNullable<DetalheLead["resumo_handoff"]> = {
   gerado_em: "2026-11-20T15:00:00Z",
 }
 
-/** Lead com os campos novos do M13 preenchidos (retirada na loja, recontato, indicações). */
+/** Lead com os campos novos preenchidos (M13: retirada na loja, recontato, indicações; 075: fatos do cliente). */
 export const DETALHE_M13 = detalhe({
   card: CARD_MARIA,
   ficha: FICHA_PARCIAL,
@@ -184,6 +184,12 @@ export const DETALHE_M13 = detalhe({
   indicacoes: [
     { nome: "Carlos Lima", telefone: "11988887777" },
     { nome: "Dani", telefone: "2133334444" },
+  ],
+  fatos_cliente: [
+    { tipo: "para_quem", texto: "pra minha filha" },
+    { tipo: "motivo", texto: "o meu atual trava muito" },
+    { tipo: "ocasiao", texto: "aniversário dela no sábado" },
+    { tipo: "preferencia", texto: "não gosto de celular grande" },
   ],
 })
 
