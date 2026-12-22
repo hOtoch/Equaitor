@@ -262,6 +262,7 @@ def comandos(texto: str) -> list[list[str]]:
 
 _ATRIBUICAO = re.compile(r"^[A-Za-z_]\w*\+?=")
 _DURACAO = re.compile(r"^\d+(\.\d+)?[smhd]?$")
+_MODULO = ("-m", "--module")
 _PYTHON = re.compile(r"^python(\d+(\.\d+)?)?$")
 
 
@@ -270,11 +271,38 @@ def _conjunto(palavras: str) -> frozenset[str]:
 
 
 _PALAVRAS_DO_SHELL = _conjunto("if then elif else while until do ! { }")
-_INVOLUCROS = _conjunto("env sudo nohup nice time timeout stdbuf setsid command exec xargs")
+# Programas que rodam outro, e as opcoes deles que levam valor (`timeout -s KILL 30 gh ...`).
+_INVOLUCROS = {
+    "env": _conjunto("-u --unset -C --chdir"),
+    "sudo": _conjunto(
+        "-u --user -g --group -h --host -p --prompt -C --close-from -D --chdir -R --chroot "
+        "-T --command-timeout -U --other-user -r --role -t --type"
+    ),
+    "nohup": _conjunto(""),
+    "nice": _conjunto("-n --adjustment"),
+    "time": _conjunto("-o --output -f --format"),
+    "timeout": _conjunto("-s --signal -k --kill-after"),
+    "stdbuf": _conjunto("-i --input -o --output -e --error"),
+    "setsid": _conjunto(""),
+    "command": _conjunto(""),
+    "exec": _conjunto("-a"),
+    "xargs": _conjunto(
+        "-a --arg-file -d --delimiter -E -I -L --max-lines -n --max-args -P --max-procs "
+        "-s --max-chars"
+    ),
+}
 _SHELLS = _conjunto("bash sh zsh dash")
+# Opcoes do `uv` e do `uv run` (0.13) e do `poetry` que levam valor, antes ou depois do `run`.
 _VALOR_UV = _conjunto(
-    "--project --directory --with --with-editable --with-requirements --python -p --env-file "
-    "--extra --group --only-group --package"
+    "--project --directory --config-file --cache-dir --color --allow-insecure-host "
+    "--with -w --with-editable --with-requirements --python -p --python-platform --env-file "
+    "--extra --no-extra --group --no-group --only-group --package --no-editable-package "
+    "--index --default-index --index-url -i --extra-index-url --find-links -f --index-strategy "
+    "--keyring-provider --upgrade-package -P --upgrade-group --resolution --prerelease "
+    "--prerelease-package --fork-strategy --exclude-newer --exclude-newer-package "
+    "--no-sources-package --reinstall-package --link-mode --config-setting -C "
+    "--config-settings-package --no-build-isolation-package --no-build-package "
+    "--no-binary-package --refresh-package"
 )
 _VALOR_GH = {
     "workflow": _conjunto("-r --ref -f --raw-field -F --field -R --repo"),
@@ -319,6 +347,14 @@ def _separar(
     return flags, posicionais
 
 
+def _sem_opcoes(palavras: list[str], com_valor: frozenset[str]) -> list[str]:
+    """Tira as opcoes do comeco, com o valor das que levam valor; para no `-m`."""
+    i = 0
+    while i < len(palavras) and palavras[i].startswith("-") and palavras[i] not in _MODULO:
+        i += 2 if palavras[i] in com_valor else 1
+    return palavras[i:]
+
+
 def _programa(palavras: Sequence[str]) -> tuple[str, list[str]]:
     """Programa que o comando roda de fato (sem atribuicoes, `timeout`, `uv run`) e argumentos."""
     resto = list(palavras)
@@ -330,15 +366,16 @@ def _programa(palavras: Sequence[str]) -> tuple[str, list[str]]:
             del resto[0]
         elif nome in _INVOLUCROS:
             involucrado = True
+            resto = _sem_opcoes(resto[1:], _INVOLUCROS[nome])
+        elif involucrado and _DURACAO.match(palavra):
             del resto[0]
-        elif involucrado and (palavra.startswith("-") or _DURACAO.match(palavra)):
-            del resto[0]
-        elif nome in ("uv", "poetry") and resto[1:2] == ["run"]:
-            del resto[:2]
-            while resto and resto[0].startswith("-") and resto[0] != "-m":
-                del resto[: 2 if resto[0] in _VALOR_UV else 1]
-            if resto[:1] == ["-m"]:
-                return "python", resto
+        elif nome in ("uv", "poetry"):
+            subcomando = _sem_opcoes(resto[1:], _VALOR_UV)
+            if subcomando[:1] != ["run"]:
+                return nome, resto[1:]
+            resto = _sem_opcoes(subcomando[1:], _VALOR_UV)
+            if resto and resto[0] in _MODULO:
+                return "python", ["-m", *resto[1:]]
         else:
             return nome, resto[1:]
     return "", []
