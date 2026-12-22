@@ -25,6 +25,7 @@ from app.domain.desconto import PoliticaDesconto, RegraOportunidadeUnica
 from app.domain.estilo import FRASE_EMOJI, FRASE_TOM
 from app.domain.ficha import Ficha, Pendencia, TipoPagamento, pendencias
 from app.domain.formas_pagamento import FormasAceitas
+from app.domain.memoria import FatoCliente, TipoFato
 from app.domain.pagamento import DescontoPixNenhum, RegrasPreco
 from app.domain.perfil_atendimento import (
     Diferencial,
@@ -137,6 +138,7 @@ def estado(
     desconto_pedido_antes: bool = False,
     elogio_ja_feito: bool = False,
     objetivo: str | None = None,
+    fatos: tuple[FatoCliente, ...] = (),
 ) -> str:
     """`formas` so entra na pergunta-modelo de pagamento do objetivo (spec 052)."""
     return mensagem_estado(
@@ -152,6 +154,7 @@ def estado(
         pedido_confirmado=pedido_confirmado,
         desconto_pedido_antes=desconto_pedido_antes,
         elogio_ja_feito=elogio_ja_feito,
+        fatos=fatos,
     )
 
 
@@ -1175,3 +1178,29 @@ def test_linha_do_dia() -> None:
     assert linha_do_dia(date(2026, 12, 18)) == "Mensagens de 18/12 (sexta-feira)"
     assert linha_do_dia(date(2026, 12, 19)) == "Mensagens de 19/12 (sábado)"
     assert linha_do_dia(date(2027, 1, 3)) == "Mensagens de 03/01 (domingo)"
+
+
+# --- memoria da pessoa (spec 075, EQ-576) -------------------------------------------------
+
+
+def test_estado_com_sobre_o_cliente() -> None:
+    """O bloco vem logo depois de "O que ja sabemos", com os fatos, o uso e o orcamento."""
+    ficha = Ficha.vazia().com(uso="fotos", orcamento_max=Dinheiro.de(4000))
+    msg = estado(ficha, fatos=(FatoCliente(TipoFato.PARA_QUEM, "pra minha filha"),))
+
+    assert (
+        "O que já sabemos:\n- Nada registrado ainda.\n\n"
+        "Sobre o cliente:\n- Para quem: pra minha filha\n- Uso: fotos\n"
+        "- Orçamento: até R$ 4.000,00\n\nOBJETIVO DO TURNO" in msg
+    )
+
+
+def test_estado_sem_fato_uso_nem_orcamento_nao_tem_o_bloco() -> None:
+    assert "Sobre o cliente" not in estado(ficha_intermediaria())
+
+
+def test_prompt_manda_anotar_e_retomar_sem_repetir_a_fala() -> None:
+    prefixo = carregar_prefixo()
+    linha = next(x for x in prefixo.splitlines() if "`anotar_contexto`" in x)
+    assert "para quem é" in linha and "ocasião" in linha and "preferência" in linha
+    assert '"Sobre o cliente"' in linha and "sem repetir a fala dele" in linha

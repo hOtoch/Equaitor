@@ -99,6 +99,10 @@ EXTRA_066_GANCHO_PALAVRAS = 210
 # escolhendo a alternativa.
 EXTRA_067_ALTERNATIVAS_CARACTERES = 600
 EXTRA_067_ALTERNATIVAS_PALAVRAS = 100
+# Spec 075 (EQ-576): a linha da memoria da pessoa (anotar com `anotar_contexto` e usar o "Sobre o
+# cliente" do estado sem repetir a fala).
+EXTRA_075_MEMORIA_CARACTERES = 250
+EXTRA_075_MEMORIA_PALAVRAS = 40
 
 
 def ficha_com_so_a_bateria_faltando() -> Ficha:
@@ -140,6 +144,7 @@ def test_texto_de_sistema_cabe_em_120_por_cento_do_anterior_ao_m13() -> None:
         + EXTRA_066_INTENCAO_CARACTERES
         + EXTRA_066_GANCHO_CARACTERES
         + EXTRA_067_ALTERNATIVAS_CARACTERES
+        + EXTRA_075_MEMORIA_CARACTERES
     )
     assert len(prefixo) + len(bloco) <= teto, (
         f"sistema com {len(prefixo) + len(bloco)} caracteres; teto {teto:.0f}"
@@ -170,6 +175,7 @@ def test_palavras_do_sistema_cabem_em_120_por_cento_do_anterior_ao_m13() -> None
         + EXTRA_066_INTENCAO_PALAVRAS
         + EXTRA_066_GANCHO_PALAVRAS
         + EXTRA_067_ALTERNATIVAS_PALAVRAS
+        + EXTRA_075_MEMORIA_PALAVRAS
     )
     assert palavras <= teto, f"{palavras} palavras; teto {teto:.0f}"
 
