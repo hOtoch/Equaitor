@@ -305,7 +305,7 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-544 | Escolha mantida, usado só com o que o cliente disse e sem chamada repetida | `task/071-correcoes-conversa-iphone17` | 2026-12-26 | ✅ na main (spec `docs/specs/071-correcoes-conversa-iphone17/`, subtarefas EQ-545 a EQ-549; PR #509, merge em 2026-12-21; publica com o botão do CD) |
 | EQ-559 | Cliente que quer ver o aparelho e fechar na loja | `task/073-visita-na-loja` | 2026-12-26 | ✅ na main (spec `docs/specs/073-visita-na-loja/`, subtarefas EQ-560 a EQ-563; PR #511, merge em 2026-12-21; publica com o botão do CD) |
 | EQ-565 | Fluxo de desenvolvimento com prova, travas e retro | `task/074-fluxo-com-prova` | 2026-12-26 | ✅ na main (spec `docs/specs/074-fluxo-com-prova/`, subtarefas EQ-566 a EQ-569; PR #512, merge em 2026-12-21) |
-| EQ-484 | Memória da pessoa: o que o cliente conta sobre si | `task/075-memoria-da-pessoa` | 2026-12-26 | 🟡 planejado (spec `docs/specs/075-memoria-da-pessoa/`, subtarefas EQ-575 a EQ-578) |
+| EQ-484 | Memória da pessoa: o que o cliente conta sobre si | `task/075-memoria-da-pessoa` | 2026-12-26 | 🔵 em revisão (spec `docs/specs/075-memoria-da-pessoa/`, subtarefas EQ-575 a EQ-578; PR aberto) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -1238,6 +1238,13 @@ _Atualizado ao final de cada milestone._
   - Instruções: skills, operário, revisor e `CLAUDE.md` no fluxo novo; saíram o `evals.roteiro` e o "merge publica". Os `.md` lidos por teste ligam o job Backend.
   - Ficou de fora: risco por arquivos alterados, merge automático, limite de tamanho de PR, Playwright no CI, proteção de branch no GitHub.
   - Riscos: a trava pega engano, não má-fé; vale a versão do checkout principal (numa branch sem o script, nada é conferido); em `bypassPermissions` o pedido de clique não é garantido; print em repositório privado depende do login no GitHub.
+- **2026-12-22 — EQ-484 Memória da pessoa** (EQ-575 a EQ-578; spec 075).
+  - Domínio: `domain/memoria.py` (`TipoFato`, `FatoCliente`, `trecho_na_fala`, `assunto_sensivel`, `anotar_fato` com 1 fato para "para quem" e "ocasião" e até 3 para motivo e preferência, `linhas_sobre_o_cliente`); estado `fatos_cliente` em `fichas.dados` (estado antigo = sem fatos).
+  - Agente: ferramenta `anotar_contexto` (trecho provado na fala do cliente; assunto sensível não se anota; `nao_anotado` não é erro), bloco "Sobre o cliente:" no estado do turno (fatos, uso e orçamento), uma linha no `sistema_base.md`; 2 casos desejáveis no eval de passo (72 casos) e teste de conversa `test_conversa_memoria.py`.
+  - Fora da conversa: "Sobre o cliente" no aviso ao vendedor (handoff, acordo e visita; substitui a linha de orçamento e uso), no contexto do follow-up (sem a linha do orçamento, que faria o follow-up ser descartado) e `fatos_cliente` no detalhe do lead, com o quadro no painel.
+  - Correções de integração: follow-up sem o orçamento; três furos do filtro sensível ("perdeu o emprego" de terceiro, asma, acamado, tratamento).
+  - Ficou de fora: editar ou apagar fatos no painel, usar os fatos na recomendação ou no fechamento, eval de naturalidade (EQ-486).
+  - Riscos: a IA pode não chamar `anotar_contexto` (o eval mede); o filtro sensível é lista de palavras e erra para os dois lados; a prova é por substring; os 2 casos do eval reconhecem a retomada por palavras (no real, uma boa retomada com outras palavras pode reprovar, sem bloquear).
 - **2026-12-21 — EQ-559 Cliente que quer ver o aparelho e fechar na loja** (EQ-560 a EQ-563; spec 073).
   - Domínio: `domain/visita.py` (`Visita`, `validar_visita` com as regras da retirada, `momento_do_lembrete`, `texto_do_lembrete`, `visita_em_aberto`), `quer_ver_na_loja`, `Passo.HORARIO_VISITA` e a regra `_objetivo_da_visita` no decisor, equivalentes da mesma marca primeiro.
   - Agente: ferramenta `marcar_visita` (marca, remarca, desmarca; `falta_hora` uma vez; recusa fora do horário), estado (`visita`, `visita_pedida`, `hora_visita_perguntada`, `turnos_sem_falar_da_visita`, `ultimo_mostrado`), gancho `turno/visita.py`, aviso ao vendedor no fim da rodada (motivo `visita_marcada`), kanban `com_o_vendedor`.
