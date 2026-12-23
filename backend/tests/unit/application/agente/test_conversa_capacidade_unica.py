@@ -1030,3 +1030,34 @@ async def test_dois_parecidos_saem_uma_vez_cada(monkeypatch: pytest.MonkeyPatch)
     lido = _mensagem_de_estado(c, 5)
     assert _PERGUNTA_DO_PARECIDO not in lido
     assert _ACEITA_OUTRA not in lido
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    "chamada_da_ia", [_registra("c1", _PEDE_17_256), _consulta("c1", _SO_O_17)]
+)
+@pytest.mark.parametrize(
+    ("pergunta", "fala"),
+    [
+        ("Você aceita outra capacidade?", "aceito, desde que seja maior"),
+        ("Você aceita outra capacidade?", "sim, outro modelo"),
+        ("Você aceita outra capacidade?", "beleza, vou pensar"),
+        ("Quer que eu veja outra cor?", "sim"),
+    ],
+)
+async def test_aceite_com_ressalva_nao_grava_a_de_256(
+    monkeypatch: pytest.MonkeyPatch, pergunta: str, fala: str, chamada_da_ia: RespostaRoteirizada
+) -> None:
+    """Revisao do PR #516, 4a rodada: bastava uma palavra de aceite na frase. O sistema so decide
+    quando entende a mensagem inteira (decisao do dono, 2026-12-23)."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        texto(f"Não tenho com 512GB. {pergunta}"),
+        chamada_da_ia,
+        texto("Entendi. Você aceita outra capacidade?"),
+    )
+    await c.turno(fala)
+
+    assert (await _estado(c)).ficha.interesse.capacidade is None
+    assert _ACEITA_OUTRA in _resultado(c, 4)["objetivo"]

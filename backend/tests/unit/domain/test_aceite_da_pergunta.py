@@ -694,6 +694,8 @@ _FORMAS_DA_PERGUNTA = [
     "Você aceita outra capacidade do iPhone 16?",
     "Você aceita o iPhone 16 de 256GB?",
     "Topa ver com menos espaço?",
+    "Não tenho com 512GB, você aceita outra capacidade?",
+    "Ana, aceitaria uma capacidade menor?",
 ]
 
 
@@ -724,6 +726,10 @@ _FORMAS_DA_PERGUNTA = [
         "aceito não",
         "se não tem o de 512 não quero",
         "deixa pra lá",
+        "claro que não",
+        "beleza, não quero",
+        "ok, não quero então",
+        "não, quero o 16 de 512",
     ],
 )
 @pytest.mark.parametrize("resposta", _FORMAS_DA_PERGUNTA)
@@ -784,6 +790,26 @@ def test_aceitou_outra_capacidade(fala: str, resposta: str) -> None:
         "vou pensar",
         "sim, mas queria o de 512",
         "quero o 15 então",
+        # 4a rodada: a frase tem algo alem do aceite
+        "sim, maior",
+        "aceito, desde que seja maior",
+        "sim, a maior que tiver",
+        "sim, outro modelo",
+        "sim, me mostra outros modelos",
+        "sim, de outra marca",
+        "beleza, vou pensar",
+        "ok, vou ver em outra loja",
+        "tudo bem, fica pra próxima",
+        "não tem problema, eu espero chegar",
+        "aceito, mas não quero pagar muito",
+        "sim, se for mais barato",
+        "beleza, valeu",
+        "ok, obrigado",
+        "não, sim",
+        "sim, uma de 1tb",
+        "não quero o de 512",
+        "não quero outro modelo",
+        "se não tem o de 512",
     ],
 )
 def test_na_duvida_nem_aceita_nem_nega_outra_capacidade(fala: str) -> None:
@@ -800,6 +826,11 @@ def test_na_duvida_nem_aceita_nem_nega_outra_capacidade(fala: str) -> None:
         "Aceita outra capacidade ou prefere outro aparelho?",
         "Você aceita a de 128GB?",
         "Entendi.",
+        "Não tenho com 512GB. Quer que eu veja outra cor?",
+        "Você toparia uma capacidade maior?",
+        "Quer saber o preço do de 256GB?",
+        "Posso te mandar uma foto?",
+        "Você aceita outra capacidade do iPhone 15?",
     ],
 )
 def test_sim_a_outra_pergunta_nao_aceita_a_unica(resposta: str) -> None:
