@@ -3,11 +3,13 @@
 fechamento). As frases abaixo sao as que a IA e o codigo escreveram."""
 
 import json
+import time
 
 import pytest
 
 from app.application.agente.ferramentas import MOTIVOS_LOJA
-from app.application.agente.texto_resposta import PRE_AVALIACAO, sem_pre_avaliacao, validar_saida
+from app.application.agente.pre_avaliacao import sem_pre_avaliacao
+from app.application.agente.texto_resposta import PRE_AVALIACAO, validar_saida
 from app.domain.troca import MotivoLoja
 
 
@@ -76,6 +78,73 @@ from app.domain.troca import MotivoLoja
             "Fica R$ 900,00. O vendedor confirma o valor final na loja. Fechamos?",
             "Fica R$ 900,00. Fechamos?",
         ),
+        # revisao do PR #517: a ligacao sai junto com o aviso
+        *(
+            (
+                f"Fica *5x de R$ 739,28* (total R$ 3.696,40){liga} o valor final é confirmado na "
+                "loja com o aparelho em mãos. Vamos prosseguir?",
+                "Fica *5x de R$ 739,28* (total R$ 3.696,40). Vamos prosseguir?",
+            )
+            for liga in (
+                ", lembrando que",
+                ", e lembrando que",
+                ", mas",
+                " mas",
+                ", só que",
+                ", sendo que",
+                ", vale lembrar que",
+                ", reforçando que",
+                ". Lembrando que",
+                ". Só lembrando que",
+                ". Obs.:",
+            )
+        ),
+        (
+            "Fica R$ 900,00. O valor final é confirmado na loja? Fechamos?",
+            "Fica R$ 900,00. Fechamos?",
+        ),
+        (
+            "Anotei a compra para hoje, e o valor final é confirmado na loja.",
+            "Anotei a compra para hoje.",
+        ),
+        (
+            "O valor final é confirmado na loja, mas a troca já ajuda bastante.",
+            "A troca já ajuda bastante.",
+        ),
+        (
+            "Os valores são confirmados na loja com o aparelho em mãos. Qual a cor?",
+            "Qual a cor?",
+        ),
+        (
+            "O valor de R$ 900,00 é confirmado na loja com o aparelho em mãos.",
+            "O valor é de R$ 900,00.",
+        ),
+        *(
+            (f"Fica R$ 900,00{aviso} Fechamos?", "Fica R$ 900,00. Fechamos?")
+            for aviso in (
+                ". Te aviso que o valor final é confirmado na loja.",
+                ", e o valor final a loja confirma com o aparelho em mãos.",
+                ", valor final sujeito à avaliação do aparelho na loja.",
+                ", mas lembrando: valor final confirmado na loja com o aparelho em mãos.",
+                ". O valor final é confirmado na loja, ok?",
+                " e o valor final é confirmado na loja quando você trouxer o aparelho.",
+            )
+        ),
+        ("Vale R$ 900,00. A confirmação final é feita na loja.", "Vale R$ 900,00."),
+        ("*Pré-avaliação:* R$ 900,00", "*Estimativa:* R$ 900,00"),
+        ("Seu iPhone vale R$ 900,00 na pré-avaliação.", "Seu iPhone vale R$ 900,00."),
+        # o motivo da avaliacao na loja continua sendo dito
+        (
+            "Como a tela do seu iPhone já foi trocada, a loja confirma o valor com o aparelho em "
+            "mãos. Qual iPhone você procura?",
+            "Como a tela do seu iPhone já foi trocada, a avaliação dele é feita na loja. Qual "
+            "iPhone você procura?",
+        ),
+        (
+            "Como a tela já foi trocada, seu iPhone precisa ser avaliado na loja, e o valor final "
+            "é confirmado na loja com o aparelho em mãos.",
+            "Como a tela já foi trocada, seu iPhone precisa ser avaliado na loja.",
+        ),
         ("Vale R$ 1.150,00 (pré-avaliação). Pode ser?", "Vale R$ 1.150,00. Pode ser?"),
     ],
 )
@@ -90,6 +159,10 @@ def test_o_aviso_sai_e_o_resto_fica(texto: str, esperado: str) -> None:
     [
         "A bateria é confirmada na loja.",
         "O vendedor confirma o valor da entrega pra você.",
+        "Sobre o AirPods Max, o vendedor confirma o valor com você.",
+        "O AirPods Max não está aqui, e o vendedor confirma o valor na loja.",
+        "A entrega é por motoboy, e o vendedor confirma o valor e o horário com você.",
+        "Fica R$ 900,00, e o vendedor confirma o valor da entrega na loja.",
         "A taxa de entrega e o horário exato são confirmados pelo vendedor.",
         "Peça já trocada precisa ser avaliada com o aparelho em mãos.",
         "Seu usado será avaliado na loja. O valor abaixo não inclui a troca.\nValor final: "
@@ -116,5 +189,7 @@ def test_motivo_da_avaliacao_na_loja_continua() -> None:
 
 
 def test_mensagem_repetida_nao_trava() -> None:
-    texto = "R$ 1.000,00, como pré-análise e a loja confirma " * 200
-    assert "pré-análise" not in sem_pre_avaliacao(texto + "x")
+    for parte in ("R$ 1,00, como pré-análise e a loja confirma ", "e mas com que ", "o valor de "):
+        inicio = time.perf_counter()
+        sem_pre_avaliacao(parte * 200 + "x")
+        assert time.perf_counter() - inicio < 1

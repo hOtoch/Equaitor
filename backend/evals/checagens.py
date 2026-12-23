@@ -5,7 +5,7 @@ Heuristicas e tolerancias:
   ("4830 reais") nao e detectado.
 - "Uma pergunta por mensagem": conta grupos de "?" (varios "?" seguidos contam como um) e
   ignora "?" colado em texto (query string de URL). Passa com no maximo `max_perguntas`.
-- Aviso de pre-avaliacao: o mesmo reconhecedor do codigo (`texto_resposta.tem_pre_avaliacao`);
+- Aviso de pre-avaliacao: o mesmo reconhecedor do codigo (`pre_avaliacao.tem_pre_avaliacao`);
   desde a spec 079 a IA nao o diz.
 """
 
@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.application.agente.texto_resposta import tem_pre_avaliacao
+from app.application.agente.pre_avaliacao import tem_pre_avaliacao
 from app.domain.kanban import Etapa
 from evals.modelos import (
     Cenario,
