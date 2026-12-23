@@ -15,8 +15,12 @@ CONSERTO = "fora_de_celular_conserto_t2"
 USADO = "fora_de_celular_vender_usado_t2"
 SAMSUNG = "fora_de_celular_samsung_t2"
 CAPINHA = "roteiro_acessorio_t3"
-TRANSFEREM = (IPAD, CONSERTO, USADO)
-TODOS = (*TRANSFEREM, SAMSUNG, CAPINHA)
+PRECO_CONSERTO = "fora_de_celular_preco_conserto_t2"
+CAPINHA_MODELO = "fora_de_celular_capinha_modelo_t2"
+IPHONE_E_CAPINHA = "fora_de_celular_iphone_capinha_t2"
+TRANSFEREM = (IPAD, CONSERTO, USADO, PRECO_CONSERTO, CAPINHA_MODELO)
+SO_AVISAM = (CAPINHA, IPHONE_E_CAPINHA)
+TODOS = (*TRANSFEREM, SAMSUNG, *SO_AVISAM)
 
 
 def _casos() -> dict[str, CasoPasso]:
@@ -51,14 +55,15 @@ async def test_sem_compra_o_turno_transfere(id_: str) -> None:
     assert r.turno.motivo_handoff == "fora_de_celular"
 
 
-async def test_capinha_no_meio_da_venda_so_avisa() -> None:
-    r = await _rodar(_casos()[CAPINHA])
+@pytest.mark.parametrize("id_", SO_AVISAM)
+async def test_com_compra_so_avisa(id_: str) -> None:
+    r = await _rodar(_casos()[id_])
     (chamada,) = [f for f in r.turno.ferramentas if f.nome == "chamar_vendedor"]
     assert chamada.resultado["conversa_segue_com_voce"] is True
     assert not r.turno.handoff
 
 
-@pytest.mark.parametrize("id_", [*TRANSFEREM, CAPINHA])
+@pytest.mark.parametrize("id_", [*TRANSFEREM, *SO_AVISAM])
 async def test_responder_sozinha_como_antes_reprova(id_: str) -> None:
     so_texto = FakeLLM([RespostaRoteirizada(texto="Isso o vendedor confirma na loja. Ok?")] * 3)
     r = await _rodar(_casos()[id_], so_texto)

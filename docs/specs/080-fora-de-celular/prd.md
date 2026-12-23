@@ -20,6 +20,7 @@ Hoje a IA responde sozinha a quem pede algo que não é celular ("acessório o v
 |---|---|
 | "vocês têm iPad?", sem compra de celular em andamento | A IA diz que vai passar para um atendente e a conversa é transferida. Não diz se tem nem o preço |
 | "vocês consertam tela?" ou "compram iPhone usado?", sem compra em andamento | Igual: avisa e transfere |
+| "quanto custa trocar a tela do iPhone 16?", "tem capinha pro iPhone 15?", sem compra em andamento | Transfere: o modelo citado no pedido não é compra |
 | "tem capinha pra ele?", com um iPhone já em negociação | O atendente é avisado no WhatsApp com o pedido; a IA diz que um atendente vai responder sobre isso e segue a venda do iPhone |
 | O cliente repete o mesmo pedido na mesma venda | A IA lembra que o atendente já foi avisado; não sai outro aviso |
 | "quero um iPhone 15 e uma capinha", na mesma mensagem | Conta como compra em andamento: avisa e segue |

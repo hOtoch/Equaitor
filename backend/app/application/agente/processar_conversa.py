@@ -913,6 +913,7 @@ class _Turno:
             fotos=c._fotos,
             ritmo=self._voz.respostas.ritmo if self._voz is not None else None,
             horario_ia=self._horario_ia,
+            interesse_antes=self._estado_antes.ficha.interesse,
         )
         if c._parede is not None:
             # com relogio injetado (testes, eval), as ferramentas comparam horarios com ele

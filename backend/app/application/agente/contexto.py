@@ -12,6 +12,7 @@ from app.application.config.casos_de_uso import CasosDeUsoConfig
 from app.application.estoque import EstoquePort
 from app.application.fotos import RepositorioFotos
 from app.domain.estoque import Condicao
+from app.domain.ficha import InteresseInformado
 from app.domain.horario_ia import HorarioIa
 from app.domain.perfil_atendimento import Ritmo
 from app.domain.proximo_passo import Candidato
@@ -48,6 +49,9 @@ class ContextoFerramentas:
     horario_ia: Callable[[], Awaitable[HorarioIa | None]] | None = None
     """O horario de atendimento da IA da loja (lido so quando a ferramenta precisa; None = sem
     horario, 24h): o lembrete da visita nao sai com a IA fechada (spec 073)."""
+    interesse_antes: InteresseInformado | None = None
+    """O interesse da ficha no comeco do turno: o modelo que so apareceu na mensagem de agora pode
+    ser o do aparelho a consertar ou a vender (spec 080). None = fora de uma conversa."""
 
 
 class ErroFerramenta(Exception):

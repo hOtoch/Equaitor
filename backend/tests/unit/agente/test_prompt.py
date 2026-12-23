@@ -651,8 +651,8 @@ def test_prompt_manda_o_pedido_que_nao_e_celular_para_o_atendente() -> None:
         "vender o usado",
         "`tipo` e `trecho`",
         "celular de outra marca não entra",
-        "registre antes o celular que ele quiser",
-        "conserto e venda do usado não são interesse",
+        "o modelo citado aí não é interesse",
+        "`quer_celular` se ele também quer comprar um",
     ):
         assert trecho in motivos, trecho
     assert "Acessório" not in nunca and "vender o usado" not in nunca

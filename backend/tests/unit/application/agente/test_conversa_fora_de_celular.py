@@ -31,9 +31,18 @@ _AVISO_CAPINHA = "Um atendente vai te responder sobre a capinha. Qual cor você 
 
 
 def _fora(
-    id_: str, trecho: str, tipo: str = "acessorio", *antes: tuple[str, dict[str, Any]]
+    id_: str,
+    trecho: str,
+    tipo: str = "acessorio",
+    *antes: tuple[str, dict[str, Any]],
+    quer_celular: bool | None = None,
 ) -> RespostaRoteirizada:
-    entrada = {"motivo": "fora_de_celular", "tipo": tipo, "trecho": trecho}
+    entrada = {
+        "motivo": "fora_de_celular",
+        "tipo": tipo,
+        "trecho": trecho,
+        "quer_celular": quer_celular,
+    }
     return RespostaRoteirizada(
         chamadas=[
             *(chamada(f"{id_}-{i}", nome, e) for i, (nome, e) in enumerate(antes)),
@@ -167,7 +176,13 @@ async def test_iphone_e_capinha_na_mesma_mensagem_contam_como_compra() -> None:
     c = await _cenario(
         [
             texto("Oi, Ana! Qual aparelho você procura?"),
-            _fora("f1", "e uma capinha", "acessorio", ("registrar_interesse", INTERESSE_16)),
+            _fora(
+                "f1",
+                "e uma capinha",
+                "acessorio",
+                ("registrar_interesse", INTERESSE_16),
+                quer_celular=True,
+            ),
             texto(_AVISO_CAPINHA),
         ],
         nome_contato="Ana",
@@ -177,6 +192,34 @@ async def test_iphone_e_capinha_na_mesma_mensagem_contam_como_compra() -> None:
 
     assert c.painel_repo.leads[c.lead_id].dono == "ia"
     assert [seguiu for _, seguiu in _avisos(c)] == [True]
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    ("fala", "tipo"),
+    [
+        ("quanto custa trocar a tela do iphone 16?", "conserto"),
+        ("tem capinha pro iphone 16?", "acessorio"),
+        ("vocês compram iphone 16 usado?", "vender_usado"),
+    ],
+)
+async def test_o_modelo_citado_no_pedido_nao_e_compra(fala: str, tipo: str) -> None:
+    """Revisao do PR #518 (2026-12-23): a IA consultou o estoque do modelo citado no conserto, ele
+    entrou na ficha e a conversa so avisou o atendente, em vez de ser transferida."""
+    c = await _cenario(
+        [
+            texto("Oi, Ana! Como posso te ajudar?"),
+            _fora("f1", fala, tipo, ("consultar_estoque", INTERESSE_16)),
+            texto("Ana, vou te passar para um atendente, que responde sobre isso."),
+        ],
+        nome_contato="Ana",
+    )
+    await c.turno("oi")
+    await c.turno(fala)
+
+    assert c.painel_repo.leads[c.lead_id].dono == "vendedor"
+    assert _avisos(c) == [(f"Pedido fora de celular: «{fala}»", False)]
+    assert (await _estado(c)).ficha.interesse.modelo is None  # nao vira aparelho desejado
 
 
 @pytest.mark.conversa

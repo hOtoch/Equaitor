@@ -273,11 +273,16 @@ def _exigir_trecho(trecho: str, estado: EstadoAtendimento, ctx: ContextoFerramen
     )
 
 
-def _compra_em_andamento(estado: EstadoAtendimento) -> bool:
-    """Ha um celular sendo comprado: modelo ou aparelho na ficha, visita marcada ou acordo."""
-    interesse = estado.ficha.interesse
+def _compra_em_andamento(
+    entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
+) -> bool:
+    """Ha um celular sendo comprado: ele tambem quer um nesta mensagem, ou ja havia modelo ou
+    aparelho na ficha, visita marcada ou acordo. O modelo que entrou na ficha neste turno nao
+    conta: em "quanto custa trocar a tela do iphone 16?" ele e o do conserto."""
+    interesse = ctx.interesse_antes or estado.ficha.interesse
     return (
-        interesse.modelo is not None
+        entrada.get("quer_celular") is True
+        or interesse.modelo is not None
         or interesse.sku_estoque_confirmado is not None
         or visita_marcada(estado)
         or estado.acordo is not None
@@ -294,9 +299,8 @@ def _fora_de_celular(
     """Spec 080: o codigo confere o trecho e decide entre transferir e so avisar o atendente (o
     aviso sai ao fim da rodada, por `aviso_fora_de_celular`)."""
     trecho = _exigir_pedido_fora(entrada)
-    destino = destino_fora_de_celular(
-        compra_em_andamento=_compra_em_andamento(estado), ia_retornou=estado.ia_retornou
-    )
+    em_compra = _compra_em_andamento(entrada, estado, ctx)
+    destino = destino_fora_de_celular(compra_em_andamento=em_compra, ia_retornou=estado.ia_retornou)
     so_avisa = destino is DestinoForaDeCelular.SO_AVISAR
     if so_avisa and pedido_ja_avisado(trecho, estado.pedidos_fora_de_celular):
         return _Saida(
@@ -312,6 +316,9 @@ def _fora_de_celular(
         )
     _exigir_trecho(trecho, estado, ctx)
     trecho = trecho_do_pedido(trecho)
+    if not em_compra and ctx.interesse_antes is not None:
+        # o modelo citado no pedido nao e o aparelho desejado: sai da ficha e do resumo
+        estado = replace(estado, ficha=replace(estado.ficha, interesse=ctx.interesse_antes))
     novo = _com_o_pendente(estado, trecho)
     if so_avisa:
         return _Saida(
@@ -442,10 +449,11 @@ _DEF_CHAMAR_VENDEDOR = DefinicaoFerramenta(
         "como capinha, película, carregador, cabo ou fone; conserto ou assistência; ou só quer "
         "vender o usado, sem querer outro aparelho). Em 'fora_de_celular' mande 'tipo' e 'trecho' "
         "(as palavras do cliente, copiadas); celular de qualquer marca, aparelho para a troca e "
-        "brinde não são esse motivo. Se na mesma mensagem ele quer um celular, registre o "
-        "interesse ANTES de chamar; conserto (mesmo citando o modelo) e venda do usado não são "
-        "interesse de compra, não registre. O sistema transfere ou só avisa o atendente: siga o "
-        "que o resultado disser. O sistema confere a mensagem do cliente: sem a evidência do "
+        "brinde não são esse motivo. O modelo citado no pedido ('tela do iPhone 11', 'capinha pro "
+        "iPhone 15') não é interesse de compra: não registre nem consulte estoque ou preço, chame "
+        "direto. Se ele também quer comprar um celular, mande 'quer_celular' true. O "
+        "sistema transfere ou só avisa o atendente: siga o que o resultado disser. O "
+        "sistema confere a mensagem do cliente: sem a evidência do "
         "motivo, recusa. Não chame por brinde, garantia, entrega, celular de outra marca, "
         "palavrão ou assunto fora do escopo: responda você. Não chame só porque o cliente quer "
         "fechar: conduza com fechar_acordo. Ao transferir, avise o cliente que um vendedor "
@@ -470,6 +478,13 @@ _DEF_CHAMAR_VENDEDOR = DefinicaoFerramenta(
                 "Só em fora_de_celular: o trecho que o cliente escreveu pedindo, copiado; nos "
                 "outros motivos, null."
             ),
+            "quer_celular": {
+                "type": ["boolean", "null"],
+                "description": (
+                    "Só em fora_de_celular: true se na mesma mensagem ele também quer comprar um "
+                    "celular ('quero um iPhone 15 e uma capinha'); senão, null."
+                ),
+            },
         }
     ),
     # o codigo confere motivo, tipo e trecho; fora do strict para nao estourar o limite de unioes

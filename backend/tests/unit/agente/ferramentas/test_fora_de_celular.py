@@ -25,8 +25,14 @@ async def _pedir(
     estado: EstadoAtendimento = VAZIO,
     trecho: str = "vocês têm iPad?",
     tipo: str | None = "outro_produto",
+    quer_celular: bool | None = None,
 ) -> Any:
-    entrada = {"motivo": "fora_de_celular", "tipo": tipo, "trecho": trecho}
+    entrada = {
+        "motivo": "fora_de_celular",
+        "tipo": tipo,
+        "trecho": trecho,
+        "quer_celular": quer_celular,
+    }
     return await amb.rodar("chamar_vendedor", entrada, estado)
 
 
@@ -65,6 +71,13 @@ async def test_com_compra_em_andamento_ou_ia_de_volta_so_avisa(
     assert r.estado.pedidos_fora_de_celular == ("vocês têm iPad?",)
     assert r.conteudo["conversa_segue_com_voce"] is True
     assert "atendente" in r.conteudo["mensagem"].lower()
+
+
+async def test_quer_celular_tambem_so_avisa_mesmo_sem_modelo_na_ficha() -> None:
+    """ "quero um iphone e uma capinha": e compra, em qualquer ordem de chamada."""
+    r = await _pedir(await _amb(), quer_celular=True)
+    assert not r.estado.handoff_solicitado
+    assert r.conteudo["conversa_segue_com_voce"] is True
 
 
 async def test_visita_desmarcada_nao_e_compra_em_andamento() -> None:
@@ -139,7 +152,7 @@ def test_o_estado_novo_vai_e_volta_e_o_antigo_le_vazio() -> None:
 async def test_o_esquema_tem_os_parametros_do_motivo() -> None:
     definicao = next(d for d in (await _amb()).catalogo.definicoes() if d.nome == "chamar_vendedor")
     props = definicao.esquema_json["properties"]
-    assert set(props) == {"motivo", "tipo", "trecho"}
+    assert set(props) == {"motivo", "tipo", "trecho", "quer_celular"}
     assert "fora_de_celular" in props["motivo"]["enum"]
     for texto in ("iPad", "capinha", "conserto", "vender o usado", "qualquer marca", "brinde"):
         assert texto in definicao.descricao, texto
