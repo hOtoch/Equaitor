@@ -14,15 +14,14 @@ O aviso saía na ficha de confirmação e na mensagem de fechamento (escrito pel
 |---|---|
 | Ficha de confirmação e mensagem de fechamento | Saem sem o aviso |
 | Resultado da proposta que a IA recebe | Não traz mais a frase |
-| A IA escreve o aviso por conta própria, com o valor na mesma frase | O aviso sai; o valor e a pergunta ficam |
-| A IA escreve uma frase só com o aviso | A frase é apagada |
 | Troca que só pode ser avaliada na loja (peça trocada, outro defeito) | O motivo continua sendo dito: não é o aviso |
 
 ## Fora do escopo
 - A observação do orçamento enviado ao ERP ("Pré-avaliação, valor final confirmado na loja."): é para a loja, não para o cliente.
+- Tirar o aviso quando a IA o escreve por conta própria. Um filtro foi tentado e retirado por decisão do dono (2026-12-23): em frase livre ele deixava pedaços soltos. Sem a ordem na proposta, a IA perde o motivo para dizê-lo; o eval mede.
 - A regra de negócio: a loja continua podendo rever o valor com o aparelho em mãos.
 
 ## Critérios de aceite
-- [ ] Nenhuma mensagem da conversa (oferta, ficha, fechamento, estimativa da troca) traz o aviso
+- [ ] A ficha e a mensagem de fechamento saem sem o aviso
 - [ ] Nada do que a IA recebe manda dizê-lo
 - [ ] O eval de passo reprova o aviso, em vez de exigi-lo

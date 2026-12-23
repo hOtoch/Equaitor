@@ -32,7 +32,7 @@ from .apoio_processar import (
 # Resposta 14 do caso real (anonimizada: sem nome nem telefone): 1 paragrafo de ~400 caracteres.
 RESPOSTA_14 = (
     "Pela tabela, seu iPhone 11 256GB vale até R$ 1.050,00 se estiver sem detalhes. "
-    "É uma boa troca, e o vendedor confere tudo com você na hora da entrega. "
+    "É só uma pré-análise, a loja confirma o valor com o aparelho em mãos. "
     "Com a troca, o iPhone 16 Pro Max 256GB novo fica a partir de R$ 3.950,00 no Pix "
     "ou 18x a partir de R$ 255,96 no cartão. "
     "A tela dele está trincada ou com algum dano?"

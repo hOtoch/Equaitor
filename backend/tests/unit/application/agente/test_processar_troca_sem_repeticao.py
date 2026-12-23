@@ -134,11 +134,11 @@ async def test_valor_da_troca_so_na_resposta_da_bateria_e_a_repeticao_pede_reesc
     # da capacidade a carcaca: nenhum valor da troca nem preco com troca
     for r in respostas[:5]:
         assert "R$" not in r, r
-    # fim da avaliacao: valor estimado, uma vez, sem o aviso; o preco com troca so sai depois
+    # fim da avaliacao: valor estimado, uma vez, como pre-analise; o preco com troca so sai depois
     # da data da compra (spec 028, caso de 2026-12-11)
     final = respostas[5]
     assert VALOR_TROCA in final and PRECO_COM_TROCA not in final
-    assert "pré-análise" not in final  # spec 079: o codigo tira o aviso
+    assert "pré-análise" in final
     assert final.rstrip().endswith("?") and final.count("?") == 1
     # a resposta da data repetiu o valor e o aviso: reescrita pedida, a 2a versao sai como a IA a
     # escreveu (o preco com a troca e informacao nova e fica)
@@ -160,13 +160,12 @@ async def test_valor_repetido_depois_da_reescrita_sai_inteiro_e_o_evento_conta()
     c = await _cenario(conferencia=True, reescrita=repetida)
     await _falas(c)
 
-    assert VALOR_TROCA in c.canal.textos[6] and "pré-análise" not in c.canal.textos[6]
+    assert VALOR_TROCA in c.canal.textos[6] and "pré-análise" in c.canal.textos[6]
     assert c.canal.textos[6].startswith("Fechou, janeiro. Pela tabela")
     assert c.tipos_de_evento().count("reescrita_pedida") == 1
     eventos = [(e.tipo, e.payload) for e in c.eventos.registrados]
     assert ("conferencia_nao_cumprida", {"faltas": ["repeticao"]}) in eventos
-    corrigidas = [p["tipo"] for t, p in eventos if t == "saida_corrigida"]
-    assert set(corrigidas) == {"pre_avaliacao"}  # so o aviso (spec 079); o valor repetido fica
+    assert "saida_corrigida" not in c.tipos_de_evento()
 
 
 async def test_estimativa_marcada_como_dita_so_no_fim_e_ferramenta_para_de_colar() -> None:
