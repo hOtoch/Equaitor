@@ -701,6 +701,9 @@ _FORMAS_DA_PERGUNTA = [
     "Só tenho 256GB. Aceita essa capacidade?",
     "Você aceita outra capacidade no iPhone 16?",
     "Você aceita uma capacidade diferente?",
+    "Você aceita outra capacidade para o iPhone 16?",
+    "Você aceita outra capacidade para o presente?",
+    "Não tenho com 512GB, só com 256GB. Aceita essa capacidade?",
 ]
 
 
@@ -732,6 +735,11 @@ _FORMAS_DA_PERGUNTA = [
         "se não tem o de 512 não quero",
         "deixa pra lá",
         "claro que não",
+        "é pouco",
+        "não, é pouco",
+        "não gostei",
+        "não me serve",
+        "não quero esse",
         "beleza, não quero",
         "ok, não quero então",
         "não, quero o 16 de 512",
@@ -773,6 +781,15 @@ def test_negou_outra_capacidade(fala: str, resposta: str) -> None:
         "sim, obrigado",
         "aceito, obrigada",
         "pode ser sim, obrigado",
+        "pode sim, obrigado",
+        "com certeza, obrigado",
+        "isso, obrigado",
+        "serve, obrigado",
+        "fico com essa, obrigado",
+        "aceito essa, obrigada",
+        "sim, muito obrigado",
+        "aceito então",
+        "por que não?",
     ],
 )
 @pytest.mark.parametrize("resposta", _FORMAS_DA_PERGUNTA)
@@ -827,6 +844,10 @@ def test_aceitou_outra_capacidade(fala: str, resposta: str) -> None:
         "tá bom, menos de 512",
         "menos de 512, tudo bem",
         "não, tá bom essa mesmo",
+        "quero maior",
+        "quero mais memória",
+        "tudo bem, obrigado",
+        "se não tem, tudo bem, obrigado",
     ],
 )
 def test_na_duvida_nem_aceita_nem_nega_outra_capacidade(fala: str) -> None:
@@ -850,6 +871,12 @@ def test_na_duvida_nem_aceita_nem_nega_outra_capacidade(fala: str) -> None:
         "Você aceita outra capacidade do iPhone 15?",
         "Você aceita outra capacidade do iPhone 16 Pro?",
         "Você aceita o iPhone 16 Pro Max de 256GB?",
+        "Você aceita o 16 Pro de 256GB?",
+        "Você aceita outra capacidade para o iPhone 16 Pro?",
+        "Você aceita outra capacidade para o 16 Pro?",
+        "O de 512GB só tem em rosa. Você aceita essa capacidade?",
+        "O de 512GB passa do valor. Aceita essa capacidade?",
+        "O iPhone 16 Pro tem de 256GB. Aceita essa capacidade?",
     ],
 )
 def test_sim_a_outra_pergunta_nao_aceita_a_unica(resposta: str) -> None:
@@ -887,3 +914,29 @@ def test_mensagem_repetida_nao_trava(pedaco: str) -> None:
             negou_outra_capacidade(pedaco * 100 + "moço", pergunta, p)
             aceitou_a_capacidade(pedaco * 100 + "moço", pergunta, p)
     assert time.perf_counter() - inicio < 2
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "não, queria maior",
+        "não, quero mais memória",
+        "não, quero mais espaço",
+        "não, queria um maior",
+        "não quero mais",
+        "não, preciso de mais espaço",
+    ],
+)
+def test_nao_queria_maior_e_recusa(fala: str) -> None:
+    """Revisao do PR #516, 6a rodada: a leitura sem travamento perdeu esta familia."""
+    assert recusou_a_capacidade(fala, SERVE, _QUERIA_512) is None
+
+
+@pytest.mark.parametrize("fala", ["quero maior", "quero mais memória", "vou pensar", "sim, maior"])
+def test_so_a_lista_recusa_outra_capacidade(fala: str) -> None:
+    """6a rodada: fora das listas, a recusa a "serve?" encerrava o assunto por outro caminho."""
+    assert recusou_a_capacidade(fala, _ACEITA_OUTRA, _OUTRA_PERGUNTADA) is False
+
+
+def test_nao_a_outra_capacidade_continua_recusa() -> None:
+    assert recusou_a_capacidade("não", _ACEITA_OUTRA, _OUTRA_PERGUNTADA) is None
