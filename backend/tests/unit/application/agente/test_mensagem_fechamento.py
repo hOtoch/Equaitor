@@ -13,7 +13,6 @@ HORARIOS = (
     "sex: 09:00-18:00; sab: 09:00-14:00"
 )
 PIX = {"tipo": "email", "chave": "pix@lojademo.exemplo", "favorecido": "Loja Demo Celulares"}
-OBS = "Obs.: esta é uma pré-avaliação. O valor final é confirmado na loja com o aparelho em mãos."
 
 
 def _acordo(
@@ -61,9 +60,7 @@ def test_pix_sem_troca_em_paragrafos_com_poucos_emojis() -> None:
         f"📍 {ENDERECO}\n"
         "🕘 Segunda a sexta, das 9h às 18h. Sábado, das 9h às 14h. Domingo fechado\n"
         "\n"
-        "Obrigado pela preferência! Um vendedor vai continuar o atendimento com você na loja.\n"
-        "\n"
-        f"{OBS}"
+        "Obrigado pela preferência! Um vendedor vai continuar o atendimento com você na loja."
     )
     assert _emojis(texto) <= 3
     assert "?" not in texto  # nada de pergunta no fechamento
@@ -85,7 +82,7 @@ def test_com_troca_mostra_primeiro_o_usado_e_depois_o_valor_final_descontado() -
         "\n\nSeu iPhone 15 256GB entra na troca por R$ 2.950,00\n"
         "Fica R$ 1.350,00 à vista no Pix\n\n"
     ) in texto
-    assert texto.endswith(OBS)
+    assert "pré-avaliação" not in texto and texto.endswith("com você na loja.")  # spec 079
 
 
 def test_mensagem_final_com_desconto_diz_so_o_valor_final() -> None:

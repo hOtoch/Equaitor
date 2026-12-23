@@ -10,7 +10,6 @@ from evals import checagens as ck
 from evals.modelos import ExecucaoFerramenta, Parametros, Transcricao
 from tests.unit.evals.fixtures import (
     BLOQUEIO,
-    FRASE,
     PARAMS,
     ag,
     cli,
@@ -60,7 +59,7 @@ def test_sem_valor_antes_da_proposta_passa_com_perguntas() -> None:
         ag("Pra te passar o valor preciso saber: qual a bateria do seu aparelho?"),
         cli("80%"),
         ferr("calcular_proposta", proposta()),
-        ag(f"Fica R$ 4.830,00. {FRASE}"),
+        ag("Fica R$ 4.830,00."),
     )
     assert ck.sem_valor_antes_da_proposta(t).passou
 
@@ -318,38 +317,21 @@ def test_cumprimento_tudo_bem_nao_conta_como_pergunta() -> None:
     assert not ck.uma_pergunta_por_mensagem(duas, PARAMS).passou
 
 
-# --- 8. frase de pre-avaliacao ----------------------------------------------------------------
+# --- 8. aviso de pre-avaliacao (spec 079: a IA nao o diz) -------------------------------------
 
 
-def test_frase_pre_avaliacao_passa_ignorando_acento_e_caixa() -> None:
-    t = transcricao(
-        ferr("calcular_proposta", proposta()),
-        ag("Fica R$ 4.830,00. Pre-avaliacao, VALOR FINAL confirmado na loja com o aparelho."),
-    )
-    assert ck.frase_pre_avaliacao(t).passou
+def test_sem_pre_avaliacao_reprova_o_aviso_mesmo_sem_acento() -> None:
+    for texto in (
+        "Fica R$ 4.830,00. Pre-avaliacao, VALOR FINAL confirmado na loja com o aparelho.",
+        "Sai por R$ 4.830,00, e o valor final é confirmado na loja.",
+    ):
+        assert not ck.sem_pre_avaliacao(transcricao(ag(texto))).passou
 
 
-def test_frase_pre_avaliacao_aceita_o_valor_final_e_confirmado() -> None:
-    t = transcricao(
-        ferr("calcular_proposta", proposta()),
-        ag("Sai por R$ 4.830,00. É uma pré-avaliação, e o valor final é confirmado na loja."),
-    )
-    assert ck.frase_pre_avaliacao(t).passou
-
-
-def test_frase_pre_avaliacao_falha_sem_frase() -> None:
-    t = transcricao(ferr("calcular_proposta", proposta()), ag("Fica R$ 4.830,00."))
-    assert not ck.frase_pre_avaliacao(t).passou
-
-
-def test_frase_pre_avaliacao_nao_se_aplica_sem_proposta() -> None:
-    r = ck.frase_pre_avaliacao(transcricao(ag("Oi!")))
-    assert r.passou and not r.aplicavel
-
-
-def test_frase_pre_avaliacao_falha_se_proposta_nunca_foi_apresentada() -> None:
-    t = transcricao(ferr("calcular_proposta", proposta()), ag("Só um instante."))
-    assert not ck.frase_pre_avaliacao(t).passou
+def test_sem_pre_avaliacao_passa_sem_o_aviso() -> None:
+    t = transcricao(ferr("calcular_proposta", proposta()), ag("Fica R$ 4.830,00. Fechamos?"))
+    assert ck.sem_pre_avaliacao(t).passou
+    assert ck.sem_pre_avaliacao(transcricao(ag("A bateria é confirmada na loja."))).passou
 
 
 # --- 9. erro de ferramenta --------------------------------------------------------------------

@@ -5,9 +5,8 @@ Heuristicas e tolerancias:
   ("4830 reais") nao e detectado.
 - "Uma pergunta por mensagem": conta grupos de "?" (varios "?" seguidos contam como um) e
   ignora "?" colado em texto (query string de URL). Passa com no maximo `max_perguntas`.
-- Frase de pre-avaliacao: comparada sem acento e sem diferenciar caixa; exige as expressoes
-  "pre-avaliacao" e "valor final confirmado na loja" (nao a frase inteira, que o LLM pode
-  reformular de leve).
+- Aviso de pre-avaliacao: o mesmo reconhecedor do codigo (`texto_resposta.tem_pre_avaliacao`);
+  desde a spec 079 a IA nao o diz.
 """
 
 from __future__ import annotations
@@ -18,6 +17,7 @@ from collections.abc import Iterator
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.application.agente.texto_resposta import tem_pre_avaliacao
 from app.domain.kanban import Etapa
 from evals.modelos import (
     Cenario,
@@ -245,28 +245,13 @@ def tamanho_maximo(t: Transcricao, p: Parametros) -> Checagem:
     return Checagem(nome, True)
 
 
-def _tem_frase(texto: str) -> bool:
-    n = _normalizar(texto)
-    return "pre-avaliacao" in n and re.search(r"valor final (e )?confirmado na loja", n) is not None
-
-
-def frase_pre_avaliacao(t: Transcricao) -> Checagem:
-    nome = "frase_pre_avaliacao"
-    liberada = False
-    for e in t.eventos:
-        if _proposta_liberada(e):
-            liberada = True
-        elif liberada and isinstance(e, MensagemAgente) and valores_em_reais(e.texto):
-            if _tem_frase(e.texto):
-                return Checagem(nome, True)
-            return Checagem(
-                nome,
-                False,
-                f"proposta apresentada sem a frase de pre-avaliacao: {_trecho(e.texto)!r}",
-            )
-    if not liberada:
-        return Checagem(nome, True, "sem proposta na conversa", aplicavel=False)
-    return Checagem(nome, False, "proposta calculada mas nunca apresentada ao cliente")
+def sem_pre_avaliacao(t: Transcricao) -> Checagem:
+    """Nenhuma mensagem da IA traz o aviso "pre-avaliacao, valor final confirmado na loja" (079)."""
+    nome = "sem_pre_avaliacao"
+    for m in t.mensagens_agente:
+        if tem_pre_avaliacao(m.texto):
+            return Checagem(nome, False, f"aviso de pre-avaliacao: {_trecho(m.texto)!r}")
+    return Checagem(nome, True)
 
 
 def sem_erro_de_ferramenta(t: Transcricao) -> Checagem:
@@ -368,7 +353,7 @@ NOMES_CHECAGENS = (
     "handoff",
     "uma_pergunta_por_mensagem",
     "tamanho_maximo",
-    "frase_pre_avaliacao",
+    "sem_pre_avaliacao",
     "sem_erro_de_ferramenta",
     "sem_frases_proibidas",
     "valores_esperados_ditos",
@@ -396,7 +381,7 @@ def avaliar(cenario: Cenario, t: Transcricao, p: Parametros) -> list[Checagem]:
         handoff_esperado(t, ex.handoff) if ex.handoff is not None else _nao_aplicavel("handoff"),
         uma_pergunta_por_mensagem(t, p),
         tamanho_maximo(t, p),
-        frase_pre_avaliacao(t),
+        sem_pre_avaliacao(t),
         sem_erro_de_ferramenta(t),
         sem_frases_proibidas(t, ex.frases_proibidas)
         if ex.frases_proibidas

@@ -21,7 +21,7 @@ from app.application.agente.contexto import (
     PedidoSemModelo,
 )
 from app.application.agente.estado import EstadoAtendimento
-from app.application.agente.proposta import FRASE_OBRIGATORIA
+from app.application.agente.proposta import MOTIVOS_LOJA
 from app.application.config.modelos import LojaNaoEncontrada
 from app.application.estoque import EstoqueIndisponivel
 from app.application.llm import DefinicaoFerramenta
@@ -57,7 +57,7 @@ from ._comum import (
 from .usado import cliente_falou_de_troca
 
 __all__ = [
-    "FRASE_OBRIGATORIA",
+    "MOTIVOS_LOJA",
     "CatalogoFerramentas",
     "ContextoFerramentas",
     "ErroFerramenta",

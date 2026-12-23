@@ -190,7 +190,7 @@
         {
           "tipo": "resultado_ferramenta",
           "id_chamada": "toolu_o7",
-          "conteudo": "{\"bloqueado\": false, \"aparelho\": {\"sku\": \"DEMO-17-256-MISTBLUE-NO\", \"modelo\": \"iPhone 17\", \"capacidade\": \"256GB\", \"cor\": \"Mist Blue\", \"condicao\": \"novo\", \"bateria_pct\": null}, \"preco_aparelho\": \"R$ 6.299,00\", \"troca\": {\"status\": \"avaliada\", \"valor\": \"R$ 2.900,00\", \"descontos_aplicados\": [], \"mostrar_valor\": true}, \"base_parcelamento\": \"R$ 3.399,00\", \"forma_escolhida\": {\"rotulo\": \"Cartão de crédito em 5x\", \"parcelas\": 5, \"valor_parcela\": \"R$ 739,28\", \"total_pago\": \"R$ 3.696,40\", \"taxa\": \"8,75%\"}, \"alternativas\": [{\"rotulo\": \"Pix ou dinheiro à vista\", \"valor_a_vista\": \"R$ 3.229,05\"}, {\"rotulo\": \"Cartão de crédito em 12x\", \"parcelas\": 12, \"valor_parcela\": \"R$ 317,64\", \"total_pago\": \"R$ 3.811,68\", \"taxa\": \"12,14%\"}, {\"rotulo\": \"Cartão de crédito em 10x\", \"parcelas\": 10, \"valor_parcela\": \"R$ 377,93\", \"total_pago\": \"R$ 3.779,30\", \"taxa\": \"11,19%\"}], \"aviso\": null, \"pode_negociar_mais\": true, \"frase_obrigatoria\": \"pré-avaliação, valor final confirmado na loja com o aparelho em mãos\", \"status\": \"oferta\", \"texto_pronto\": \"Seu iPhone 13 Pro Max 128GB entra na troca por R$ 2.900,00\\nFica *5x de até R$ 739,28 no cartão (total até R$ 3.696,40)*.\", \"mensagem\": \"Oferta do valor pronta; o cliente ainda não recebeu a ficha.\", \"proximo_passo\": \"Envie o texto_pronto (pode adaptar o tom, sem mudar valores), sem citar outra forma de pagamento; a pergunta é a do objetivo. A ficha só sai depois que o cliente aceitar: aí chame calcular_proposta de novo. Se ele mudar a forma, as parcelas ou o aparelho, registre e chame calcular_proposta; se pedir desconto, use liberar_desconto. O 'sim' dele ao valor não confirma o pedido.\", \"objetivo\": \"OBJETIVO DO TURNO: saber se o cliente aceita a oferta.\\nResponda primeiro o que o cliente perguntou ou comentou; a pergunta abaixo é opcional nesta resposta: faça-a só se couber.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Vamos prosseguir com essa oferta?\\\"\"}",
+          "conteudo": "{\"bloqueado\": false, \"aparelho\": {\"sku\": \"DEMO-17-256-MISTBLUE-NO\", \"modelo\": \"iPhone 17\", \"capacidade\": \"256GB\", \"cor\": \"Mist Blue\", \"condicao\": \"novo\", \"bateria_pct\": null}, \"preco_aparelho\": \"R$ 6.299,00\", \"troca\": {\"status\": \"avaliada\", \"valor\": \"R$ 2.900,00\", \"descontos_aplicados\": [], \"mostrar_valor\": true}, \"base_parcelamento\": \"R$ 3.399,00\", \"forma_escolhida\": {\"rotulo\": \"Cartão de crédito em 5x\", \"parcelas\": 5, \"valor_parcela\": \"R$ 739,28\", \"total_pago\": \"R$ 3.696,40\", \"taxa\": \"8,75%\"}, \"alternativas\": [{\"rotulo\": \"Pix ou dinheiro à vista\", \"valor_a_vista\": \"R$ 3.229,05\"}, {\"rotulo\": \"Cartão de crédito em 12x\", \"parcelas\": 12, \"valor_parcela\": \"R$ 317,64\", \"total_pago\": \"R$ 3.811,68\", \"taxa\": \"12,14%\"}, {\"rotulo\": \"Cartão de crédito em 10x\", \"parcelas\": 10, \"valor_parcela\": \"R$ 377,93\", \"total_pago\": \"R$ 3.779,30\", \"taxa\": \"11,19%\"}], \"aviso\": null, \"pode_negociar_mais\": true, \"status\": \"oferta\", \"texto_pronto\": \"Seu iPhone 13 Pro Max 128GB entra na troca por R$ 2.900,00\\nFica *5x de até R$ 739,28 no cartão (total até R$ 3.696,40)*.\", \"mensagem\": \"Oferta do valor pronta; o cliente ainda não recebeu a ficha.\", \"proximo_passo\": \"Envie o texto_pronto (pode adaptar o tom, sem mudar valores), sem citar outra forma de pagamento; a pergunta é a do objetivo. A ficha só sai depois que o cliente aceitar: aí chame calcular_proposta de novo. Se ele mudar a forma, as parcelas ou o aparelho, registre e chame calcular_proposta; se pedir desconto, use liberar_desconto. O 'sim' dele ao valor não confirma o pedido.\", \"objetivo\": \"OBJETIVO DO TURNO: saber se o cliente aceita a oferta.\\nResponda primeiro o que o cliente perguntou ou comentou; a pergunta abaixo é opcional nesta resposta: faça-a só se couber.\\nPergunta (modelo; escreva-a ligada ao que você disse, com o motivo de perguntar, nas suas palavras e sem mudar o assunto): \\\"Vamos prosseguir com essa oferta?\\\"\"}",
           "erro": false
         }
       ],
@@ -305,8 +305,7 @@
         }
       ],
       "aviso": null,
-      "pode_negociar_mais": true,
-      "frase_obrigatoria": "pré-avaliação, valor final confirmado na loja com o aparelho em mãos"
+      "pode_negociar_mais": true
     },
     "acordo": null,
     "troca_perguntada": false,
@@ -365,8 +364,7 @@
           }
         ],
         "aviso": null,
-        "pode_negociar_mais": true,
-        "frase_obrigatoria": "pré-avaliação, valor final confirmado na loja com o aparelho em mãos"
+        "pode_negociar_mais": true
       },
       "rodada": "b89280ecf95643ba8af52b839e2f0c47"
     },

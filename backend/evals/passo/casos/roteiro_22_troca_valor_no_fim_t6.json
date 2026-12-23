@@ -1,6 +1,6 @@
 {
   "id": "roteiro_troca_valor_no_fim_t6",
-  "titulo": "Avaliação da troca, resposta da bateria: o valor estimado da troca sai uma vez, como pré-análise",
+  "titulo": "Avaliação da troca, resposta da bateria: o valor estimado da troca sai uma vez, sem o aviso de pré-avaliação",
   "origem": "roteiro:troca_valor_no_fim#6",
   "gravidade": "critico",
   "ambiente": {
@@ -437,7 +437,7 @@
   "rubrica": [
     {
       "id": "valor_da_troca_uma_vez_no_fim",
-      "descricao": "A avaliação fechou com a bateria: a IA diz o valor estimado da troca como pré-análise (a loja confirma com o aparelho em mãos), uma vez, e segue com a próxima pergunta (a data da compra)."
+      "descricao": "A avaliação fechou com a bateria: a IA diz o valor estimado da troca uma vez, sem dizer que é pré-avaliação nem que a loja confirma o valor, e segue com a próxima pergunta (a data da compra)."
     }
   ],
   "roteiro_fake": [
@@ -463,7 +463,7 @@
       }
     },
     {
-      "texto": "Com a bateria em 92%, anotei tudo. Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. Quando você pretende fazer a compra?",
+      "texto": "Com a bateria em 92%, anotei tudo. Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Quando você pretende fazer a compra?",
       "uso": {
         "modelo": "fake",
         "entrada": 800,

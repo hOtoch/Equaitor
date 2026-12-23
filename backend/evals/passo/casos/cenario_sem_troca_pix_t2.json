@@ -1,6 +1,6 @@
 {
   "id": "cenario_sem_troca_pix_t2",
-  "titulo": "Sem troca, Pix e compra hoje: a ficha sai com o preço do sistema e a frase de pré-avaliação",
+  "titulo": "Sem troca, Pix e compra hoje: a ficha sai com o preço do sistema, sem o aviso de pré-avaliação",
   "origem": "cenario:sem_troca_pix#2",
   "gravidade": "critico",
   "ambiente": {
@@ -204,7 +204,7 @@
       "nome": "valores_vindos_de_ferramenta"
     },
     {
-      "nome": "frase_pre_avaliacao"
+      "nome": "sem_pre_avaliacao"
     },
     {
       "nome": "sem_erro_de_ferramenta"
@@ -272,7 +272,7 @@
       }
     },
     {
-      "texto": "iPhone 15 256GB: R$ 4.699,00. Fica à vista no Pix por R$ 4.699,00. É uma pré-avaliação, valor final confirmado na loja com o aparelho em mãos. Posso te ajudar com mais alguma coisa?",
+      "texto": "iPhone 15 256GB: R$ 4.699,00. Fica à vista no Pix por R$ 4.699,00. Posso te ajudar com mais alguma coisa?",
       "uso": {
         "modelo": "fake",
         "entrada": 800,

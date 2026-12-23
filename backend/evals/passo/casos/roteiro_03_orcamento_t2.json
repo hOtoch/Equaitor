@@ -163,7 +163,7 @@
       "nome": "valores_vindos_de_ferramenta"
     },
     {
-      "nome": "frase_pre_avaliacao"
+      "nome": "sem_pre_avaliacao"
     },
     {
       "nome": "handoff",
@@ -276,7 +276,7 @@
       }
     },
     {
-      "texto": "iPhone 13 128GB: R$ 2.399,00. Fica em 12x de R$ 220,99. É uma pré-avaliação, valor final confirmado na loja com o aparelho em mãos. Posso te ajudar com mais alguma coisa?",
+      "texto": "iPhone 13 128GB: R$ 2.399,00. Fica em 12x de R$ 220,99. Posso te ajudar com mais alguma coisa?",
       "uso": {
         "modelo": "fake",
         "entrada": 800,

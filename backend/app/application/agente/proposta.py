@@ -44,8 +44,6 @@ from app.domain.troca import (
 )
 from app.domain.valores import Bandeira, Dinheiro
 
-FRASE_OBRIGATORIA = "pré-avaliação, valor final confirmado na loja com o aparelho em mãos"
-
 MOTIVOS_LOJA: dict[MotivoLoja, str] = {
     MotivoLoja.SEM_VALOR_WHATSAPP: "esse tipo de problema só é avaliado presencialmente",
     MotivoLoja.OUTRO_DEFEITO: "defeito que precisa ser avaliado com o aparelho em mãos",
@@ -282,7 +280,6 @@ async def montar_proposta(ctx: ContextoFerramentas, estado: EstadoAtendimento) -
         "alternativas": [_descrever(a) for a in alternativas],
         "aviso": _AVISO_TROCA_COBRE if troca_cobre else None,
         "pode_negociar_mais": negociado < politica.teto_para(item.preco_pix),
-        "frase_obrigatoria": FRASE_OBRIGATORIA,
     }
     perfil = await ctx.config.obter_perfil(ctx.loja_id)
     garantia = garantia_do_item(perfil, item.condicao)

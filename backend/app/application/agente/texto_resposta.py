@@ -121,6 +121,7 @@ def e_mensagem_pronta(texto: str, resultados: Sequence[dict[str, Any]]) -> bool:
 
 TERMO_PROIBIDO = "termo_proibido"
 CHAVE_PIX = "chave_pix"
+PRE_AVALIACAO = "pre_avaliacao"
 SEM_PONTO_E_VIRGULA = "sem_ponto_e_virgula"
 SEM_EMOJI = "sem_emoji"
 FALHA_TECNICA = "falha_tecnica"
@@ -231,6 +232,75 @@ def tem_promessa(frase: str) -> bool:
     return _PROMESSA.search(frase) is not None
 
 
+# aviso de pre-avaliacao (spec 079): o dono nao quer que a IA o diga. Sai a frase que so traz o
+# aviso; na frase que tambem traz o valor, sai so o trecho. "Avaliado com o aparelho em maos" (o
+# motivo de a troca ir para a loja) e "a bateria e confirmada na loja" ficam.
+_PRE = r"pr[eé][ -]?(?:avalia[cç][aã]o|an[aá]lise)"
+_NA_LOJA = r"(?:na|em|pela)\s+loja"
+_EM_MAOS = r"(?:,?\s*com\s+o\s+(?:seu\s+)?aparelho\s+(?:em|na)\s+m[aã]os?)"
+_VALOR_CONFIRMADO = (
+    r"(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final)?\s+(?:(?:é|e|ser[aá]|sendo|fica|s[oó]\s+é)\s+)?"
+    rf"confirmado\s+{_NA_LOJA}{_EM_MAOS}?"
+)
+_LOJA_CONFIRMA = (
+    r"(?:a\s+loja|o\s+vendedor|a\s+gente)\s+confirma(?:"
+    rf"\s+(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final)?(?!\s+(?:d[aeo]s?|final)\b)"
+    rf"(?:\s+{_NA_LOJA})?{_EM_MAOS}?|{_EM_MAOS})"
+)
+_SUJEITO_A_CONFIRMAR = (
+    r"sujeit[oa]\s+(?:a|à)\s+(?:confirma[cç][aã]o|avalia[cç][aã]o)"
+    rf"(?:\s+{_NA_LOJA}{_EM_MAOS}?|{_EM_MAOS})"
+)
+_TRECHO_DO_AVISO = re.compile(
+    rf"\s*\({_PRE}\)"
+    rf"|^na\s+{_PRE},?\s+"
+    rf"|[,:]?\s*\b(?:numa|(?:como|em|por)(?:\s+uma)?)\s+{_PRE}(?=[\s,.:;!)]|$)"
+    rf"(?:\s+que\s+a\s+loja\s+confirma{_EM_MAOS}?)?"
+    rf"|[,:]?\s*\b(?:e\s+|com\s+|sendo\s+)?(?:{_VALOR_CONFIRMADO}|{_LOJA_CONFIRMA}"
+    rf"|{_SUJEITO_A_CONFIRMAR})",
+    re.IGNORECASE,
+)
+_AVISO_DE_PRE_AVALIACAO = re.compile(
+    rf"\b{_PRE}\b|\b{_VALOR_CONFIRMADO}|\b{_LOJA_CONFIRMA}|\b{_SUJEITO_A_CONFIRMAR}",
+    re.IGNORECASE,
+)
+
+
+_SO_PRE = re.compile(rf"\b{_PRE}\b", re.IGNORECASE)
+
+
+def tem_pre_avaliacao(texto: str) -> bool:
+    """O texto traz o aviso de pre-avaliacao (o eval usa para reprovar)."""
+    return _AVISO_DE_PRE_AVALIACAO.search(texto) is not None
+
+
+def _sem_o_trecho(frase: str) -> str:
+    """A frase sem o aviso; vazia quando ela so traz o aviso (nem valor em R$ nem pergunta)."""
+    if _AVISO_DE_PRE_AVALIACAO.search(frase) is None:
+        return frase
+    if "R$" not in frase and "?" not in frase:
+        return ""
+    limpa = _TRECHO_DO_AVISO.sub("", frase).replace("()", "")
+    # a palavra no meio da frase ("esse valor é uma pré-avaliação, tudo bem?") vira "estimativa"
+    limpa = re.sub(r"\s+(?=[.,!?])", "", _SO_PRE.sub("estimativa", limpa)).strip(" ,:")
+    return limpa[:1].upper() + limpa[1:]
+
+
+def sem_pre_avaliacao(texto: str) -> str:
+    """O texto sem o aviso "pre-avaliacao, valor final confirmado na loja" (spec 079)."""
+    if _AVISO_DE_PRE_AVALIACAO.search(texto) is None:
+        return texto
+    linhas: list[str] = []
+    for linha in texto.split("\n"):
+        if _AVISO_DE_PRE_AVALIACAO.search(linha) is None:
+            linhas.append(linha)
+            continue
+        frases = [_sem_o_trecho(f) for f in _FIM_DE_FRASE.split(linha.strip())]
+        if mantida := " ".join(f for f in frases if f and f != "Obs.:"):
+            linhas.append(mantida)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).strip()
+
+
 def tem_campo_vazio_no_texto(frase: str) -> bool:
     """A frase repassa a falta de um dado ("sem percentual cadastrado", "None")."""
     return _CAMPO_VAZIO.search(frase) is not None
@@ -266,8 +336,8 @@ class ContextoSaida:
 class SaidaValidada:
     texto: str
     correcoes: tuple[str, ...] = ()
-    """Tipos das correcoes, na ordem (`falha_tecnica`, `promessa`, `termo_proibido`, `chave_pix`,
-    `lacuna`, `sem_ponto_e_virgula`, `sem_emoji`)."""
+    """Tipos das correcoes, na ordem (`falha_tecnica`, `promessa`, `termo_proibido`,
+    `pre_avaliacao`, `lacuna`, `chave_pix`, `sem_ponto_e_virgula`, `sem_emoji`)."""
 
 
 def _termo_proibido_sem_falha(frase: str) -> bool:
@@ -410,6 +480,8 @@ def validar_saida(texto: str, contexto: ContextoSaida | None = None) -> SaidaVal
        (correcao `promessa`; o texto vazio vira `FRASE_FALHA`: o vendedor confirma);
     1. termos proibidos (campo vazio, erro interno, JSON, nome de ferramenta): a frase inteira
        e apagada;
+    1a. aviso de pre-avaliacao ("valor final confirmado na loja com o aparelho em maos"): sai o
+       aviso, e o valor e a pergunta da mesma frase ficam (correcao `pre_avaliacao`, spec 079);
     1b. lacuna entre colchetes ("[preco a vista]", copiada das conversas modelo do prompt): a
        frase e apagada (correcao `lacuna`), menos a que e parte de uma mensagem pronta do codigo
        (`contexto.mensagens_prontas` e `contexto.fechamento`);
@@ -436,6 +508,11 @@ def validar_saida(texto: str, contexto: ContextoSaida | None = None) -> SaidaVal
     texto, mudou = _apagar_frases(texto, _termo_proibido_sem_falha, FRASE_NEUTRA)
     if mudou:
         correcoes.append(TERMO_PROIBIDO)
+
+    sem_aviso = sem_pre_avaliacao(texto)
+    if sem_aviso != texto:
+        texto = sem_aviso or FRASE_NEUTRA
+        correcoes.append(PRE_AVALIACAO)
 
     prontas = tuple(
         m.strip() for m in (*contexto.mensagens_prontas, contexto.fechamento or "") if m.strip()

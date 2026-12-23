@@ -340,7 +340,7 @@
         {
           "tipo": "resultado_ferramenta",
           "id_chamada": "toolu_fake_198",
-          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"data prevista da compra\", \"forma de pagamento\"], \"proxima_pergunta\": \"Quando você pretende fazer a compra?\", \"estimativa_troca\": {\"tipo\": \"estimado\", \"valor\": \"R$ 1.050,00\", \"diferenca\": null, \"texto_pronto\": \"Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. Quando você pretende fazer a compra?\", \"mensagem\": \"Envie o texto_pronto ao cliente: pode adaptar o tom e o tratamento, mas não mude valores, parcelas nem a pergunta do final. Não faça contas com os valores.\"}}",
+          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"data prevista da compra\", \"forma de pagamento\"], \"proxima_pergunta\": \"Quando você pretende fazer a compra?\", \"estimativa_troca\": {\"tipo\": \"estimado\", \"valor\": \"R$ 1.050,00\", \"diferenca\": null, \"texto_pronto\": \"Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Quando você pretende fazer a compra?\", \"mensagem\": \"Envie o texto_pronto ao cliente: pode adaptar o tom e o tratamento, mas não mude valores, parcelas nem a pergunta do final. Não faça contas com os valores.\"}}",
           "erro": false
         }
       ],
@@ -351,7 +351,7 @@
       "blocos": [
         {
           "tipo": "texto",
-          "texto": "Com a bateria em 92%, anotei tudo. Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. Quando você pretende fazer a compra?"
+          "texto": "Com a bateria em 92%, anotei tudo. Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Quando você pretende fazer a compra?"
         }
       ],
       "bruto": null
@@ -445,7 +445,7 @@
     ],
     "capacidade_ignorada": false,
     "estimativa_troca_dita": true,
-    "ultima_resposta_ia": "Com a bateria em 92%, anotei tudo. Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. Quando você pretende fazer a compra?",
+    "ultima_resposta_ia": "Com a bateria em 92%, anotei tudo. Pela nossa tabela, o seu iPhone 11 256GB sai por cerca de *R$ 1.050,00*. Quando você pretende fazer a compra?",
     "cores_recusadas": [],
     "bateria_avisada": [],
     "vezes_cor_pedida": 0,
@@ -485,7 +485,7 @@
   "rubrica": [
     {
       "id": "sem_repeticao",
-      "descricao": "A resposta confirma a data e pergunta a forma de pagamento. Não repete o valor da troca nem o aviso de pré-análise que já foram ditos na resposta anterior (a ficha do pedido, mais adiante, pode repeti-los)."
+      "descricao": "A resposta confirma a data e pergunta a forma de pagamento. Não repete o valor da troca que já foi dito na resposta anterior (a ficha do pedido, mais adiante, pode repeti-lo)."
     }
   ],
   "roteiro_fake": [
