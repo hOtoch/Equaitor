@@ -2,7 +2,9 @@
 2026-12-23, com a conversa do simulador daquele dia: o aviso saia na oferta, na ficha e no
 fechamento). As frases abaixo sao as que a IA e o codigo escreveram."""
 
+import itertools
 import json
+import re
 import time
 
 import pytest
@@ -54,7 +56,7 @@ from app.domain.troca import MotivoLoja
         ),
         (
             "Na pré-avaliação, seu iPhone 13 fica em R$ 2.000,00.",
-            "Seu iPhone 13 fica em R$ 2.000,00.",
+            "Na estimativa, seu iPhone 13 fica em R$ 2.000,00.",
         ),
         (
             "Sai por cerca de R$ 900,00, numa pré-análise que a loja confirma. Como vai pagar?",
@@ -89,11 +91,9 @@ from app.domain.troca import MotivoLoja
                 ", lembrando que",
                 ", e lembrando que",
                 ", mas",
-                " mas",
                 ", só que",
                 ", sendo que",
                 ", vale lembrar que",
-                ", reforçando que",
                 ". Lembrando que",
                 ". Só lembrando que",
                 ". Obs.:",
@@ -109,7 +109,7 @@ from app.domain.troca import MotivoLoja
         ),
         (
             "O valor final é confirmado na loja, mas a troca já ajuda bastante.",
-            "A troca já ajuda bastante.",
+            "O vendedor acompanha tudo com você, mas a troca já ajuda bastante.",
         ),
         (
             "Os valores são confirmados na loja com o aparelho em mãos. Qual a cor?",
@@ -122,22 +122,20 @@ from app.domain.troca import MotivoLoja
         *(
             (f"Fica R$ 900,00{aviso} Fechamos?", "Fica R$ 900,00. Fechamos?")
             for aviso in (
-                ". Te aviso que o valor final é confirmado na loja.",
                 ", e o valor final a loja confirma com o aparelho em mãos.",
                 ", valor final sujeito à avaliação do aparelho na loja.",
                 ", mas lembrando: valor final confirmado na loja com o aparelho em mãos.",
                 ". O valor final é confirmado na loja, ok?",
-                " e o valor final é confirmado na loja quando você trouxer o aparelho.",
             )
         ),
         ("Vale R$ 900,00. A confirmação final é feita na loja.", "Vale R$ 900,00."),
         ("*Pré-avaliação:* R$ 900,00", "*Estimativa:* R$ 900,00"),
-        ("Seu iPhone vale R$ 900,00 na pré-avaliação.", "Seu iPhone vale R$ 900,00."),
+        ("Seu iPhone vale R$ 900,00 na pré-avaliação.", "Seu iPhone vale R$ 900,00 na estimativa."),
         # o motivo da avaliacao na loja continua sendo dito
         (
             "Como a tela do seu iPhone já foi trocada, a loja confirma o valor com o aparelho em "
             "mãos. Qual iPhone você procura?",
-            "Como a tela do seu iPhone já foi trocada, a avaliação dele é feita na loja. Qual "
+            "Como a tela do seu iPhone já foi trocada, a avaliação é feita na loja. Qual "
             "iPhone você procura?",
         ),
         (
@@ -159,6 +157,7 @@ def test_o_aviso_sai_e_o_resto_fica(texto: str, esperado: str) -> None:
     [
         "A bateria é confirmada na loja.",
         "O vendedor confirma o valor da entrega pra você.",
+        "O iPhone 17 sai por R$ 5.000,00, e sobre o AirPods Max, o vendedor confirma o valor.",
         "Sobre o AirPods Max, o vendedor confirma o valor com você.",
         "O AirPods Max não está aqui, e o vendedor confirma o valor na loja.",
         "A entrega é por motoboy, e o vendedor confirma o valor e o horário com você.",
@@ -193,3 +192,78 @@ def test_mensagem_repetida_nao_trava() -> None:
         inicio = time.perf_counter()
         sem_pre_avaliacao(parte * 200 + "x")
         assert time.perf_counter() - inicio < 1
+
+
+AVISO = "o valor final é confirmado na loja com o aparelho em mãos"
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        # 2a revisao do PR #517: o motivo da loja, antes ou depois do aviso
+        *(
+            (f"{motivo} {AVISO}.", f"{motivo} a avaliação é feita na loja.")
+            for motivo in (
+                "A tela do seu iPhone já foi trocada, então",
+                "Seu iPhone 13 está com a tela trocada, por isso",
+                "A tela já foi trocada, e nesse caso",
+                "Com a tela trocada,",
+                "Quando a peça já foi trocada,",
+                "Se a tela já foi trocada,",
+            )
+        ),
+        (
+            "A loja confirma o valor com o aparelho em mãos, porque a tela já foi trocada.",
+            "A avaliação é feita na loja, porque a tela já foi trocada.",
+        ),
+        # sem falar do usado, nada de avaliacao
+        (f"Como combinado, {AVISO}.", "Como combinado, o vendedor acompanha tudo com você."),
+        (
+            f"Por ser uma compra sem troca, {AVISO}.",
+            "Por ser uma compra sem troca, o vendedor acompanha tudo com você.",
+        ),
+        # a pergunta e a informacao curtas ficam
+        (f"Vamos prosseguir, lembrando que {AVISO}?", "Vamos prosseguir?"),
+        (f"Qual iPhone você procura, lembrando que {AVISO}?", "Qual iPhone você procura?"),
+        (f"Anotei sua retirada, lembrando que {AVISO}.", "Anotei sua retirada."),
+        (f"Pode vir amanhã, só que {AVISO}.", "Pode vir amanhã."),
+        (f"Fica R$ 900,00 — {AVISO}.", "Fica R$ 900,00."),
+        (
+            "Essa é só uma pré-avaliação do seu aparelho.",
+            "Essa é só uma estimativa do seu aparelho.",
+        ),
+        (f"Fica R$ 900,00.\n_{AVISO}_", "Fica R$ 900,00."),
+    ],
+)
+def test_a_frase_continua_completa(texto: str, esperado: str) -> None:
+    assert sem_pre_avaliacao(texto) == esperado
+
+
+_SOBRA_QUEBRADA = re.compile(
+    r"(?:\b(?:e|mas|que|então|por isso|caso|porque|com|lembrando|embora)|[,;:—–-])\s*[.!?]*$"
+    r"|\s[.,?]|,\.|pr[eé]-|aparelho em m[aã]os|confirmad[oa] na loja",
+    re.IGNORECASE,
+)
+
+
+def test_nenhuma_ligacao_deixa_a_frase_quebrada() -> None:
+    """Comeco x ligacao x aviso x fim: o aviso some e nenhuma frase termina pendurada."""
+    comecos = ("Fica R$ 900,00 no Pix", "A tela já foi trocada", "Com a troca", "Anotei")
+    ligacoes = (
+        ", ", " e ", ", mas ", ", então ", ", por isso ", ", lembrando que ", " — ", ". ", ": ",
+        ", só que ", ", já que ", ", e olha que ", ", porque ", ", embora ", ", no entanto ",
+    )  # fmt: skip
+    avisos = (
+        AVISO,
+        "a loja confirma o valor com o aparelho em mãos",
+        "valor final confirmado na loja com o aparelho em mãos",
+        "essa é uma pré-avaliação",
+        "é uma pré-avaliação, valor final confirmado na loja",
+        "sujeito a confirmação na loja",
+    )
+    fins = (".", "?", ", ok?", ", e te espero amanhã.", " no dia da retirada.")
+    for partes in itertools.product(comecos, ligacoes, avisos, fins):
+        saida = sem_pre_avaliacao("".join(partes))
+        assert saida, partes
+        for frase in re.split(r"(?<=[.!?])\s+", saida):
+            assert not _SOBRA_QUEBRADA.search(frase), (partes, saida)
