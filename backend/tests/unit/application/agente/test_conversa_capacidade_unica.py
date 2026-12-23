@@ -961,3 +961,72 @@ async def test_outra_capacidade_diferente_da_pedida_busca_de_novo(
     await c.turno("não, queria 1tb então")
 
     assert "Quer conferir o iPhone 17 Pro de 1TB?" in _mensagem_de_estado(c, 3)
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize(
+    "chamada_da_ia", [_registra("c1", _PEDE_17_256), _consulta("c1", _SO_O_17)]
+)
+@pytest.mark.parametrize(
+    "fala",
+    ["aceito", "sim, não preciso de tanto", "se não tiver o de 512 pode ser", "claro, por que não"],
+)
+async def test_aceite_com_nao_na_frase_fica_com_a_de_256(
+    monkeypatch: pytest.MonkeyPatch, fala: str, chamada_da_ia: RespostaRoteirizada
+) -> None:
+    """Revisao do PR #516, 3a rodada: ele aceitava a de 256GB e a IA passava a outro modelo."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        texto("Não tenho com 512GB. Você aceita outra capacidade do iPhone 17?"),
+        chamada_da_ia,
+        texto("Anotado! Qual cor você prefere?"),
+    )
+    await c.turno(fala)
+
+    lido = _mensagem_de_estado(c, 3)
+    assert _OUTRO_MODELO not in lido
+    assert "Qual valor você pretende investir?" not in lido
+    assert (await _estado(c)).ficha.interesse.capacidade == Capacidade(256)
+
+
+@pytest.mark.conversa
+async def test_na_duvida_a_pergunta_volta_e_o_sim_ainda_grava(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pergunta = texto("Não tenho com 512GB. Você aceita outra capacidade?")
+    c = await _recusa_o_256(
+        monkeypatch,
+        _ITENS_17,
+        pergunta,
+        pergunta,
+        _registra("d1", _PEDE_17_256),
+        texto("Anotado! Qual cor você prefere?"),
+    )
+    await c.turno("não sei ainda")
+    assert _ACEITA_OUTRA in _mensagem_de_estado(c, 3)
+
+    await c.turno("sim")
+    assert (await _estado(c)).ficha.interesse.capacidade == Capacidade(256)
+
+
+@pytest.mark.conversa
+async def test_dois_parecidos_saem_uma_vez_cada(monkeypatch: pytest.MonkeyPatch) -> None:
+    """3a rodada: so o ultimo oferecido era lembrado, e os dois se alternavam sem fim."""
+    c = await _recusa_o_256(
+        monkeypatch,
+        [*_ITENS_17, _ITEM_PRO_512, _ITEM_GALAXY_512],
+        texto(_OFERTA_DO_PRO),
+        texto("Tenho o Samsung Galaxy S25 com 512GB. Quer conferir?"),
+        texto("Você aceita outra capacidade?"),
+        texto("Entendi."),
+    )
+    assert _PERGUNTA_DO_PARECIDO in _mensagem_de_estado(c, 2)
+    await c.turno("não, quero o 17 de 512")
+    assert "Quer conferir o Samsung Galaxy S25 de 512GB?" in _mensagem_de_estado(c, 3)
+    await c.turno("não, quero o 17 de 512")
+    assert _ACEITA_OUTRA in _mensagem_de_estado(c, 4)
+    await c.turno("não, quero o 17 de 512")
+    lido = _mensagem_de_estado(c, 5)
+    assert _PERGUNTA_DO_PARECIDO not in lido
+    assert _ACEITA_OUTRA not in lido

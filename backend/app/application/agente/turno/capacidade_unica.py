@@ -189,6 +189,7 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
         encerrada=pedida == p.pedida_gb and (p.encerrada or negou),
         pedida_gb=pedida,
         oferecido=p.oferecido if pedida == p.pedida_gb else None,
+        ja_oferecidos=p.ja_oferecidos if pedida == p.pedida_gb else (),
     )
     pergunta = Candidato(Passo.CAPACIDADE, ORIGEM_DA_RECUSA)
     if pedida is None:  # "nao", sem nunca ter dito qual: a pergunta e qual ele procura
@@ -212,7 +213,7 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
         (
             i.modelo.nome
             for i in parecidos_com_capacidade(modelo, Capacidade(pedida), dentro)
-            if i.modelo.nome != recusada.oferecido
+            if i.modelo.nome not in (recusada.oferecido, *recusada.ja_oferecidos)
         ),
         None,
     )
@@ -222,7 +223,10 @@ async def antes(ctx: ContextoTurno, estado: EstadoAtendimento) -> ResultadoEntra
         return ResultadoEntrada(
             estado=replace(estado, capacidade_perguntada=recusada), candidatos=(pergunta,)
         )
-    recusada = replace(recusada, oferecido=achado, encerrada=False)
+    vistos = recusada.ja_oferecidos
+    if recusada.oferecido is not None:
+        vistos = (*vistos, recusada.oferecido)
+    recusada = replace(recusada, oferecido=achado, ja_oferecidos=vistos, encerrada=False)
     return ResultadoEntrada(
         estado=replace(estado, capacidade_perguntada=recusada),
         notas=(fatos_do_parecido(recusada, achado),),
