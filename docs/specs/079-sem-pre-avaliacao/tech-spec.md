@@ -6,10 +6,11 @@
 ## Solução
 1. `acordo.py`: `ficha_confirmacao` e `mensagem_fechamento` sem `OBSERVACAO_PRE_AVALIACAO`.
 2. `proposta.py`: sai `FRASE_OBRIGATORIA` e a chave `frase_obrigatoria`.
-3. `pre_avaliacao.py` (novo): `sem_pre_avaliacao`, chamada por `texto_resposta.validar_saida` (correção `pre_avaliacao`). Tira só a oração do aviso, com a ligação que a prende ("mas", "lembrando que"). A palavra "pré-avaliação" que sobrar no meio de uma frase vira "estimativa".
-   - Aviso forte: traz "final", "da troca" ou "aparelho em mãos". Aviso fraco ("o valor é confirmado na loja"): só conta na frase que também traz `R$`, porque sozinho pode ser a resposta sobre um item que o código não tem.
-   - "O vendedor confirma o valor com você" fica (é o que `turno/valores.py` manda dizer).
-   - "Como a tela já foi trocada, <aviso>" vira "Como a tela já foi trocada, a avaliação dele é feita na loja".
+3. `pre_avaliacao.py` (novo): `sem_pre_avaliacao`, chamada por `texto_resposta.validar_saida` (correção `pre_avaliacao`). Só há dois tratamentos, para a frase nunca sair quebrada:
+   - **cortar**, só quando a sobra é completa: frase que só traz o aviso, aviso entre parênteses, ou aviso no fim preso por uma ligação de lista fechada ("e", "mas", "lembrando que", travessão);
+   - **trocar**, em todo o resto: a oração do aviso vira "o vendedor acompanha tudo com você", ou "a avaliação é feita na loja" quando a frase fala de peça trocada ou defeito.
+   - "Pré-avaliação" que sobrar vira "estimativa". "O vendedor confirma o valor com você" fica (é o que `turno/valores.py` manda dizer). "O valor é confirmado na loja" só conta como aviso no fim de uma frase com `R$`.
+   - O prompt não muda: já está no teto de tamanho e nunca mandou dizer o aviso.
 4. Eval: a checagem `frase_pre_avaliacao` vira `sem_pre_avaliacao` (mesmo reconhecedor do código). O histórico, o estado e as rubricas dos casos perdem o aviso, para a IA não imitá-lo.
 
 ## Critério → teste
@@ -28,3 +29,4 @@ O filtro reconhece as redações vistas nas conversas e variações próximas. U
 | Data | Mudança |
 |---|---|
 | 2026-12-23 | Filtro refeito depois da 1ª rodada da revisão do PR #517: tira a ligação junto, mantém o motivo da loja e as respostas legítimas |
+| 2026-12-23 | Depois da 2ª rodada: em vez de recortar pedaços, o filtro corta só o que deixa a sobra completa e troca o resto por uma oração completa |

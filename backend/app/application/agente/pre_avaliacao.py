@@ -1,11 +1,16 @@
 """Tira do texto da IA o aviso "pre-avaliacao, valor final confirmado na loja com o aparelho em
 maos" (spec 079, pedido do dono em 2026-12-23).
 
-Sai so a oracao do aviso, com a ligacao que a prende ("mas", "lembrando que"); o resto da frase
-fica. O que so parece o aviso fica inteiro: "o vendedor confirma o valor com você" responde o preco
-de um item que o codigo nao tem, e "a bateria é confirmada na loja" e fato do aparelho. Por isso o
-aviso fraco (sem "final" nem "aparelho em maos") so conta na frase que traz um valor em R$.
-O motivo de a troca ir para a loja ("como a tela já foi trocada, ...") continua sendo dito.
+A frase nunca sai quebrada (revisao do PR #517), porque so ha dois tratamentos:
+- **cortar**, so nas formas em que a sobra e completa: a frase que so traz o aviso, o aviso entre
+  parenteses e o aviso no fim, preso por uma ligacao da lista fechada `_LIGACAO`;
+- **trocar**, em todo o resto: a oracao do aviso vira outra oracao completa ("o vendedor acompanha
+  tudo com você"), que cabe depois de qualquer ligacao ("então", "por isso", "com a tela trocada,").
+  Se a frase fala de peca trocada ou defeito, a oracao e "a avaliação é feita na loja".
+A palavra "pre-avaliacao" que sobrar vira "estimativa".
+
+"O vendedor confirma o valor com você" nao e o aviso: responde o preco de um item que o codigo nao
+tem. Sem "final", "da troca" nem "aparelho em maos", so o fim de uma frase com R$ conta como aviso.
 """
 
 from __future__ import annotations
@@ -13,121 +18,116 @@ from __future__ import annotations
 import re
 
 _FIM_DE_FRASE = re.compile(r"(?<=[.!?])\s+")
+_I = r"(?<![^\W_])"  # comeco de palavra; o "_" do italico do WhatsApp nao e letra
+_F = r"(?![^\W_])"
 _PRE = r"pr[eé][ -]?(?:avalia[cç][aã]o|an[aá]lise)"
 _NA_LOJA = r"(?:na|em|pela)\s+loja"
 _EM_MAOS = r",?\s*com\s+o\s+(?:seu\s+)?aparelho\s+(?:em|na)\s+m[aã]os?"
-_SER = r"(?:é|e|ser[aá]|s[aã]o|ser[aã]o|sendo|fica|ficam|s[oó]\s+é)"
+_SER = r"(?:é|e|ser[aá]|s[aã]o|ser[aã]o|fica|ficam|s[oó]\s+é)"
 _VALOR = r"(?:os?\s+)?(?:valor(?:es)?|pre[cç]os?)"
-_CONFIRMADO = rf"(?:{_SER}\s+)?confirmad[oa]s?\s+(?:pelo\s+vendedor\s+)?{_NA_LOJA}"
+_CONFIRMADO = rf"confirmad[oa]s?\s+(?:pelo\s+vendedor\s+)?{_NA_LOJA}"
 _QUEM = (
     rf"(?:(?:{_NA_LOJA},?\s+)?(?:a\s+loja|o\s+vendedor|a\s+gente)\s+confirma"
     rf"|(?:{_NA_LOJA},?\s+)?confirmamos)"
 )
-# "confirma o valor da entrega" e "o valor e o horário" sao outra conversa
-_SO_O_VALOR = r"(?!\s+(?:d[aeo]s?|final)\b)(?!\s+e\s+(?:os?|as?)\s)"
+# "confirma o valor final da entrega" e "o valor final e o horário" sao outra conversa
+_SO_O_VALOR = r"(?!\s+d[aeo]s?\b)(?!\s+e\s+(?:os?|as?)\s)"
 _DE_QUE = r"(?:\s+d[aeo]s?\s+[^,.;:!?$]{1,40}?)?"
+_COM_VOCE = r"(?:\s+(?:com|pra|para)\s+você)?"
 
-_FORTE = (
-    rf"{_VALOR}\s+fina(?:l|is){_DE_QUE}\s+{_CONFIRMADO}(?:{_EM_MAOS})?"
-    rf"|{_VALOR}{_DE_QUE}\s+{_CONFIRMADO}{_EM_MAOS}"
-    rf"|{_VALOR}\s+da\s+troca\s+{_CONFIRMADO}"
+# oracao completa (sujeito e verbo)
+_ORACAO = (
+    rf"(?:{_VALOR}\s+fina(?:l|is){_DE_QUE}\s+{_SER}\s+{_CONFIRMADO}(?:{_EM_MAOS})?"
+    rf"|{_VALOR}{_DE_QUE}\s+{_SER}\s+{_CONFIRMADO}{_EM_MAOS}"
+    rf"|{_VALOR}\s+da\s+troca\s+{_SER}\s+{_CONFIRMADO}"
     rf"|{_QUEM}\s+(?:o\s+)?(?:valor|pre[cç]o)\s+final{_SO_O_VALOR}(?:\s+{_NA_LOJA})?(?:{_EM_MAOS})?"
-    rf"|(?:{_VALOR}\s+final\s+)?{_QUEM}(?:\s+(?:tudo|(?:o\s+)?(?:valor|pre[cç]o)))?(?:\s+{_NA_LOJA})?{_EM_MAOS}"
+    rf"|(?:{_VALOR}\s+final,?\s+)?{_QUEM}(?:\s+(?:tudo|(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final)?))?"
+    rf"(?:\s+{_NA_LOJA})?{_EM_MAOS}"
     rf"|a\s+(?:confirma[cç][aã]o|avalia[cç][aã]o)\s+final\s+{_SER}\s+(?:feita\s+)?{_NA_LOJA}"
-    rf"(?:{_EM_MAOS})?"
+    rf"(?:{_EM_MAOS})?){_COM_VOCE}"
+)
+# sem verbo conjugado: "valor final confirmado na loja", "sujeito a confirmação na loja"
+_NOMINAL = (
+    rf"(?:{_VALOR}\s+final{_DE_QUE}\s+(?:sendo\s+)?{_CONFIRMADO}(?:{_EM_MAOS})?"
     rf"|(?:{_VALOR}(?:\s+final)?\s+)?sujeit[oa]s?\s+(?:a|à)\s+(?:confirma[cç][aã]o|avalia[cç][aã]o)"
-    rf"(?:\s+do\s+(?:seu\s+)?aparelho)?(?:\s+{_NA_LOJA}(?:{_EM_MAOS})?|{_EM_MAOS})"
-    rf"|(?:est[ae]|ess[ae]|isso|iss?to)\s+(?:valor\s+)?é\s+(?:(?:s[oó]|apenas|somente)\s+)?uma\s+"
-    rf"{_PRE}\b"
-    rf"|(?:numa|(?:como|em|por)(?:\s+uma)?)\s+{_PRE}\b(?:\s+que\s+a\s+loja\s+confirma)?"
+    rf"(?:\s+do\s+(?:seu\s+)?aparelho)?(?:\s+{_NA_LOJA}(?:{_EM_MAOS})?|{_EM_MAOS}))"
 )
-_FRACO = (
-    rf"{_VALOR}\s+{_CONFIRMADO}"
-    rf"|{_QUEM}\s+(?:o\s+)?(?:valor|pre[cç]o){_SO_O_VALOR}(?:\s+{_NA_LOJA})?(?=\s*(?:[,.;:!?)]|$))"
+_UMA_PRE = (
+    rf"(?:(?:est[ae]|ess[ae]|isso|isto)\s+(?:valor\s+)?)?é\s+(?:(?:s[oó]|apenas|somente)\s+)?"
+    rf"(?:uma\s+)?{_PRE}"
 )
+_COMO_PRE = rf"(?:numa|(?:como|em|por)(?:\s+uma)?)\s+{_PRE}(?:\s+que\s+a\s+loja\s+confirma)?"
+_FRACA = rf"(?:{_VALOR}\s+{_SER}\s+{_CONFIRMADO}|a\s+loja\s+confirma(?:\s+o\s+valor)?)"
+
+_TRACO = r"\s*[—–]\s*|\s+-\s+"
 _LIGACAO = (
-    r"(?:(?:e|mas|por[eé]m|s[oó]|sendo|lembrando|lembrar|lembre-se|vale|j[aá]|pois|porque|com|de|que"
-    r"|a[ií]|tudo)\s+){0,5}"
+    r"(?:(?:e|mas|por[eé]m|s[oó]\s+que|sendo\s+que|pois"
+    r"|(?:(?:e|mas)\s+)?(?:s[oó]\s+)?(?:vale\s+)?lembra(?:ndo|r)\s+que|(?:e|mas)\s+lembrando:)\s+)"
 )
-# "no dia da retirada", "quando você trouxer o aparelho": o complemento sai com o aviso
-_COMPLEMENTO = (
-    r"(?:\s+(?:no|na|quando|depois|antes|ap[oó]s|ao|durante|assim)\b[^,.;:!?\n]{0,80}?"
-    r"(?=[,.;:!?\n]|\s+e\s|$))?"
+_JUNTA = rf"(?:\s*[,;:]\s*{_LIGACAO}?|\s+(?:e|mas)\s+|{_TRACO})"
+_AVISO = rf"{_I}(?:{_ORACAO}|{_NOMINAL}|{_UMA_PRE}|{_COMO_PRE}|{_PRE}){_F}"
+_AVISOS = rf"(?:{_AVISO})(?:{_JUNTA}(?:{_AVISO}|{_I}{_FRACA}{_F})){{0,3}}"
+_MARCA = r"[\s_*~]*"
+
+_ROTULO = (
+    rf"(?:(?:obs|observa[cç][aã]o|aten[cç][aã]o|importante)\W+|{_LIGACAO}|lembre-se\s+de\s+que\s+"
+    r"|lembrando:\s+)?"
 )
-
-
-def _oracao(aviso: str) -> re.Pattern[str]:
-    return re.compile(
-        rf"(?P<liga>[,;:]?\s*(?<!\w){_LIGACAO})(?<!\w)(?:{aviso})(?!\w){_COMPLEMENTO}",
-        re.IGNORECASE,
-    )
-
-
-_AVISO_FORTE = _oracao(_FORTE)
-_AVISO_FRACO = _oracao(_FRACO)
-_E_UMA_PRE = re.compile(
-    rf"(?:^|(?<=[,;:]))\s*(?:e\s+)?é\s+(?:(?:s[oó]|apenas|somente)\s+)?uma\s+{_PRE}\b"
-    rf"|^na\s+{_PRE},?\s+|\s+na\s+{_PRE}(?=\s*[,.;:!?]|$)|\s*\((?:como\s+)?{_PRE}\)",
+_SO_O_AVISO = re.compile(
+    rf"^{_MARCA}{_ROTULO}{_MARCA}{_AVISOS}{_MARCA}(?:,\s*(?:ok|t[aá]|viu|certo|combinado|tudo\s+bem))?"
+    rf"{_MARCA}[.!?:]*{_MARCA}$",
     re.IGNORECASE,
 )
-_SO_PRE = re.compile(rf"\b{_PRE}\b", re.IGNORECASE)
+_PARENTESES = re.compile(rf"\s*\({_ROTULO}{_AVISOS}\)", re.IGNORECASE)
+_NO_FIM = re.compile(
+    rf"(?:(?:\s*,\s*|\s*;\s*|{_TRACO}|\s+(?=(?:e|mas)\s)){_LIGACAO}{_AVISOS}"
+    rf"|(?:{_TRACO}){_AVISOS}"
+    rf"|\s*[,:]?\s+com\s+(?:o\s+)?{_I}{_NOMINAL}{_F}"
+    rf"|\s*,\s*{_I}{_COMO_PRE}{_F}(?:{_JUNTA}{_I}(?:{_ORACAO}|{_FRACA}){_F})?"
+    rf"|\s*,\s*{_I}(?:{_NOMINAL}|{_UMA_PRE}){_F}(?:{_JUNTA}(?:{_AVISO}))?)"
+    rf"(?P<fim>{_MARCA}[.!?]*{_MARCA})$",
+    re.IGNORECASE,
+)
+_FRACA_NO_FIM = re.compile(
+    rf"(?:\s*,\s*|\s+(?=(?:e|mas)\s)){_LIGACAO}{_I}{_FRACA}{_F}(?P<fim>{_MARCA}[.!?]*{_MARCA})$",
+    re.IGNORECASE,
+)
+_NA_FRASE = re.compile(rf"{_I}{_ORACAO}{_F}", re.IGNORECASE)
+_NOMINAL_NA_FRASE = re.compile(rf"{_I}{_NOMINAL}{_F}", re.IGNORECASE)
+_SO_PRE = re.compile(rf"{_I}{_PRE}{_F}", re.IGNORECASE)
 _VALOR_DE = re.compile(
-    rf"\b(valor(?:\s+da\s+troca)?)\s+de\s+(\*?R\$\s*\d[\d.]*(?:,\d+)?\*?)\s+{_CONFIRMADO}"
-    rf"(?:{_EM_MAOS})?",
+    rf"{_I}(valor(?:\s+da\s+troca)?)\s+de\s+(\*?R\$\s*\d[\d.]*(?:,\d+)?\*?)\s+{_SER}\s+"
+    rf"{_CONFIRMADO}(?:{_EM_MAOS})?{_F}",
     re.IGNORECASE,
 )
-_MOTIVO = re.compile(r"^(?:como|j[aá]\s+que|porque|por)\b[^,]+$", re.IGNORECASE)
-_SOBRE = re.compile(r"^(?:sobre|no\s+caso)\b[^,]+$", re.IGNORECASE)
-_INTRODUCAO = re.compile(r"^(?:com|quando|se|quanto\s+a[os]?|lembrando)\b[^,$]+$", re.IGNORECASE)
-_LIGACAO_SOLTA = re.compile(
-    r"(?:(?:^|[,;:]\s*|\s+[—–-]\s*)(?:[\w-]+\s+){0,3}que|[,;:]\s*(?:e|mas|por[eé]m|pois|com|s[oó])"
-    r"|(?:^|[,;]\s*)(?:(?:e|mas|s[oó])\s+){0,2}lembrando\s*:?|\s+(?:e|mas|por[eé]m))\s*$",
+# so o que nunca e dito fora do aparelho usado
+_FALA_DO_USADO = re.compile(
+    r"\b(?:(?:tela|traseira|vidro|pe[cç]as?|bateria|c[aâ]mera|carca[cç]a|tampa)\b[^.!?]{0,30}"
+    r"\btrocad[ao]s?|defeitos?|fora\s+da\s+tabela|outra\s+marca|(?:tela|pe[cç]a)\s+trocada)\b",
     re.IGNORECASE,
 )
-# "..., reforçando" ou "Te aviso" antes do "que" que saiu com o aviso
-_ANTES_DO_QUE = re.compile(r"(?:^|[,;:]\s+)(?:[^\W\d][\w-]*\s*){1,4}$")
-_ROTULO = re.compile(
-    r"^\W*(?:obs|observa[cç][aã]o|aten[cç][aã]o|importante|t[aá]|ok|viu|certo|combinado|beleza"
-    r"|tudo\s+bem)\W*$",
-    re.IGNORECASE,
-)
-_AVALIADO_NA_LOJA = ", a avaliação dele é feita na loja"
+_ACOMPANHA = "o vendedor acompanha tudo com você"
+_AVALIA = "a avaliação é feita na loja"
+_ACOMPANHAMENTO = "acompanhamento do vendedor"
 
 
-def _estimativa(m: re.Match[str]) -> str:
-    return "Estimativa" if m.group(0)[:1].isupper() else "estimativa"
+def _como(novo: str, antigo: str) -> str:
+    """`novo` com a inicial maiuscula quando o trecho trocado tinha."""
+    return novo[:1].upper() + novo[1:] if antigo[:1].isupper() else novo
 
 
 def _frase(original: str) -> str:
-    """A frase sem a oracao do aviso (vazia quando ela so traz o aviso)."""
-    frase = _VALOR_DE.sub(r"\1 é de \2", original)
-    padroes = (_AVISO_FORTE, _AVISO_FRACO) if "R$" in frase else (_AVISO_FORTE,)
-    for padrao in padroes:
-        inicio = 0
-        while m := padrao.search(frase, inicio):
-            antes, depois = frase[: m.start()], frase[m.end() :]
-            if _MOTIVO.match(antes.strip()):
-                antes = antes.rstrip() + _AVALIADO_NA_LOJA
-                inicio, frase = len(antes), antes + depois
-                continue
-            if _SOBRE.match(antes.strip()):
-                return original
-            if m["liga"].lower().rstrip().endswith("que"):
-                antes = _ANTES_DO_QUE.sub("", antes)
-            if _INTRODUCAO.match(antes.strip()):
-                antes = ""
-            antes = _LIGACAO_SOLTA.sub("", antes)
-            inicio, frase = len(antes), antes + depois
-    frase = _E_UMA_PRE.sub(lambda m: " " if m.end() < len(m.string) else "", frase)
-    frase = _SO_PRE.sub(_estimativa, frase)
-    if frase == original:
-        return original
-    frase = re.sub(r"[ \t]+(?=[.,;:!?])", "", frase.replace("()", ""))
-    frase = re.sub(r"[,;:]+(?=[.!?]|$)", "", frase)
-    frase = re.sub(r"^[\s,;:]*(?:(?:e|mas|por[eé]m)\s+)?", "", frase, flags=re.IGNORECASE).strip()
-    if re.search(r"[^\W_]", frase) is None or _ROTULO.match(frase):
+    """A frase sem o aviso (vazia quando ela so traz o aviso)."""
+    if _SO_O_AVISO.match(original):
         return ""
-    return frase[:1].upper() + frase[1:]
+    frase = _PARENTESES.sub("", _VALOR_DE.sub(r"\1 é de \2", original))
+    frase = _NO_FIM.sub(lambda m: m["fim"], frase)
+    if "R$" in frase:
+        frase = _FRACA_NO_FIM.sub(lambda m: m["fim"], frase)
+    oracao = _AVALIA if _FALA_DO_USADO.search(frase) else _ACOMPANHA
+    frase = _NA_FRASE.sub(lambda m: _como(oracao, m[0]), frase)
+    frase = _NOMINAL_NA_FRASE.sub(lambda m: _como(_ACOMPANHAMENTO, m[0]), frase)
+    return _SO_PRE.sub(lambda m: _como("estimativa", m[0]), frase)
 
 
 def sem_pre_avaliacao(texto: str) -> str:
