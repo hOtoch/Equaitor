@@ -115,6 +115,7 @@ O caso novo do eval é a recusa ("não, queria o de 512"): a IA deve oferecer o 
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-23 | Revisão, 6ª rodada: com a pergunta feita, só as listas encerram; o "sim" exige que a pergunta fale da única capacidade do modelo guardado; "não, queria maior" continua recusa a "serve?" |
 | 2026-12-23 | Revisão, 5ª rodada (decisão do dono): duas listas fechadas de respostas no lugar das regras que combinavam palavras; o "Pro" faz parte do modelo na pergunta |
 | 2026-12-23 | Revisão, 4ª rodada (decisão do dono): aceite e recusa só com a mensagem inteira entendida; o aceite exige ainda a pergunta reconhecida |
 | 2026-12-22 | Revisão, 3ª rodada: aceite lido antes da recusa, na dúvida a pergunta volta; `ja_oferecidos` |

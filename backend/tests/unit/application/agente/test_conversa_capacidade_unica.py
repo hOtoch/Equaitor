@@ -1045,6 +1045,9 @@ async def test_dois_parecidos_saem_uma_vez_cada(monkeypatch: pytest.MonkeyPatch)
         ("Quer que eu veja outra cor?", "sim"),
         ("Você aceita outra capacidade?", "não queria o de 512, pode ser"),
         ("Você aceita outra capacidade?", "ok, menos de 512"),
+        ("Você aceita outra capacidade?", "quero maior"),
+        ("O de 512GB só tem em rosa. Você aceita essa capacidade?", "sim"),
+        ("Você aceita outra capacidade para o iPhone 17 Pro?", "sim"),
     ],
 )
 async def test_aceite_com_ressalva_nao_grava_a_de_256(
@@ -1063,3 +1066,15 @@ async def test_aceite_com_ressalva_nao_grava_a_de_256(
 
     assert (await _estado(c)).ficha.interesse.capacidade is None
     assert _ACEITA_OUTRA in _resultado(c, 4)["objetivo"]
+
+
+@pytest.mark.conversa
+@pytest.mark.parametrize("fala", ["não, queria maior", "não, quero mais memória"])
+async def test_nao_queria_maior_oferece_o_parecido(
+    monkeypatch: pytest.MonkeyPatch, fala: str
+) -> None:
+    """Revisao do PR #516, 6a rodada: a recusa se perdia, e "essa capacidade serve?" voltava."""
+    c = await _recusa_o_256(
+        monkeypatch, [*_ITENS_17, _ITEM_PRO_512], texto(_OFERTA_DO_PRO), fala=fala
+    )
+    assert _PERGUNTA_DO_PARECIDO in _mensagem_de_estado(c, 2)
