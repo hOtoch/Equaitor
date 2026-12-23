@@ -12,8 +12,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from app.application.agente.pre_avaliacao import sem_pre_avaliacao
-
 
 def _metade_repetida(texto: str) -> str | None:
     """`X X` (separado por espaco/quebra) -> `X`; None se o texto nao e uma repeticao."""
@@ -123,7 +121,6 @@ def e_mensagem_pronta(texto: str, resultados: Sequence[dict[str, Any]]) -> bool:
 
 TERMO_PROIBIDO = "termo_proibido"
 CHAVE_PIX = "chave_pix"
-PRE_AVALIACAO = "pre_avaliacao"
 SEM_PONTO_E_VIRGULA = "sem_ponto_e_virgula"
 SEM_EMOJI = "sem_emoji"
 FALHA_TECNICA = "falha_tecnica"
@@ -269,8 +266,8 @@ class ContextoSaida:
 class SaidaValidada:
     texto: str
     correcoes: tuple[str, ...] = ()
-    """Tipos das correcoes, na ordem (`falha_tecnica`, `promessa`, `termo_proibido`,
-    `pre_avaliacao`, `lacuna`, `chave_pix`, `sem_ponto_e_virgula`, `sem_emoji`)."""
+    """Tipos das correcoes, na ordem (`falha_tecnica`, `promessa`, `termo_proibido`, `chave_pix`,
+    `lacuna`, `sem_ponto_e_virgula`, `sem_emoji`)."""
 
 
 def _termo_proibido_sem_falha(frase: str) -> bool:
@@ -413,8 +410,6 @@ def validar_saida(texto: str, contexto: ContextoSaida | None = None) -> SaidaVal
        (correcao `promessa`; o texto vazio vira `FRASE_FALHA`: o vendedor confirma);
     1. termos proibidos (campo vazio, erro interno, JSON, nome de ferramenta): a frase inteira
        e apagada;
-    1a. aviso de pre-avaliacao ("valor final confirmado na loja com o aparelho em maos"): sai o
-       aviso, e o valor e a pergunta da mesma frase ficam (correcao `pre_avaliacao`, spec 079);
     1b. lacuna entre colchetes ("[preco a vista]", copiada das conversas modelo do prompt): a
        frase e apagada (correcao `lacuna`), menos a que e parte de uma mensagem pronta do codigo
        (`contexto.mensagens_prontas` e `contexto.fechamento`);
@@ -441,11 +436,6 @@ def validar_saida(texto: str, contexto: ContextoSaida | None = None) -> SaidaVal
     texto, mudou = _apagar_frases(texto, _termo_proibido_sem_falha, FRASE_NEUTRA)
     if mudou:
         correcoes.append(TERMO_PROIBIDO)
-
-    sem_aviso = sem_pre_avaliacao(texto)
-    if sem_aviso != texto:
-        texto = sem_aviso or FRASE_NEUTRA
-        correcoes.append(PRE_AVALIACAO)
 
     prontas = tuple(
         m.strip() for m in (*contexto.mensagens_prontas, contexto.fechamento or "") if m.strip()

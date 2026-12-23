@@ -68,7 +68,7 @@ Uma linha por **modelo + capacidade**. Colunas: valor sem detalhes (R$), descont
 - Sempre "avaliação na loja": peça já trocada ou outro defeito (Face ID, **câmera**, alto-falante…), outra marca (a menos que a aba "Outras marcas" esteja preenchida), modelo fora da tabela, valor final ≤ 0.
 - A tabela **não tem coluna de câmera**: defeito de câmera cai na regra "outro defeito" → loja.
 - Exemplo: iPhone 16 128GB, tela trincada, bateria 79% (limite 80) → 3.100 − 600 − 190 = **R$ 2.310**.
-- A avaliação do WhatsApp é **pré-análise**; o valor final é confirmado na loja com o aparelho em mãos. A IA **não diz** isso ao cliente (decisão do dono, 2026-12-23, spec 079).
+- A avaliação do WhatsApp é **pré-análise**; o valor final é confirmado na loja com o aparelho em mãos. O sistema **não diz** isso ao cliente nem manda a IA dizer (decisão do dono, 2026-12-23, spec 079).
 
 ### 3.2 Taxas da maquininha
 - Taxa (%) por número de parcelas (1 a 21 + débito) e por bandeira (Mastercard, Visa, Elo, Hipercard, Amex).
@@ -605,7 +605,7 @@ Para a call de sábado: M0–M3 completos + kanban (M4) já mostrando a conversa
 | 2026-12-22 | **A oferta vem antes da ficha** (spec 077, EQ-608, pedido do dono): com a ficha completa a IA diz o valor e pergunta "Vamos prosseguir com essa oferta?"; a ficha de confirmação só sai depois do aceite numa mensagem seguinte, ou direto para quem diz que fecha um valor já dito ("fecho no pix"). O valor sai na forma de pagamento que o cliente perguntou (à vista = Pix), que vira a da ficha. A IA nunca diz nem recebe o tamanho do desconto, só o valor final; a conta não mudou e o vendedor, o painel e o rastro continuam com ele. A frase de pré-avaliação fica só na ficha, não na oferta |
 | 2026-12-22 | **Quando a loja só tem uma capacidade** (spec 078, EQ-607, decisões do dono): quem recusa ("não, queria o de 512") ouve a oferta do aparelho mais próximo com essa capacidade, da mesma marca primeiro e aceitando o nível vizinho (17 → 17 Pro), sem preço; sem nenhum, a IA pergunta se ele aceita outra capacidade. Quando outra capacidade existe, mas passa do orçamento ou só há na cor recusada, a IA cita as duas, com o motivo e sem o preço da que ficou de fora |
 | 2026-12-23 | **Só respostas claras a "você aceita outra capacidade?"** (spec 078, EQ-619, decisão do dono na 4ª rodada da revisão): o código só grava ou encerra quando a mensagem inteira está numa de duas listas fechadas (aceites e recusas) ou é um "sim" curto da spec 076; fora disso, a IA pergunta de novo. Aceitos como limite (7ª rodada): "sem problema, obrigado" e o "sim" a "outra capacidade para o Pro?" gravam a única |
-| 2026-12-23 | **Sem o aviso de pré-avaliação** (spec 079, EQ-625, pedido do dono): a IA não diz mais "esta é uma pré-avaliação, o valor final é confirmado na loja com o aparelho em mãos" em nenhuma resposta. A observação do orçamento no ERP continua, porque é para a loja. |
+| 2026-12-23 | **Sem o aviso de pré-avaliação** (spec 079, EQ-625, pedido do dono): a ficha e o fechamento não trazem mais "esta é uma pré-avaliação, o valor final é confirmado na loja com o aparelho em mãos", e a proposta não manda a IA dizer. Sem filtro na saída (decisão do dono): se a IA escrever o aviso sozinha, ele sai; o eval de passo mede. A observação do orçamento no ERP continua, porque é para a loja. |
 
 ## 11. Questões em aberto (perguntar ao recrutador)
 1. "Data da compra" = quando pretende comprar (premissa atual) ou quando comprou o usado?

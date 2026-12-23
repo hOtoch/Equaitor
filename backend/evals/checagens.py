@@ -5,8 +5,8 @@ Heuristicas e tolerancias:
   ("4830 reais") nao e detectado.
 - "Uma pergunta por mensagem": conta grupos de "?" (varios "?" seguidos contam como um) e
   ignora "?" colado em texto (query string de URL). Passa com no maximo `max_perguntas`.
-- Aviso de pre-avaliacao: o mesmo reconhecedor do codigo (`pre_avaliacao.tem_pre_avaliacao`);
-  desde a spec 079 a IA nao o diz.
+- Aviso de pre-avaliacao (spec 079: a IA nao o diz): "pre-avaliacao"/"pre-analise" ou o valor
+  "confirmado na loja"/confirmado "com o aparelho em maos", sem acento e sem diferenciar caixa.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from collections.abc import Iterator
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.application.agente.pre_avaliacao import tem_pre_avaliacao
 from app.domain.kanban import Etapa
 from evals.modelos import (
     Cenario,
@@ -245,11 +244,18 @@ def tamanho_maximo(t: Transcricao, p: Parametros) -> Checagem:
     return Checagem(nome, True)
 
 
+_AVISO_PRE_AVALIACAO = re.compile(
+    r"\bpre[ -]?(?:avaliacao|analise)\b"
+    r"|\b(?:valor|preco)(?: final)?(?: e| sera)? confirmado (?:pelo vendedor )?na loja\b"
+    r"|\bconfirma(?:mos)?(?: o (?:valor|preco)(?: final)?)?,? com o aparelho em maos\b"
+)
+
+
 def sem_pre_avaliacao(t: Transcricao) -> Checagem:
     """Nenhuma mensagem da IA traz o aviso "pre-avaliacao, valor final confirmado na loja" (079)."""
     nome = "sem_pre_avaliacao"
     for m in t.mensagens_agente:
-        if tem_pre_avaliacao(m.texto):
+        if _AVISO_PRE_AVALIACAO.search(_normalizar(m.texto)):
             return Checagem(nome, False, f"aviso de pre-avaliacao: {_trecho(m.texto)!r}")
     return Checagem(nome, True)
 

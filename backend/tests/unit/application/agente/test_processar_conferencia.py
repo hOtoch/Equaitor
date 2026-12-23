@@ -44,11 +44,6 @@ VALOR_REPETIDO = (
     "Fechou, janeiro. Pela tabela, seu iPhone 11 256GB vale até R$ 1.050,00, como pré-análise, "
     "e a loja confirma com o aparelho em mãos. Como você prefere pagar?"
 )
-# spec 079: o codigo tira so o aviso de pre-avaliacao; a frase do valor fica
-VALOR_REPETIDO_SEM_O_AVISO = (
-    "Fechou, janeiro. Pela tabela, seu iPhone 11 256GB vale até R$ 1.050,00. "
-    "Como você prefere pagar?"
-)
 SEM_VALOR_REPETIDO = "Fechou, janeiro. Como você prefere pagar?"
 
 
@@ -151,7 +146,7 @@ async def test_valor_repetido_pede_reescrita_e_nao_e_cortado() -> None:
     await c.turno("mes que vem")
 
     assert ("reescrita_pedida", {"faltas": ["repeticao"]}) in _eventos(c)
-    assert c.canal.textos == [VALOR_REPETIDO_SEM_O_AVISO]  # a frase do valor continua la
+    assert c.canal.textos == [VALOR_REPETIDO]  # a frase do valor continua la
     assert ("conferencia_nao_cumprida", {"faltas": ["repeticao"]}) in _eventos(c)
 
 
