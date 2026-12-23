@@ -630,15 +630,19 @@ Tudo em **hora local da loja** (datetime sem fuso, como `retirada.py`); quem con
 
 ### 21. Motivos de transferência (`transferencia.py`, M21)
 
-**Visão leiga:** a IA só pode chamar o vendedor por quatro motivos. Este arquivo guarda a lista e a regra que reconhece uma fala de **pós-venda** (reclamação de compra já feita), para o código conferir o que o modelo alega.
+**Visão leiga:** a IA só pode chamar o vendedor por cinco motivos. Este arquivo guarda a lista, a regra que reconhece uma fala de **pós-venda** (reclamação de compra já feita), para o código conferir o que o modelo alega, e, desde a spec 080, a decisão do pedido que **não é celular**: passar a conversa ao atendente ou só avisá-lo.
 
 | Item | O que faz |
 |---|---|
-| `MotivoTransferencia` | `StrEnum`: `pedido_do_cliente`, `pos_venda`, `avaliacao_na_loja`, `acordo_fechado` e, desde a spec 029, `consulta_falhou` (só do código; `MOTIVOS_DA_IA` é a lista sem ele, que a ferramenta `chamar_vendedor` e `motivo_valido` usam) |
+| `MotivoTransferencia` | `StrEnum`: `pedido_do_cliente`, `pos_venda`, `avaliacao_na_loja`, `acordo_fechado`, `fora_de_celular` (spec 080) e, desde a spec 029, `consulta_falhou` (só do código; `MOTIVOS_DA_IA` é a lista sem ele, que a ferramenta `chamar_vendedor` e `motivo_valido` usam) |
 | `motivo_valido(texto)` | Normaliza (sem acento, minúsculas, espaços viram `_`) e devolve o `MotivoTransferencia`, ou `None` (recusar) |
 | `fala_de_pos_venda(texto)` | `True` se a fala (normalizada) casa algum padrão de `PADROES_POS_VENDA`: "comprei/adquiri/peguei aí|aqui|na loja|com vocês", "parou/para/parando de funcionar|carregar|ligar|ler|ouvir|tocar", "não liga/carrega/funciona mais", "veio/vem/chegou com defeito", reclamar/reclamação, procon/reclame aqui/processar/advogado/justiça, reembolso/estorno |
+| `TipoForaDeCelular` (spec 080) | `outro_produto`, `acessorio`, `conserto`, `vender_usado`. Celular de qualquer marca, troca e brinde não entram |
+| `destino_fora_de_celular(*, compra_em_andamento, ia_retornou)` | `DestinoForaDeCelular.SO_AVISAR` se há compra em andamento ou a IA já reassumiu (transferir deixaria o cliente sem resposta); senão `TRANSFERIR`. Quem define "compra em andamento" é a ferramenta ([agente.md](agente.md#pedido-que-não-é-celular-vai-para-um-atendente-spec-080)) |
+| `trecho_do_pedido(trecho)` | Uma linha, sem as aspas das pontas, até `MAX_TRECHO_FORA` (140) caracteres |
+| `pedido_ja_avisado(trecho, avisados)` e `com_pedido(pedidos, trecho)` | Comparação sem caixa, acento e pontuação; `com_pedido` não repete e guarda os últimos `MAX_PEDIDOS_FORA` (5) |
 
-Os padrões ficam em **dados** (tupla de regex), fáceis de ajustar sem mexer na regra. A conferência dos demais motivos (`pede_atendente`, `avaliacao_na_loja`, acordo) é feita pela ferramenta `chamar_vendedor` ([agente.md](agente.md)).
+Os padrões ficam em **dados** (tupla de regex), fáceis de ajustar sem mexer na regra. A conferência dos demais motivos (`pede_atendente`, `avaliacao_na_loja`, acordo e, no `fora_de_celular`, o trecho escrito pelo cliente) é feita pela ferramenta `chamar_vendedor` ([agente.md](agente.md)).
 
 ### 22. Perguntas repetidas (`repeticao.py`, M22)
 
@@ -1010,7 +1014,7 @@ flowchart TD
 ```
 
 - **O nome nunca bloqueia nem insiste.** **Spec 056:** a primeira resposta sem nome é a abertura fixa (`turno/abertura.py`, que já grava `nome_perguntado`), então o decisor não tem mais a regra "na primeira resposta o nome ganha dos candidatos" nem os modos dela: o nome só vira objetivo no primeiro turno livre (por exemplo, a parada na 1ª mensagem, quando a abertura não saiu). Nome já perguntado (`nome_perguntado`) nunca mais vira objetivo.
-- **Vale o último candidato.** Os ganchos `antes` entram primeiro e as ferramentas, na ordem em que rodaram; a de depois vence. Os casos de parada (handoff, acordo e despedida) saem do estado e das falas do turno (`turno/objetivo.py::_candidatos_de_parada`), e `chamar_vendedor` e `fechar_acordo` bem-sucedidos viram candidatos `NENHUM`.
+- **Vale o último candidato.** Os ganchos `antes` entram primeiro e as ferramentas, na ordem em que rodaram; a de depois vence. Os casos de parada (handoff, acordo e despedida) saem do estado e das falas do turno (`turno/objetivo.py::_candidatos_de_parada`), e `chamar_vendedor` e `fechar_acordo` bem-sucedidos viram candidatos `NENHUM` (menos o `chamar_vendedor` que só avisou o atendente, com `conversa_segue_com_voce`, spec 080).
 - **Pergunta-modelo: uma tabela só**, em três fontes. (1) `_DA_FICHA`: a frase pronta da pendência (`pergunta_pendente.pergunta_da_pendencia`, sem tom próprio: modelo do usado, capacidade do usado, tela, traseira, carcaça, bateria, parcelas e entrada). (2) `_COM_TOM`: as perguntas com versão formal, neutra e descontraída de `perguntas.py` (uso, capacidade, condição, cor, data, troca; `motivo=True` com `detalhe["motivo"] == "preco"`; `cores` com `detalhe["cores"]`). (3) frases fixas (`_FRASES_FIXAS`: "Como posso te chamar?" (formal: "Como posso lhe chamar?"), orçamento, marca, "Fechamos assim?", "Qual valor você viu na outra loja?", ficha correta, entrega, horário da retirada (com `opcoes` no detalhe: "Qual dessas opções fica melhor para você?"), retorno, indicação) e as montadas na hora (`OFERECER_EQUIVALENTE` "Quer conferir o <modelo>?", `ACEITA_COR` "Aceita a cor <cor>?", `ESCOLHER_OPCAO` "Qual dessas opções prefere?", `PAGAMENTO_TIPO` com as formas da loja, ou a versão "à vista ou simulação" do `perguntas.py`).
 - **A pergunta do `NOME`** sai formal só com o tom `formal`. A "Como posso te chamar?" da abertura é fixa (`texto_da_abertura`), sem versão formal.
 
@@ -1466,7 +1470,7 @@ graph LR
 | `distribuicao` | `application/distribuir_lead.py`, `notificar_vendedor.py` |
 | `followup` | `application/followup.py`, `followup_memoria.py`, `adapters/outbound/db/followup.py`, `adapters/inbound/http/followup.py` |
 | `retorno_ia` | `application/retorno_ia.py` (`RetornarIA`), `adapters/outbound/db/retorno_ia.py` (`PRAZO_PADRAO_MIN`, `SituacaoEspera`) |
-| `transferencia` | `application/agente/ferramentas/fechamento.py` (`chamar_vendedor`), `application/handoff.py` (textos dos motivos) |
+| `transferencia` | `application/agente/ferramentas/fechamento.py` (`chamar_vendedor`), `application/handoff.py` (textos dos motivos) e `application/agente/processar_conversa.py` (aviso do pedido fora de celular) |
 | `metricas`, `precos` | `application/metricas.py`, `application/handoff.py`, `adapters/outbound/db/metricas.py`, schemas de métricas |
 | `chave_pix` | `application/config/modelos.py`, `validacao.py`, `adapters/outbound/db/config.py` |
 | `conexao_erp` | `application/config/conexao_erp.py`, `adapters/outbound/mercadophone/*`, `db/conexao_erp.py`, HTTP `conexao_erp.py` |
@@ -1529,7 +1533,7 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 | `test_parser_sku.py` | os 39 SKUs do seed do `erp-mock` + acessórios + confiança baixa |
 | `test_distribuicao.py` | 1.000 leads 50/30/20, desempate, inativos, pesos, mudança de peso |
 | `test_followup.py` | todas as esperas, limites exatos, fuso, horário, config inválida, prazo do retorno (`retorno_ia_minutos`: 2 a 60, `None`) e as opções do M42 (padrões, `retorno_calado_minutos` de 5 a 120) |
-| `test_retorno_ia.py`, `test_transferencia.py` | `decidir_retorno` (volta após o prazo, não volta antes, prazo `None`, dono IA; M42: opções A e B, janela de 12 h, `CALADO` fora do horário e sem horário cadastrado, opções desligadas iguais ao M21), frases dentro e fora do horário, "amanhã às 9h", sem horário; motivos válidos, `fala_de_pos_venda` parametrizada (e o que **não** é pós-venda) |
+| `test_retorno_ia.py`, `test_transferencia.py` | `decidir_retorno` (volta após o prazo, não volta antes, prazo `None`, dono IA; M42: opções A e B, janela de 12 h, `CALADO` fora do horário e sem horário cadastrado, opções desligadas iguais ao M21), frases dentro e fora do horário, "amanhã às 9h", sem horário; motivos válidos, `fala_de_pos_venda` parametrizada (e o que **não** é pós-venda); spec 080: a tabela de `destino_fora_de_celular`, o trecho limpo e curto, o pedido repetido e o limite de 5 |
 | `test_metricas.py`, `test_precos.py` | período em UTC-3, variação %, taxa de cache, classificação de motivo, custo em `Decimal` |
 | `test_evidencia.py` | `fala_cita` por assunto, `assuntos_perguntados` (só frases com `?`), `afirma_troca` (negativa, "tenho um iPhone", "sim" depois da pergunta) |
 | `test_evidencia_usado.py` | Spec 071: `partes_citadas` (cada parte e o que não cita nada) e `afirma_sem_avarias` (as expressões e a negação) |
@@ -1722,3 +1726,4 @@ Todos em `backend/tests/unit/domain/` (rápidos, sem IO, rodam com `cd backend &
 - [076-aceite-do-cliente](../specs/076-aceite-do-cliente/prd.md): `domain/aceite.py` (vocabulário único de "sim"), `domain/aceite_da_pergunta.py` (`valores_aceitos`; seção 52) e a pergunta sem motivo em cor, capacidade e condição (`domain/proximo_passo.py`) (tarefa EQ-599, subtarefas EQ-600 a EQ-602) ([tech-spec](../specs/076-aceite-do-cliente/tech-spec.md)).
 - [077-oferta-antes-da-ficha](../specs/077-oferta-antes-da-ficha/prd.md): `domain/aceite_da_oferta.py` (`forma_perguntada`, `quer_fechar`), a oferta no decisor e a pergunta "Vamos prosseguir com essa oferta?" (`domain/proximo_passo.py`; seção 53) (tarefa EQ-608, subtarefa EQ-609) ([tech-spec](../specs/077-oferta-antes-da-ficha/tech-spec.md)).
 - [078-capacidade-unica](../specs/078-capacidade-unica/prd.md): `CapacidadePerguntada`, `aceitou_a_capacidade`, `recusou_a_capacidade`, `parecidos_com_capacidade` e o passo `CAPACIDADE` com a capacidade guardada (seções 23 e 54) (tarefa EQ-607, subtarefa EQ-617) ([tech-spec](../specs/078-capacidade-unica/tech-spec.md)).
+- [080-fora-de-celular](../specs/080-fora-de-celular/prd.md): `FORA_DE_CELULAR`, `TipoForaDeCelular`, `destino_fora_de_celular` e os auxiliares do trecho em `domain/transferencia.py` (seção 21) (tarefa EQ-627) ([tech-spec](../specs/080-fora-de-celular/tech-spec.md)).
