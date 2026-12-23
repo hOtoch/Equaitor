@@ -109,6 +109,14 @@ async def test_falta_pede_de_novo_se_a_ferramenta_deu_erro() -> None:
     assert nota is not None
 
 
+async def test_aviso_fora_de_celular_nao_conta_como_resposta_a_ameaca() -> None:
+    """Spec 080: `chamar_vendedor` que so avisou o atendente (ou repetido) nao trata a ameaca."""
+    so_avisou = _rodou("chamar_vendedor", saida={"conversa_segue_com_voce": True})
+    repetida = _rodou("chamar_vendedor", repetida=True)
+    for resultado in (so_avisou, repetida):
+        assert await ameaca.falta(_ctx(None), _estado(), "ok", [resultado]) is not None
+
+
 async def test_falta_nao_age_sem_ameaca_nem_preco() -> None:
     assert await ameaca.falta(_ctx(None, "oi"), _estado(), "oi", []) is None
     assert await ameaca.falta(_ctx(None), _estado(None), "oi", []) is None

@@ -182,6 +182,13 @@ class EstadoAtendimento:
     """O vendedor ja foi avisado do acordo fechado (uma vez so)."""
     brindes_pedidos: tuple[str, ...] = ()
     """Brindes e beneficios que o cliente pediu (vao ao resumo do vendedor)."""
+    # --- pedido que nao e celular (spec 080): com padrao, estado antigo le igual ---
+    pedidos_fora_de_celular: tuple[str, ...] = ()
+    """Trechos dos pedidos que so avisaram o atendente nesta venda: o mesmo nao avisa de novo. A
+    transferencia esvazia."""
+    aviso_fora_de_celular: tuple[str, ...] = ()
+    """Trechos que o atendente ainda nao recebeu (vazio = nada pendente): o fim da rodada avisa (ou
+    a transferencia os leva no resumo) e esvazia."""
     # --- nenhuma pergunta repetida (spec 010): todos com padrao, estado antigo le igual ---
     perguntas_anteriores: tuple[str, ...] = ()
     """`AssuntoPergunta.value` das perguntas da ULTIMA resposta enviada (substituido a cada
@@ -351,6 +358,8 @@ class EstadoAtendimento:
             "reavisar_vendedor": self.reavisar_vendedor,
             "acordo_avisado": self.acordo_avisado,
             "brindes_pedidos": list(self.brindes_pedidos),
+            "pedidos_fora_de_celular": list(self.pedidos_fora_de_celular),
+            "aviso_fora_de_celular": list(self.aviso_fora_de_celular),
             "perguntas_anteriores": list(self.perguntas_anteriores),
             "capacidade_ignorada": self.capacidade_ignorada,
             "estimativa_troca_dita": self.estimativa_troca_dita,
@@ -439,6 +448,8 @@ class EstadoAtendimento:
             reavisar_vendedor=bool(dados.get("reavisar_vendedor", False)),
             acordo_avisado=bool(dados.get("acordo_avisado", False)),
             brindes_pedidos=tuple(dados.get("brindes_pedidos") or ()),
+            pedidos_fora_de_celular=tuple(dados.get("pedidos_fora_de_celular") or ()),
+            aviso_fora_de_celular=tuple(dados.get("aviso_fora_de_celular") or ()),
             perguntas_anteriores=tuple(dados.get("perguntas_anteriores") or ()),
             capacidade_ignorada=bool(dados.get("capacidade_ignorada", False)),
             estimativa_troca_dita=bool(dados.get("estimativa_troca_dita", False)),

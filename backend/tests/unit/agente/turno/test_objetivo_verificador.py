@@ -266,3 +266,12 @@ def test_ferramentas_que_encerram_a_rodada() -> None:
     assert acordo is not None and acordo.motivo is MotivoSemPergunta.ACORDO
     assert objetivo.candidato_da_ferramenta("chamar_vendedor", erro=True) is None
     assert objetivo.candidato_da_ferramenta("consultar_estoque", erro=False) is None
+
+
+def test_chamar_vendedor_que_so_avisou_nao_encerra_a_rodada() -> None:
+    """Spec 080: o pedido fora de celular no meio da venda avisa o atendente e a IA segue."""
+    so_avisou = {"status": "ok", "conversa_segue_com_voce": True}
+
+    assert (
+        objetivo.candidato_da_ferramenta("chamar_vendedor", erro=False, resultado=so_avisou) is None
+    )

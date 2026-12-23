@@ -143,6 +143,15 @@ async def test_falta_pede_de_novo_se_a_ferramenta_deu_erro() -> None:
     assert await desconto_pedido.falta(_ctx(MELHORAR), _estado(), "ok", resultados) is not None
 
 
+async def test_aviso_fora_de_celular_nao_conta_como_resposta_ao_desconto() -> None:
+    """Spec 080: `chamar_vendedor` que so avisou o atendente (ou repetido) nao trata o desconto."""
+    so_avisou = _rodou("chamar_vendedor", saida={"conversa_segue_com_voce": True})
+    repetida = _rodou("chamar_vendedor", repetida=True)
+    for resultado in (so_avisou, repetida):
+        nota = await desconto_pedido.falta(_ctx(MELHORAR), _estado(), "ok", [resultado])
+        assert nota is not None and "liberar_desconto" in nota
+
+
 async def test_falta_nao_age_sem_pedido_sem_preco_ou_com_vendedor() -> None:
     assert await desconto_pedido.falta(_ctx("oi"), _estado(), "oi", []) is None
     assert await desconto_pedido.falta(_ctx(MELHORAR), _estado(None), "oi", []) is None

@@ -489,7 +489,7 @@
   },
   {
     "nome": "chamar_vendedor",
-    "descricao": "Aciona um vendedor humano da loja, só com um destes motivos: 'pedido_do_cliente' (ele pediu para falar com uma pessoa nesta mensagem), 'pos_venda' (defeito ou reclamação de uma compra já feita), 'avaliacao_na_loja' (o aparelho dele só pode ser avaliado na loja) ou 'acordo_fechado' (depois de fechar_acordo; avisa o vendedor e a conversa segue com você). O sistema confere a mensagem do cliente: sem a evidência do motivo, recusa. Não chame por brinde, garantia, entrega, acessório, outra marca, palavrão ou assunto fora do escopo: responda você. Não chame só porque o cliente quer fechar: conduza com fechar_acordo. Ao transferir, avise o cliente que um vendedor continuará o atendimento (no motivo acordo_fechado não diga isso: a conversa segue com você).",
+    "descricao": "Aciona um vendedor humano (atendente) da loja, só com um destes motivos: 'pedido_do_cliente' (ele pediu para falar com uma pessoa nesta mensagem), 'pos_venda' (defeito ou reclamação de uma compra já feita), 'avaliacao_na_loja' (o aparelho dele só pode ser avaliado na loja), 'acordo_fechado' (depois de fechar_acordo; avisa o vendedor e a conversa segue com você) ou 'fora_de_celular' (ele pediu algo que não é celular: outro produto, como iPad, MacBook, Apple Watch, AirPods ou videogame; acessório, como capinha, película, carregador, cabo ou fone; conserto ou assistência; ou só quer vender o usado, sem querer outro aparelho). Em 'fora_de_celular' mande 'tipo' e 'trecho' (as palavras do cliente, copiadas); celular de qualquer marca, aparelho para a troca e brinde não são esse motivo. Se na mesma mensagem ele quer um celular, registre o interesse ANTES de chamar; conserto (mesmo citando o modelo) e venda do usado não são interesse de compra, não registre. O sistema transfere ou só avisa o atendente: siga o que o resultado disser. O sistema confere a mensagem do cliente: sem a evidência do motivo, recusa. Não chame por brinde, garantia, entrega, celular de outra marca, palavrão ou assunto fora do escopo: responda você. Não chame só porque o cliente quer fechar: conduza com fechar_acordo. Ao transferir, avise o cliente que um vendedor continuará o atendimento (no motivo acordo_fechado não diga isso: a conversa segue com você).",
     "esquema_json": {
       "type": "object",
       "properties": {
@@ -499,16 +499,43 @@
             "pedido_do_cliente",
             "pos_venda",
             "avaliacao_na_loja",
-            "acordo_fechado"
+            "acordo_fechado",
+            "fora_de_celular"
           ],
           "description": "Motivo do acionamento (um dos valores permitidos)."
+        },
+        "tipo": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "outro_produto",
+                "acessorio",
+                "conserto",
+                "vender_usado"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Só em fora_de_celular: o que ele pediu; nos outros motivos, null."
+        },
+        "trecho": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Só em fora_de_celular: o trecho que o cliente escreveu pedindo, copiado; nos outros motivos, null."
         }
       },
       "required": [
-        "motivo"
+        "motivo",
+        "tipo",
+        "trecho"
       ],
       "additionalProperties": false
     },
-    "estrita": true
+    "estrita": false
   }
 ]

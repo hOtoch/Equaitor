@@ -150,7 +150,7 @@ def test_assinaturas_combinadas() -> None:
         "confianca",
     }
     assert props["liberar_desconto"] == {"pedido", "motivo"}
-    assert props["chamar_vendedor"] == {"motivo"}
+    assert props["chamar_vendedor"] == {"motivo", "tipo", "trecho"}
 
 
 def test_enum_so_com_tipo_unico() -> None:

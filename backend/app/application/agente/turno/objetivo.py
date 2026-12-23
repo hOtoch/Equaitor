@@ -31,7 +31,7 @@ checagem so age onde o classificador nao se confunde:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from app.application.agente.aceite import aceita_oferta
@@ -160,10 +160,13 @@ def _candidatos_de_parada(ctx: ContextoTurno, estado: EstadoAtendimento) -> tupl
     return tuple(achados)
 
 
-def candidato_da_ferramenta(nome: str, *, erro: bool) -> Candidato | None:
-    """`chamar_vendedor` e `fechar_acordo` bem-sucedidos encerram a rodada: nada de pergunta."""
+def candidato_da_ferramenta(
+    nome: str, *, erro: bool, resultado: Mapping[str, Any] | None = None
+) -> Candidato | None:
+    """`chamar_vendedor` e `fechar_acordo` bem-sucedidos encerram a rodada: nada de pergunta. Menos
+    quando o resultado diz que a conversa segue com a IA (spec 080: o atendente so foi avisado)."""
     motivo = _FERRAMENTAS_QUE_ENCERRAM.get(nome)
-    if motivo is None or erro:
+    if motivo is None or erro or (resultado or {}).get("conversa_segue_com_voce"):
         return None
     return Candidato(Passo.NENHUM, nome, motivo=motivo)
 
