@@ -20,10 +20,7 @@ from app.application.agente.estado import (
 )
 from app.application.config.modelos import LojaNaoEncontrada
 from app.application.llm import DefinicaoFerramenta
-from app.domain.aceite_da_pergunta import (
-    CapacidadePerguntada,
-    recusou_a_capacidade,
-)
+from app.domain.aceite_da_pergunta import CapacidadePerguntada, recusou_a_capacidade
 from app.domain.catalogo import (
     chave_cor,
     equivalentes,
