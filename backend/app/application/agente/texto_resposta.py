@@ -239,11 +239,12 @@ _PRE = r"pr[eé][ -]?(?:avalia[cç][aã]o|an[aá]lise)"
 _NA_LOJA = r"(?:na|em|pela)\s+loja"
 _EM_MAOS = r"(?:,?\s*com\s+o\s+(?:seu\s+)?aparelho\s+(?:em|na)\s+m[aã]os?)"
 _VALOR_CONFIRMADO = (
-    r"(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final)?\s+(?:(?:é|e|ser[aá]|sendo|fica|s[oó]\s+é)\s+)?"
-    rf"confirmado\s+{_NA_LOJA}{_EM_MAOS}?"
+    r"(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final|\s+da\s+troca)?\s+(?:(?:é|e|ser[aá]|sendo|fica|s[oó]\s+é)\s+)?"
+    rf"confirmado\s+(?:pelo\s+vendedor\s+)?{_NA_LOJA}{_EM_MAOS}?"
 )
 _LOJA_CONFIRMA = (
-    r"(?:a\s+loja|o\s+vendedor|a\s+gente)\s+confirma(?:"
+    r"(?:(?:na\s+loja,?\s+)?(?:a\s+loja|o\s+vendedor|a\s+gente)\s+confirma"
+    r"|(?:na\s+loja,?\s+)?confirmamos)(?:"
     rf"\s+(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final)?(?!\s+(?:d[aeo]s?|final)\b)"
     rf"(?:\s+{_NA_LOJA})?{_EM_MAOS}?|{_EM_MAOS})"
 )

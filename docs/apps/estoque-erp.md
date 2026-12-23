@@ -478,7 +478,7 @@ Regras (`pedido_erp.py`, `pedido.py`, `exportar_handoff_erp.py`):
 - **Nada é recalculado.** `montar_dados_pedido` lê `estado.ultima_proposta` (preço do aparelho, desconto total, `forma_escolhida`, troca avaliada) e reorganiza.
 - **Pagamentos** por tipo da ficha: Pix (`valor_a_vista`), débito (`total_pago`), crédito (`total_pago` em `parcelas`), entrada + crédito (entrada em Pix + `total_pago - entrada` no crédito). Troca **avaliada** vira pagamento `APARELHO` com o valor da troca.
 - **Orçamento só com proposta**, vendedor com `codigo_erp` numérico e SKU com `erp_produto_id`. Se faltar algo, vai **só o cliente** e o motivo vira aviso (`orçamento não criado: ...`).
-- **Observação** do orçamento: motivo do handoff, aparelho, troca, proposta, pagamento, observações, pendências e a frase `"Pré-avaliação, valor final confirmado na loja."`.
+- **Observação** do orçamento: motivo do handoff, aparelho, troca, proposta, pagamento, observações, pendências e a frase `"Pré-avaliação, valor final confirmado na loja."` (é para a loja; a spec 079 tirou o aviso só das mensagens ao cliente).
 - **Telefone**: só dígitos, e só em canal WhatsApp; webchat e Instagram criam cliente sem telefone. Nome vazio vira `"Cliente <canal> <4 últimos dígitos>"`.
 - **Cliente existente**: busca pelos 8 últimos dígitos e confere com `mesmo_telefone` (ignora DDI 55 e formatação).
 - **Forma de pagamento** é escolhida pelo **nome no cadastro do ERP** (sem acento, caixa alta): `PIX`, `DEBITO`, `CREDITO` (ou `CARTAO` sem `DEBITO`), `APARELHO`; só formas com `snAtivo == 1`; empate fica com o menor id. Forma não encontrada vira aviso e o pagamento fica fora do orçamento.

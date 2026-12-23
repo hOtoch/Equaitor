@@ -58,6 +58,11 @@ from app.domain.troca import MotivoLoja
             "Sai por cerca de R$ 900,00, numa pré-análise que a loja confirma. Como vai pagar?",
             "Sai por cerca de R$ 900,00. Como vai pagar?",
         ),
+        ("Fica R$ 900,00. Na loja confirmamos o valor final. Ok?", "Fica R$ 900,00. Ok?"),
+        (
+            "Fica R$ 900,00. O valor da troca é confirmado pelo vendedor na loja. Ok?",
+            "Fica R$ 900,00. Ok?",
+        ),
         ("Vale R$ 900,00 (como pré-análise). Serve?", "Vale R$ 900,00. Serve?"),
         (
             "O valor de R$ 900,00 é uma pré-avaliação. Pode ser?",
