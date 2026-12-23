@@ -1043,6 +1043,8 @@ async def test_dois_parecidos_saem_uma_vez_cada(monkeypatch: pytest.MonkeyPatch)
         ("Você aceita outra capacidade?", "sim, outro modelo"),
         ("Você aceita outra capacidade?", "beleza, vou pensar"),
         ("Quer que eu veja outra cor?", "sim"),
+        ("Você aceita outra capacidade?", "não queria o de 512, pode ser"),
+        ("Você aceita outra capacidade?", "ok, menos de 512"),
     ],
 )
 async def test_aceite_com_ressalva_nao_grava_a_de_256(

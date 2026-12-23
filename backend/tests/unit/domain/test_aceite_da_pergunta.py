@@ -6,6 +6,8 @@ nao gravava os 256GB, porque o codigo so gravava o que o cliente escrevia com to
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from app.domain.aceite_da_pergunta import (
@@ -696,6 +698,9 @@ _FORMAS_DA_PERGUNTA = [
     "Topa ver com menos espaço?",
     "Não tenho com 512GB, você aceita outra capacidade?",
     "Ana, aceitaria uma capacidade menor?",
+    "Só tenho 256GB. Aceita essa capacidade?",
+    "Você aceita outra capacidade no iPhone 16?",
+    "Você aceita uma capacidade diferente?",
 ]
 
 
@@ -765,6 +770,9 @@ def test_negou_outra_capacidade(fala: str, resposta: str) -> None:
         "essa serve sim",
         "tudo bem",
         "qualquer uma",
+        "sim, obrigado",
+        "aceito, obrigada",
+        "pode ser sim, obrigado",
     ],
 )
 @pytest.mark.parametrize("resposta", _FORMAS_DA_PERGUNTA)
@@ -810,6 +818,15 @@ def test_aceitou_outra_capacidade(fala: str, resposta: str) -> None:
         "não quero o de 512",
         "não quero outro modelo",
         "se não tem o de 512",
+        # 5a rodada: a recusa tambem so vale com a mensagem inteira
+        "não queria o de 512, pode ser",
+        "não queria 512 mesmo, aceito",
+        "não queria o de 512, vou pensar",
+        "não queria o de 512, me mostra o que tem",
+        "ok, menos de 512",
+        "tá bom, menos de 512",
+        "menos de 512, tudo bem",
+        "não, tá bom essa mesmo",
     ],
 )
 def test_na_duvida_nem_aceita_nem_nega_outra_capacidade(fala: str) -> None:
@@ -831,6 +848,8 @@ def test_na_duvida_nem_aceita_nem_nega_outra_capacidade(fala: str) -> None:
         "Quer saber o preço do de 256GB?",
         "Posso te mandar uma foto?",
         "Você aceita outra capacidade do iPhone 15?",
+        "Você aceita outra capacidade do iPhone 16 Pro?",
+        "Você aceita o iPhone 16 Pro Max de 256GB?",
     ],
 )
 def test_sim_a_outra_pergunta_nao_aceita_a_unica(resposta: str) -> None:
@@ -841,3 +860,30 @@ def test_nao_a_outra_pergunta_nao_nega_outra_capacidade() -> None:
     assert not negou_outra_capacidade("não", "Tem aparelho para dar na troca?", _OUTRA_PERGUNTADA)
     sem_marca = CapacidadePerguntada(M16, 256, pedida_gb=512, recusada=True)
     assert not negou_outra_capacidade("não", _ACEITA_OUTRA, sem_marca)
+
+
+@pytest.mark.parametrize("modelo", ["iPhone 17 Pro", "iPhone 17 Pro Max", "iPhone 17"])
+@pytest.mark.parametrize("outro", ["iPhone 17 Pro", "iPhone 17 Pro Max", "iPhone 17"])
+@pytest.mark.parametrize(
+    "pergunta", ["Você aceita outra capacidade do {}?", "Você aceita o {} de 256GB?"]
+)
+@pytest.mark.parametrize("marca", [True, False])
+def test_o_pro_faz_parte_do_modelo(modelo: str, outro: str, pergunta: str, marca: bool) -> None:
+    """Revisao do PR #516, 5a rodada: "pro" era lido como "para o", e o 17 Pro virava o 17."""
+    p = CapacidadePerguntada(modelo, 256, pedida_gb=512, recusada=True, outra_perguntada=marca)
+    assert aceitou_a_capacidade("sim", pergunta.format(outro), p) is (modelo == outro)
+
+
+@pytest.mark.parametrize(
+    "pedaco",
+    ["não quero não ", "sim, ", "não ", "não serve não ", "de 512 ", "256 ", "se não tem "],
+)
+def test_mensagem_repetida_nao_trava(pedaco: str) -> None:
+    """5a rodada: "não quero não" repetido levava segundos e parava o worker."""
+    inicio = time.perf_counter()
+    for p in (_OUTRA_PERGUNTADA, _QUERIA_512):
+        for pergunta in (_ACEITA_OUTRA, SERVE):
+            recusou_a_capacidade(pedaco * 100 + "moço", pergunta, p)
+            negou_outra_capacidade(pedaco * 100 + "moço", pergunta, p)
+            aceitou_a_capacidade(pedaco * 100 + "moço", pergunta, p)
+    assert time.perf_counter() - inicio < 2
