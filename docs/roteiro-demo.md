@@ -90,8 +90,7 @@ Digite no chat do cliente, uma mensagem por vez, e aponte o kanban a cada mudan�
 3. "A tela está trincada e a bateria está em 79%. Traseira e carcaça ok, a câmera funciona, sem
    outros defeitos nem peça trocada." → pergunta data da compra.
 4. "Hoje mesmo, em 12x no Mastercard" → ficha completa: kanban vai sozinho para **Interesse
-   qualificado** e só agora aparece a proposta: troca **R$ 2.310,00**, **12x de R$ 367,45**, com a
-   frase "pré-avaliação, valor final confirmado na loja".
+   qualificado** e só agora aparece a proposta: troca **R$ 2.310,00**, **12x de R$ 367,45**.
 - Fala: "Até a ficha fechar, a ferramenta de preço recusa. O modelo não decide quando pode falar de
   valor; o código decide. E o kanban nunca é movido pelo modelo."
 - Abrir a ficha na inbox (relance de 5 s) mostrando os campos preenchidos e as pendências zeradas.

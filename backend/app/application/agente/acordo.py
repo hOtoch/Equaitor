@@ -230,11 +230,6 @@ def _valores(acordo: Mapping[str, Any], tipo: TipoPagamento, *, destaque: bool =
     return f"Valor final: {valor}"
 
 
-OBSERVACAO_PRE_AVALIACAO = (
-    "Obs.: esta é uma pré-avaliação. O valor final é confirmado na loja com o aparelho em mãos."
-)
-
-
 _SENHOR = ("o senhor", "senhor", "sr", "sr.")
 _SENHORA = ("a senhora", "senhora", "sra", "sra.")
 
@@ -265,8 +260,7 @@ def mensagem_fechamento(
     """A mensagem que vai ao cliente quando o acordo fecha: valor, Pix, endereco e horarios.
 
     Montada pelo codigo (nada de valor ou dado da loja escrito pelo modelo), em paragrafos e com
-    poucos emojis. So usa o que esta no acordo; o que a loja nao cadastrou vira aviso. A
-    observacao de pre-avaliacao fecha a mensagem.
+    poucos emojis. So usa o que esta no acordo; o que a loja nao cadastrou vira aviso.
     """
     informado = acordo["informado"]
     paragrafos = [
@@ -305,7 +299,6 @@ def mensagem_fechamento(
         "Obrigado pela preferência! Um vendedor vai continuar o atendimento com "
         f"{_a_quem(tratamento)}{na_loja}."
     )
-    paragrafos.append(OBSERVACAO_PRE_AVALIACAO)
     return "\n\n".join(paragrafos)
 
 
@@ -355,7 +348,6 @@ def ficha_confirmacao(estado: EstadoAtendimento, proposta: Mapping[str, Any]) ->
     garantia = proposta.get("garantia")
     if isinstance(garantia, str) and garantia:
         paragrafos.append(f"Garantia da loja: {garantia}")
-    paragrafos.append(OBSERVACAO_PRE_AVALIACAO)
     paragrafos.append(f"Está tudo certo para eu confirmar {_seu_pedido(estado.tratamento)}?")
     return "\n\n".join(paragrafos)
 

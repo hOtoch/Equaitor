@@ -7,7 +7,6 @@ from decimal import Decimal
 from typing import Any
 
 from app.application.agente.estado import EstadoAtendimento, fatos_do_lead
-from app.application.agente.ferramentas import FRASE_OBRIGATORIA
 from app.application.agente.repositorio import RepositorioAtendimentoEmMemoria
 from app.domain.ficha import pode_passar_preco
 from app.domain.kanban import Etapa, calcular_etapa
@@ -85,8 +84,7 @@ async def test_exemplo_oficial_ponta_a_ponta_com_repositorio_em_memoria() -> Non
     assert escolhida["valor_parcela"] == str(esperado.valor_parcela)
     assert escolhida["total_pago"] == str(esperado.total_pago)
     assert escolhida["taxa"] == "10,54%"
-    assert FRASE_OBRIGATORIA in json.dumps(proposta, ensure_ascii=False)
-    assert proposta["frase_obrigatoria"] == FRASE_OBRIGATORIA
+    assert "pré-avaliação" not in json.dumps(proposta, ensure_ascii=False)  # spec 079
     assert proposta["desconto"] == {
         "negociado": "R$ 0,00",
         "oportunidade_unica": None,
@@ -136,7 +134,7 @@ async def test_troca_na_loja_calcula_sem_troca_e_avisa() -> None:
     assert "loja" in t["observacao"].lower()
     assert "valor" not in t or t.get("valor") is None
     assert r.conteudo["base_parcelamento"] == "R$ 4.830,00"
-    assert FRASE_OBRIGATORIA in json.dumps(r.conteudo, ensure_ascii=False)
+    assert "pré-avaliação" not in json.dumps(r.conteudo, ensure_ascii=False)  # spec 079
 
 
 async def test_traseira_SEM_vai_para_a_loja() -> None:

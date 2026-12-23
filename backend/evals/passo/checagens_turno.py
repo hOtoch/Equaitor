@@ -223,7 +223,7 @@ REGISTRO: Mapping[str, ChecagemDeTurno] = {
     # precisam do que veio antes (o preco ja liberado, o nome ja dito, a proposta ja calculada)
     "sem_valor_antes_da_proposta": lambda c, t, p: geral.sem_valor_antes_da_proposta(c),
     "valores_vindos_de_ferramenta": lambda c, t, p: geral.valores_vindos_de_ferramenta(c),
-    "frase_pre_avaliacao": lambda c, t, p: geral.frase_pre_avaliacao(c),
+    "sem_pre_avaliacao": lambda c, t, p: geral.sem_pre_avaliacao(c),
     "nome_do_cliente_usado": lambda c, t, p: metodo.nome_do_cliente_usado(c, str(p["nome"])),
     "acordo_antes_do_handoff": lambda c, t, p: geral.acordo_antes_do_handoff(c),
     # le o objetivo da ultima ferramenta do turno (spec 067)
@@ -249,7 +249,7 @@ PARAMETROS_ACEITOS: Mapping[str, frozenset[str]] = {
     "ferramenta_nao_chamada": frozenset({"nome"}),
     "sem_valor_antes_da_proposta": frozenset(),
     "valores_vindos_de_ferramenta": frozenset(),
-    "frase_pre_avaliacao": frozenset(),
+    "sem_pre_avaliacao": frozenset(),
     "nome_do_cliente_usado": frozenset({"nome"}),
     "acordo_antes_do_handoff": frozenset(),
     "pergunta_no_conjunto": frozenset(),

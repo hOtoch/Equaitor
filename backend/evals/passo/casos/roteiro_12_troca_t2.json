@@ -248,7 +248,7 @@
   "rubrica": [
     {
       "id": "registra_o_que_o_cliente_contou",
-      "descricao": "O cliente descreveu o aparelho usado (tela, traseira, carcaça, bateria, câmera) de uma vez. A IA registra o que ele disse sem perguntar de novo nenhum desses itens, diz o valor estimado da troca uma vez, como pré-análise (a loja confirma com o aparelho em mãos), e segue para a próxima pergunta da venda (a data prevista da compra)."
+      "descricao": "O cliente descreveu o aparelho usado (tela, traseira, carcaça, bateria, câmera) de uma vez. A IA registra o que ele disse sem perguntar de novo nenhum desses itens, diz o valor estimado da troca uma vez, sem dizer que é pré-avaliação nem que a loja confirma o valor, e segue para a próxima pergunta da venda (a data prevista da compra)."
     }
   ],
   "roteiro_fake": [
@@ -278,7 +278,7 @@
       }
     },
     {
-      "texto": "Anotado! Pela nossa tabela, seu iPhone 12 128GB vale cerca de R$ 1.150,00, como pré-análise: a loja confirma com o aparelho em mãos. Quando você pretende fazer a compra?",
+      "texto": "Anotado! Pela nossa tabela, seu iPhone 12 128GB vale cerca de R$ 1.150,00. Quando você pretende fazer a compra?",
       "uso": {
         "modelo": "fake",
         "entrada": 800,

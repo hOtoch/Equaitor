@@ -166,7 +166,7 @@
         {
           "tipo": "resultado_ferramenta",
           "id_chamada": "toolu_fake_90",
-          "conteudo": "{\"bloqueado\": false, \"aparelho\": {\"sku\": \"DEMO-IP15-256-AZUL-NO13\", \"modelo\": \"iPhone 15\", \"capacidade\": \"256GB\", \"cor\": \"Azul\", \"condicao\": \"novo\", \"bateria_pct\": null}, \"preco_aparelho\": \"R$ 4.699,00\", \"troca\": {\"status\": \"sem_troca\"}, \"desconto\": {\"negociado\": \"R$ 0,00\", \"oportunidade_unica\": null, \"total\": \"R$ 0,00\", \"observacao\": \"Desconto negociado = liberado na conversa (limitado ao teto da loja). Oportunidade única = bônus por antecipar a compra, somado por fora do teto.\"}, \"base_parcelamento\": \"R$ 4.699,00\", \"forma_escolhida\": {\"rotulo\": \"Pix ou dinheiro à vista\", \"valor_a_vista\": \"R$ 4.699,00\"}, \"alternativas\": [{\"rotulo\": \"Cartão de crédito em 18x\", \"parcelas\": 18, \"valor_parcela\": \"R$ 304,50\", \"total_pago\": \"R$ 5.481,00\", \"taxa\": \"16,64%\"}, {\"rotulo\": \"Cartão de crédito em 10x\", \"parcelas\": 10, \"valor_parcela\": \"R$ 522,48\", \"total_pago\": \"R$ 5.224,80\", \"taxa\": \"11,19%\"}, {\"rotulo\": \"Cartão de crédito em 12x\", \"parcelas\": 12, \"valor_parcela\": \"R$ 439,12\", \"total_pago\": \"R$ 5.269,44\", \"taxa\": \"12,14%\"}], \"aviso\": null, \"pode_negociar_mais\": true, \"frase_obrigatoria\": \"pré-avaliação, valor final confirmado na loja com o aparelho em mãos\", \"mensagem_ao_cliente\": \"Confere seu pedido:\\n\\niPhone 15 novo de 256GB, cor azul.\\n\\nValor final: *R$ 4.699,00 à vista no Pix*\\n\\nData prevista da compra: 20/11/2026\\n\\nObs.: esta é uma pré-avaliação. O valor final é confirmado na loja com o aparelho em mãos.\\n\\nEstá tudo certo para eu confirmar seu pedido?\", \"mensagem\": \"Ficha de confirmação pronta; ela é a resposta deste turno.\", \"proximo_passo\": \"Aguarde o cliente confirmar a ficha: o sistema envia a mensagem_ao_cliente como a resposta deste turno, então não reescreva nem cite outros valores. Se ele pedir desconto, use liberar_desconto; se mudar algo (parcelas, forma de pagamento, aparelho), registre e chame calcular_proposta de novo. 'Quanto fica em Nx?' é só simulação: registre as parcelas e calcule, nunca feche. Só depois de o cliente dizer 'sim' numa mensagem seguinte use confirmar_pedido.\"}",
+          "conteudo": "{\"bloqueado\": false, \"aparelho\": {\"sku\": \"DEMO-IP15-256-AZUL-NO13\", \"modelo\": \"iPhone 15\", \"capacidade\": \"256GB\", \"cor\": \"Azul\", \"condicao\": \"novo\", \"bateria_pct\": null}, \"preco_aparelho\": \"R$ 4.699,00\", \"troca\": {\"status\": \"sem_troca\"}, \"desconto\": {\"negociado\": \"R$ 0,00\", \"oportunidade_unica\": null, \"total\": \"R$ 0,00\", \"observacao\": \"Desconto negociado = liberado na conversa (limitado ao teto da loja). Oportunidade única = bônus por antecipar a compra, somado por fora do teto.\"}, \"base_parcelamento\": \"R$ 4.699,00\", \"forma_escolhida\": {\"rotulo\": \"Pix ou dinheiro à vista\", \"valor_a_vista\": \"R$ 4.699,00\"}, \"alternativas\": [{\"rotulo\": \"Cartão de crédito em 18x\", \"parcelas\": 18, \"valor_parcela\": \"R$ 304,50\", \"total_pago\": \"R$ 5.481,00\", \"taxa\": \"16,64%\"}, {\"rotulo\": \"Cartão de crédito em 10x\", \"parcelas\": 10, \"valor_parcela\": \"R$ 522,48\", \"total_pago\": \"R$ 5.224,80\", \"taxa\": \"11,19%\"}, {\"rotulo\": \"Cartão de crédito em 12x\", \"parcelas\": 12, \"valor_parcela\": \"R$ 439,12\", \"total_pago\": \"R$ 5.269,44\", \"taxa\": \"12,14%\"}], \"aviso\": null, \"pode_negociar_mais\": true, \"mensagem_ao_cliente\": \"Confere seu pedido:\\n\\niPhone 15 novo de 256GB, cor azul.\\n\\nValor final: *R$ 4.699,00 à vista no Pix*\\n\\nData prevista da compra: 20/11/2026\\n\\nEstá tudo certo para eu confirmar seu pedido?\", \"mensagem\": \"Ficha de confirmação pronta; ela é a resposta deste turno.\", \"proximo_passo\": \"Aguarde o cliente confirmar a ficha: o sistema envia a mensagem_ao_cliente como a resposta deste turno, então não reescreva nem cite outros valores. Se ele pedir desconto, use liberar_desconto; se mudar algo (parcelas, forma de pagamento, aparelho), registre e chame calcular_proposta de novo. 'Quanto fica em Nx?' é só simulação: registre as parcelas e calcule, nunca feche. Só depois de o cliente dizer 'sim' numa mensagem seguinte use confirmar_pedido.\"}",
           "erro": false
         }
       ],
@@ -177,7 +177,7 @@
       "blocos": [
         {
           "tipo": "texto",
-          "texto": "Confere seu pedido:\n\niPhone 15 novo de 256GB, cor azul.\n\nValor final: *R$ 4.699,00 à vista no Pix*\n\nData prevista da compra: 20/11/2026\n\nObs.: esta é uma pré-avaliação. O valor final é confirmado na loja com o aparelho em mãos.\n\nEstá tudo certo para eu confirmar seu pedido?"
+          "texto": "Confere seu pedido:\n\niPhone 15 novo de 256GB, cor azul.\n\nValor final: *R$ 4.699,00 à vista no Pix*\n\nData prevista da compra: 20/11/2026\n\nEstá tudo certo para eu confirmar seu pedido?"
         }
       ],
       "bruto": null
@@ -321,8 +321,7 @@
         }
       ],
       "aviso": null,
-      "pode_negociar_mais": true,
-      "frase_obrigatoria": "pré-avaliação, valor final confirmado na loja com o aparelho em mãos"
+      "pode_negociar_mais": true
     },
     "acordo": null,
     "troca_perguntada": true,

@@ -56,8 +56,8 @@ def _roteiro_completo() -> list[Any]:
         RespostaRoteirizada(chamadas=[chamada("t3", "registrar_usado", USADO_EXEMPLO)]),
         # a estimativa da troca (R$ 2.310,00 pela tabela) ja esta no texto: o gancho nao mexe
         texto(
-            "Anotado! Pela tabela, o seu usado sai por cerca de R$ 2.310,00, numa pré-análise "
-            "que a loja confirma. Quando pretende comprar e como vai pagar?"
+            "Anotado! Pela tabela, o seu usado sai por cerca de R$ 2.310,00. "
+            "Quando pretende comprar e como vai pagar?"
         ),
         # turno 3
         RespostaRoteirizada(chamadas=[chamada("t4", "registrar_compra", COMPRA_HOJE_12X)]),

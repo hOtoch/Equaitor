@@ -23,7 +23,6 @@ from app.application.llm import (
 MODELO_FAKE = "fake"
 _USO = UsoTokens(MODELO_FAKE, entrada=800, saida=60, cache_leitura=1_500, cache_escrita=0)
 _ids = count(1)
-FRASE = "É uma pré-avaliação, valor final confirmado na loja com o aparelho em mãos."
 
 
 def fala(texto: str) -> RespostaRoteirizada:
@@ -71,7 +70,6 @@ def apresenta_proposta(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
     if troca["status"] == "avaliada":
         partes.append(f"Seu aparelho entra na troca por {troca['valor']}.")
     partes.append(f"Fica {_forma(p)}.")
-    partes.append(FRASE)
     partes.append("Vamos prosseguir com essa oferta?")
     return fala(" ".join(partes))
 

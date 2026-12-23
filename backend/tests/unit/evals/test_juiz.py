@@ -222,7 +222,6 @@ PROPOSTA_LONGA: dict[str, Any] = {
     },
     "forma_escolhida": {"rotulo": "Pix ou dinheiro à vista", "valor_a_vista": "R$ 5.149,00"},
     "alternativas": [{"rotulo": f"opção {i}", "valor": "R$ 9.999,00"} for i in range(6)],
-    "frase_obrigatoria": "Obs.: esta é uma pré-avaliação. O valor final é confirmado na loja.",
 }
 
 

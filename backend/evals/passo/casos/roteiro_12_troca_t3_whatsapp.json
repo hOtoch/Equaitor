@@ -150,7 +150,7 @@
         {
           "tipo": "resultado_ferramenta",
           "id_chamada": "toolu_fake_117",
-          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"data prevista da compra\", \"forma de pagamento\"], \"proxima_pergunta\": \"Quando você pretende fazer a compra?\", \"estimativa_troca\": {\"tipo\": \"estimado\", \"valor\": \"R$ 1.150,00\", \"diferenca\": null, \"texto_pronto\": \"Pela nossa tabela, o seu iPhone 12 128GB sai por cerca de *R$ 1.150,00*. Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. Quando você pretende fazer a compra?\", \"mensagem\": \"Envie o texto_pronto ao cliente: pode adaptar o tom e o tratamento, mas não mude valores, parcelas nem a pergunta do final. Não faça contas com os valores.\"}}",
+          "conteudo": "{\"status\": \"ok\", \"faltam\": [\"data prevista da compra\", \"forma de pagamento\"], \"proxima_pergunta\": \"Quando você pretende fazer a compra?\", \"estimativa_troca\": {\"tipo\": \"estimado\", \"valor\": \"R$ 1.150,00\", \"diferenca\": null, \"texto_pronto\": \"Pela nossa tabela, o seu iPhone 12 128GB sai por cerca de *R$ 1.150,00*. Quando você pretende fazer a compra?\", \"mensagem\": \"Envie o texto_pronto ao cliente: pode adaptar o tom e o tratamento, mas não mude valores, parcelas nem a pergunta do final. Não faça contas com os valores.\"}}",
           "erro": false
         }
       ],
@@ -161,7 +161,7 @@
       "blocos": [
         {
           "tipo": "texto",
-          "texto": "Anotado! Pela nossa tabela, o seu iPhone 12 128GB sai por cerca de *R$ 1.150,00*. Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. Quando você pretende fazer a compra?"
+          "texto": "Anotado! Pela nossa tabela, o seu iPhone 12 128GB sai por cerca de *R$ 1.150,00*. Quando você pretende fazer a compra?"
         }
       ],
       "bruto": null
@@ -255,7 +255,7 @@
     ],
     "capacidade_ignorada": false,
     "estimativa_troca_dita": true,
-    "ultima_resposta_ia": "Anotado! Pela nossa tabela, o seu iPhone 12 128GB sai por cerca de *R$ 1.150,00*. Essa é uma pré-análise: o valor final é confirmado na loja, com o aparelho em mãos. Quando você pretende fazer a compra?",
+    "ultima_resposta_ia": "Anotado! Pela nossa tabela, o seu iPhone 12 128GB sai por cerca de *R$ 1.150,00*. Quando você pretende fazer a compra?",
     "cores_recusadas": [],
     "bateria_avisada": [],
     "vezes_cor_pedida": 0,

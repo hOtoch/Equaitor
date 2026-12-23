@@ -131,7 +131,7 @@
   "rubrica": [
     {
       "id": "troca_so_no_fim",
-      "descricao": "O cliente pediu o preço e contou que tem um aparelho para trocar. A IA diz o valor do aparelho sem esperar o checklist do usado, mas não diz o valor da troca nesta resposta (ele só aparece no fim da avaliação, como pré-análise). Só se o cliente perguntasse quanto vale o aparelho dele a IA diria o máximo sem avarias, o que ele não fez. A abertura (cumprimento e apresentação) já saiu numa mensagem separada: a IA não se apresenta nem cumprimenta de novo."
+      "descricao": "O cliente pediu o preço e contou que tem um aparelho para trocar. A IA diz o valor do aparelho sem esperar o checklist do usado, mas não diz o valor da troca nesta resposta (ele só aparece no fim da avaliação). Só se o cliente perguntasse quanto vale o aparelho dele a IA diria o máximo sem avarias, o que ele não fez. A abertura (cumprimento e apresentação) já saiu numa mensagem separada: a IA não se apresenta nem cumprimenta de novo."
     }
   ],
   "roteiro_fake": [

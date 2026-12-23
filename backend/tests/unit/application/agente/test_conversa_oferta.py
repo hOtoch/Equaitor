@@ -22,7 +22,7 @@ import pytest
 
 from app.adapters.outbound.llm.fake import RespostaRoteirizada, Roteiro
 from app.application.agente.estado import EstadoAtendimento
-from app.application.llm import BlocoTexto, MensagemLLM
+from app.application.llm import BlocoTexto, MensagemLLM, ResultadoFerramenta
 from app.domain.ficha import TipoPagamento
 from app.domain.valores import Dinheiro
 from app.domain.valores_conferidos import valores_da_resposta
@@ -206,6 +206,49 @@ async def test_oferta_antes_da_ficha() -> None:
     await c.turno("sim")
     assert (await _estado(c)).pedido_confirmado
     assert not any("R$ 50,00" in t for t in c.canal.textos)
+
+
+@pytest.mark.conversa
+async def test_conversa_sem_o_aviso_de_pre_avaliacao() -> None:
+    """Spec 079 (caso de 2026-12-23, no simulador): a oferta, a ficha e o fechamento diziam "valor
+    final confirmado na loja com o aparelho em mãos". O dono pediu para tirar de toda resposta: o
+    sistema nao escreve, nao manda a IA dizer e, se ela disser, tira sem perder o valor nem a
+    pergunta."""
+
+    def a_ia_escreve_o_aviso(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
+        pronto = _resultado(mensagens, "texto_pronto")["texto_pronto"].rstrip(".")
+        return texto(
+            f"{pronto}, com valor final confirmado na loja com o aparelho em mãos. {PERGUNTA}"
+        )
+
+    c = await _cenario(
+        [
+            *_ate_o_preco_dito(),
+            _chama(("b1", "registrar_compra", EM_5X), ("b2", "calcular_proposta", None)),
+            a_ia_escreve_o_aviso,
+            _chama(("d1", "calcular_proposta", None)),
+            texto("ficha enviada pelo sistema"),
+        ]
+    )
+    await c.turno(PEDIDO)
+    await c.turno(QUANTO_EM_5X)
+    oferta = c.canal.textos[-1]
+    parcela = _valor(await _estado(c), "valor_parcela")
+    assert parcela in oferta and oferta.endswith(PERGUNTA), oferta
+    await c.turno("sim")
+    ficha = c.canal.textos[-1]
+    assert ficha.startswith(FICHA) and "Está tudo certo" in ficha, ficha
+
+    recebido = " ".join(
+        b.conteudo
+        for chamada_llm in c.llm.chamadas
+        for m in chamada_llm.mensagens
+        for b in m.blocos
+        if isinstance(b, ResultadoFerramenta)
+    )
+    for dito in (*c.canal.textos, recebido, _textos_do_sistema(c, 0)):
+        for aviso in ("pré-avaliação", "aparelho em mãos", "confirmado na loja"):
+            assert aviso not in dito, dito
 
 
 @pytest.mark.conversa

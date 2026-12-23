@@ -83,7 +83,7 @@ async def test_ficha_tem_aparelho_troca_valor_na_forma_escolhida_data_e_pergunta
     assert f"10x de {p['forma_escolhida']['valor_parcela']} no cartão Mastercard" in msg
     assert f"(total {p['forma_escolhida']['total_pago']})" in msg
     assert "Data prevista da compra: 20/11/2026" in msg
-    assert "pré-avaliação" in msg
+    assert "pré-avaliação" not in msg and "aparelho em mãos" not in msg  # spec 079
     assert "Está tudo certo" in msg and "confirmar seu pedido" in msg
     assert msg.count("?") == 1
     # so a forma escolhida: nenhuma alternativa (Pix, outras parcelas) aparece
@@ -418,13 +418,13 @@ async def test_ficha_sem_garantia_cadastrada_nao_tem_linha_de_garantia() -> None
     assert "Garantia" not in r.conteudo["mensagem_ao_cliente"]
 
 
-async def test_ficha_inclui_a_garantia_da_loja_antes_da_observacao() -> None:
+async def test_ficha_inclui_a_garantia_da_loja_antes_da_pergunta() -> None:
     amb = await criar_ambiente()
     await _com_garantia(amb, "1 ano no novo")
     r = await _com_ficha_mostrada(amb)
     msg = r.conteudo["mensagem_ao_cliente"]
     assert "Garantia da loja: 1 ano no novo" in msg
-    assert msg.index("Garantia da loja") < msg.index("pré-avaliação")
+    assert msg.index("Garantia da loja") < msg.index("Está tudo certo")
     assert msg.endswith("Está tudo certo para eu confirmar seu pedido?")
     assert ficha_confirmacao(r.estado, r.estado.ultima_proposta) == msg
 

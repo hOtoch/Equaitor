@@ -14,7 +14,6 @@ from evals.modelos import (
 )
 
 PARAMS = Parametros(teto=Decimal(100), oportunidade_max=Decimal(100))
-FRASE = "É uma pré-avaliação, valor final confirmado na loja com o aparelho em mãos."
 
 
 def cli(texto: str) -> MensagemCliente:
