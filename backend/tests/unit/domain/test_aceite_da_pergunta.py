@@ -671,10 +671,30 @@ def test_nao_queria_a_pedida_mas_outra_vale_a_outra() -> None:
     assert recusou_a_capacidade("não queria o de 512, prefiro 1tb", SERVE, _QUERIA_512) == 1024
 
 
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "não queria o de 512, por favor",
+        "oi\nnão queria o de 512",
+        "não queria o de 512 pra presente",
+        "não aceito menos de 512",
+        "não quero menor que 512",
+    ],
+)
+def test_pede_a_de_512_com_um_nao_na_frase(fala: str) -> None:
+    assert recusou_a_capacidade(fala, SERVE, _QUERIA_512) == 512
+
+
 _OUTRA_PERGUNTADA = CapacidadePerguntada(
     M16, 256, pedida_gb=512, recusada=True, outra_perguntada=True
 )
 _ACEITA_OUTRA = "Não tenho com 512GB. Você aceita outra capacidade?"
+_FORMAS_DA_PERGUNTA = [
+    _ACEITA_OUTRA,
+    "Você aceita outra capacidade do iPhone 16?",
+    "Você aceita o iPhone 16 de 256GB?",
+    "Topa ver com menos espaço?",
+]
 
 
 @pytest.mark.parametrize(
@@ -689,35 +709,72 @@ _ACEITA_OUTRA = "Não tenho com 512GB. Você aceita outra capacidade?"
         "não quero outra",
         "não aceito outra capacidade",
         "não aceito a de 256",
+        "não aceito menos de 512",
         "tem que ser 512",
         "de jeito nenhum",
+        "prefiro não",
         "não precisa, obrigado",
+        "não, obrigado",
+        "não, tudo bem",
         "não tem como",
         "não pode ser outra",
         "não tenho interesse",
-        "prefiro não",
+        "nem pensar",
+        "acho que não",
+        "aceito não",
+        "se não tem o de 512 não quero",
+        "deixa pra lá",
     ],
 )
-@pytest.mark.parametrize(
-    "resposta",
-    [_ACEITA_OUTRA, "Você aceita outra capacidade do iPhone 16?", "Topa ver com menos espaço?"],
-)
+@pytest.mark.parametrize("resposta", _FORMAS_DA_PERGUNTA)
 def test_negou_outra_capacidade(fala: str, resposta: str) -> None:
-    """Revisao do PR #516: vale para qualquer frase da IA e qualquer negativa do cliente."""
+    """Revisao do PR #516: vale para qualquer frase da IA e toda recusa clara do cliente."""
     assert negou_outra_capacidade(fala, resposta, _OUTRA_PERGUNTADA)
+    assert not aceitou_a_capacidade(fala, resposta, _OUTRA_PERGUNTADA)
 
 
 @pytest.mark.parametrize(
     "fala",
     [
         "sim",
+        "aceito",
+        "aceito sim",
+        "topo",
         "pode ser",
         "aceito outra sim",
-        "pode ser o de 256 então",
-        "não, o de 256 serve",
-        "não precisa ser 512",
+        "sim, não preciso de tanto",
+        "se não tiver o de 512 pode ser",
+        "se não tem o de 512, sim",
+        "claro, por que não",
+        "por que não",
+        "nenhum problema",
+        "não vejo problema",
         "não tem problema, pode ser outra",
-        "não me importo",
+        "já que não tem, vai esse",
+        "sem problemas",
+        "não me importo, pode ser",
+        "sim\nnão preciso de 512",
+        "beleza, vai essa mesmo",
+        "claro que sim",
+        "essa serve sim",
+        "tudo bem",
+        "qualquer uma",
+    ],
+)
+@pytest.mark.parametrize("resposta", _FORMAS_DA_PERGUNTA)
+def test_aceitou_outra_capacidade(fala: str, resposta: str) -> None:
+    """3a rodada: quem aceita com um "nao" na frase era lido como recusa."""
+    assert aceitou_a_capacidade(fala, resposta, _OUTRA_PERGUNTADA)
+    assert not negou_outra_capacidade(fala, resposta, _OUTRA_PERGUNTADA)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "não, pode ser",
+        "não precisa ser 512",
+        "não preciso de tanto",
+        "não quero gastar muito",
         "não, queria 1tb",
         "não sei ainda",
         "não entendi",
@@ -725,10 +782,28 @@ def test_negou_outra_capacidade(fala: str, resposta: str) -> None:
         "quanto custa?",
         "não tem o de 512?",
         "vou pensar",
+        "sim, mas queria o de 512",
+        "quero o 15 então",
     ],
 )
-def test_nao_negou_outra_capacidade(fala: str) -> None:
+def test_na_duvida_nem_aceita_nem_nega_outra_capacidade(fala: str) -> None:
     assert not negou_outra_capacidade(fala, _ACEITA_OUTRA, _OUTRA_PERGUNTADA)
+    assert not aceitou_a_capacidade(fala, _ACEITA_OUTRA, _OUTRA_PERGUNTADA)
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        "Quer ver outro modelo?",
+        "Quer conferir o iPhone 17 Pro de 512GB?",
+        "Tem aparelho para dar na troca?",
+        "Aceita outra capacidade ou prefere outro aparelho?",
+        "Você aceita a de 128GB?",
+        "Entendi.",
+    ],
+)
+def test_sim_a_outra_pergunta_nao_aceita_a_unica(resposta: str) -> None:
+    assert not aceitou_a_capacidade("sim", resposta, _OUTRA_PERGUNTADA)
 
 
 def test_nao_a_outra_pergunta_nao_nega_outra_capacidade() -> None:

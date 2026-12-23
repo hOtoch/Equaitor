@@ -53,6 +53,7 @@ def _capacidade_perguntada_de_dict(dados: dict[str, Any] | None) -> CapacidadePe
         fora=fora,
         recusada=bool(dados.get("recusada", False)),
         oferecido=dados.get("oferecido"),
+        ja_oferecidos=tuple(dados.get("ja_oferecidos") or ()),
         refazer=bool(dados.get("refazer", False)),
         outra_perguntada=bool(dados.get("outra_perguntada", False)),
         encerrada=bool(dados.get("encerrada", False)),
@@ -66,7 +67,11 @@ def recusa_nao_vista(
     a ela neste turno (o parecido, a outra pergunta) ainda nao foi visto e sai no proximo."""
     if agora is None or not agora.recusada or agora.encerrada or agora == antes:
         return agora
-    return replace(agora, oferecido=None if antes is None else antes.oferecido, refazer=True)
+    if antes is None:
+        return replace(agora, oferecido=None, ja_oferecidos=(), refazer=True)
+    return replace(
+        agora, oferecido=antes.oferecido, ja_oferecidos=antes.ja_oferecidos, refazer=True
+    )
 
 
 def pergunta_do_modelo(p: CapacidadePerguntada, modelo: ModeloAparelho) -> bool:
