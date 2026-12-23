@@ -299,6 +299,25 @@ Clique no **nome** do cartão: abre Conversas na **Lista**, já na conversa daqu
 
 ---
 
+## Quando o cliente pede algo que não é celular
+
+**Para que serve:** iPad, relógio, fone, capinha, carregador, conserto ou "só quero vender o meu usado" não são respondidos pela IA: alguém da loja precisa atender.
+
+| Situação | O que você vê |
+|---|---|
+| Ninguém está comprando celular | A conversa vai para **Com o vendedor** e a IA para de responder. Responda você o cliente |
+| Há uma compra de celular em andamento, ou a IA já voltou porque ninguém respondeu | Chega só o aviso no WhatsApp; o cartão não muda de coluna e a IA segue a venda. **Responda você sobre o pedido** (a IA disse ao cliente que um atendente responde) |
+
+- O aviso traz o que o cliente escreveu, por exemplo "Motivo: Pedido fora de celular: «tem capinha pra ele?» A IA segue atendendo o cliente." (começa com "Novo cliente esperando atendimento.", como os demais).
+- Para responder no meio da venda pelo painel, é preciso **Assumir conversa** (a IA para; devolva depois).
+- Na **transferência**, o pedido aparece na ficha, no **Resumo do handoff**, em **Ver detalhes** (motivo); o **Próximo passo** continua mostrando a pendência da ficha do celular, que pode não ter relação com o pedido.
+- No **aviso no meio da venda**, a ficha **não mostra** o pedido, nem depois de assumir: leia o WhatsApp ou as mensagens da conversa.
+- Celular de outra marca, aparelho para a troca e brinde continuam com a IA.
+- Em **Desempenho**, a transferência conta em "Outros"; o aviso sem transferir não conta.
+- No **Simulador** não há aviso ao vendedor.
+
+---
+
 ## Quando o cliente marca uma visita à loja
 
 **Para que serve:** o cliente que prefere ver o aparelho e fechar na loja não é empurrado pelo roteiro de venda. A IA pergunta que dia e horário ele vem e confere com o **Horário da loja** cadastrado em Ajustes.
@@ -580,7 +599,7 @@ Depois de cada ação a lista recarrega. A senha provisória **não fica guardad
 
 **Para quem é:** o admin da plataforma, não o dono da loja. O item **Eval da IA** só aparece no menu do admin; quem abrir o endereço sem ser admin vê "Acesso só para o admin".
 
-**Para que serve:** o eval é a prova que mede a IA (75 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
+**Para que serve:** o eval é a prova que mede a IA (79 casos de "próximo turno" e uma fumaça de 5 conversas), e parte da nota vem de um **juiz** (outra IA). Esta tela é a correção da prova: você confere se o juiz acertou, decide se cada caso é bom e deixa pronto o conjunto de casos de referência (o "golden dataset").
 
 **Como usar:**
 1. Na lista de rodadas, aperte **Rodar eval**. A prova roda no servidor, com a IA de verdade, e **custa dinheiro** (até US$ 1,00 por rodada; leva uns 20 minutos). O botão fica desligado com o aviso "Já há uma rodada em andamento" ou "Limite de 3 rodadas por dia". A barra de andamento se atualiza sozinha. Rodada que falhou antes de gastar não conta no limite.

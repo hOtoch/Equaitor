@@ -11,7 +11,7 @@ A IA reconhece o pedido e o código decide o que fazer com ele. Sem lista de pal
    - exige `trecho` na fala do turno (`memoria.trecho_na_fala`) ou em `estado.pedido_antes_do_nome` (o que ele escreveu antes de dizer o nome); sem isso, recusa;
    - **compra em andamento** = modelo na ficha de interesse, aparelho confirmado, visita marcada ou acordo. Nela, ou com `ia_retornou`: guarda o pedido e só avisa; o resultado manda dizer que o atendente responde sobre isso e seguir o objetivo do turno (não encerra a rodada). Sem ela: transfere pelo caminho atual;
    - pedido igual já avisado (texto normalizado): não avisa de novo.
-3. **Estado** (`agente/estado.py`): `pedidos_fora_de_celular: tuple[str, ...]` (até 5) e `aviso_fora_de_celular: bool` (pendente). Estado antigo lê vazio. Sem migration.
+3. **Estado** (`agente/estado.py`): `pedidos_fora_de_celular: tuple[str, ...]` (até 5) e `aviso_fora_de_celular: tuple[str, ...]` (os trechos que o atendente ainda não recebeu). Estado antigo lê vazio. Sem migration.
 4. **Turno** (`processar_conversa.py::_passar_ao_vendedor`): aviso pendente chama `avisar_sem_transferir` e é apagado só se o aviso saiu, como na visita (spec 073). `turno/objetivo.py`: a ferramenta só encerra a rodada quando transferiu.
 5. **Aviso** (`handoff.py`): motivo legível "Pedido fora de celular: «trecho»"; na transferência e no aviso.
 6. **Prompt** (`sistema_base.md`, lembrete em `prompt.py`, descrição da ferramenta): motivo novo; saem as linhas "Acessório" e "Só quer vender o usado" de "Nunca transfira". Registrar antes o celular pedido na mesma mensagem.
@@ -33,9 +33,11 @@ A IA reconhece o pedido e o código decide o que fazer com ele. Sem lista de pal
 - **A IA não chamar a ferramenta** e responder sozinha, como hoje: o prompt e o eval cobrem; não há garantia pelo código.
 - **Celular de outra marca tratado como outro produto:** o código não confere, porque o leitor de marca do catálogo confunde "Apple Watch" e "Galaxy Tab" com celular. A descrição da ferramenta diz que celular de qualquer marca não entra, e o eval mede.
 - **A IA chamar cedo demais** quando o cliente pede celular e acessório juntos: a conversa seria transferida. O prompt manda registrar o celular antes.
+- **Limites conhecidos:** "uma vez por pedido" compara o texto (outra redação pode gerar outro aviso); "compra em andamento" exige um modelo na ficha e não vence; o aviso sem transferir chega pelo WhatsApp do atendente e não aparece no painel.
 - **Mais conversas na fila** do vendedor. Se ele não responder no prazo da loja, a IA reassume, como já acontece.
 
 ## Histórico de revisões
 | Data | Mudança |
 |---|---|
 | 2026-12-23 | Rascunho inicial |
+| 2026-12-23 | Implementação: o aviso pendente guarda os trechos, não um sim/não; `chamar_vendedor` sai do modo estrito (limite de uniões do esquema), porque o código já confere motivo, tipo e trecho; o aviso sem transferir não chama a LLM para resumir |

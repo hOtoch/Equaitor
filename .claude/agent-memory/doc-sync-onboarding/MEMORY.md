@@ -33,3 +33,4 @@
 - [Oferta antes da ficha (spec 077)](project_oferta_antes_da_ficha.md) — onde propagar estado.oferta e desconto sem tamanho; eval 74 casos, domain 75
 - [Capacidade única (spec 078)](project_capacidade_unica.md) — onde propagar capacidade_perguntada e o parecido; eval 75 casos, testes de domínio 88
 - [Texto removido: grepar sinônimos](feedback_termo_removido_sinonimos.md) — commit que já editou docs deixa linhas para trás (spec 079)
+- [Fora de celular (spec 080)](project_fora_de_celular.md) — eval 79 casos; aviso sem transferir não aparece na ficha do painel
