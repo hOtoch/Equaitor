@@ -105,6 +105,7 @@ O caso novo do eval é a recusa ("não, queria o de 512"): a IA deve oferecer o 
 - **A IA pode perguntar com outras palavras** ("fechou no de 256?"). Aí vale a regra de hoje: na dúvida não grava, e a pergunta volta certa.
 - **Ler a recusa é ler texto livre**, o tipo de erro mais comum nas revisões. Por isso só conta com a pergunta da capacidade no ar: negação curta ("não", "não serve") ou outra capacidade citada sem aceite. "Não sei" e "não tenho aparelho" não recusam.
 - **Nível vizinho** pode oferecer um aparelho bem mais caro. O orçamento filtra quando o cliente disse; sem orçamento, a oferta sai sem preço, como na spec 073.
+- **Limites aceitos pelo dono (2026-12-23, depois da 7ª rodada: "ignore esses casos").** Em resposta a "Você aceita outra capacidade?", "sem problema, obrigado" (e as formas com "problema" mais agradecimento) grava a única; e o "sim" a "Você aceita outra capacidade para o Pro?", sem "iPhone" nem número no nome, também. São raros e ficam como estão.
 - **`estoque.py` nas ondas 2 e 3**: por isso elas não são paralelas.
 
 ## Fora do escopo técnico
@@ -115,6 +116,7 @@ O caso novo do eval é a recusa ("não, queria o de 512"): a IA deve oferecer o 
 | Data | Mudança |
 |---|---|
 | 2026-12-22 | Rascunho inicial |
+| 2026-12-23 | Revisão, 7ª rodada: o dono aceitou os dois casos apontados como limite conhecido (ver Riscos e decisões); sem mudança de código |
 | 2026-12-23 | Revisão, 6ª rodada: com a pergunta feita, só as listas encerram; o "sim" exige que a pergunta fale da única capacidade do modelo guardado; "não, queria maior" continua recusa a "serve?" |
 | 2026-12-23 | Revisão, 5ª rodada (decisão do dono): duas listas fechadas de respostas no lugar das regras que combinavam palavras; o "Pro" faz parte do modelo na pergunta |
 | 2026-12-23 | Revisão, 4ª rodada (decisão do dono): aceite e recusa só com a mensagem inteira entendida; o aceite exige ainda a pergunta reconhecida |
