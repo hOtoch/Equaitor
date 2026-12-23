@@ -209,8 +209,9 @@ async def test_oferta_antes_da_ficha() -> None:
 
 
 @pytest.mark.conversa
-async def test_conversa_sem_o_aviso_de_pre_avaliacao() -> None:
-    """Spec 079 (caso de 2026-12-23, no simulador): a oferta, a ficha e o fechamento diziam "valor
+@pytest.mark.parametrize("liga", ["com o", "lembrando que o", "mas o"])
+async def test_conversa_sem_o_aviso_de_pre_avaliacao(liga: str) -> None:
+    """Spec 079 (caso de 2026-12-23, no simulador): a oferta e a ficha diziam "valor
     final confirmado na loja com o aparelho em mãos". O dono pediu para tirar de toda resposta: o
     sistema nao escreve, nao manda a IA dizer e, se ela disser, tira sem perder o valor nem a
     pergunta."""
@@ -218,7 +219,7 @@ async def test_conversa_sem_o_aviso_de_pre_avaliacao() -> None:
     def a_ia_escreve_o_aviso(mensagens: list[MensagemLLM]) -> RespostaRoteirizada:
         pronto = _resultado(mensagens, "texto_pronto")["texto_pronto"].rstrip(".")
         return texto(
-            f"{pronto}, com valor final confirmado na loja com o aparelho em mãos. {PERGUNTA}"
+            f"{pronto}, {liga} valor final confirmado na loja com o aparelho em mãos. {PERGUNTA}"
         )
 
     c = await _cenario(
@@ -235,6 +236,7 @@ async def test_conversa_sem_o_aviso_de_pre_avaliacao() -> None:
     oferta = c.canal.textos[-1]
     parcela = _valor(await _estado(c), "valor_parcela")
     assert parcela in oferta and oferta.endswith(PERGUNTA), oferta
+    assert "lembrando" not in oferta and " mas" not in oferta, oferta
     await c.turno("sim")
     ficha = c.canal.textos[-1]
     assert ficha.startswith(FICHA) and "Está tudo certo" in ficha, ficha

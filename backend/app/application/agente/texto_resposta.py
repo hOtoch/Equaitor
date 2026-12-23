@@ -12,6 +12,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.application.agente.pre_avaliacao import sem_pre_avaliacao
+
 
 def _metade_repetida(texto: str) -> str | None:
     """`X X` (separado por espaco/quebra) -> `X`; None se o texto nao e uma repeticao."""
@@ -230,76 +232,6 @@ _PROMESSA = re.compile(
 def tem_promessa(frase: str) -> bool:
     """A frase promete um retorno ("ja te confirmo", "vou verificar e te retorno")."""
     return _PROMESSA.search(frase) is not None
-
-
-# aviso de pre-avaliacao (spec 079): o dono nao quer que a IA o diga. Sai a frase que so traz o
-# aviso; na frase que tambem traz o valor, sai so o trecho. "Avaliado com o aparelho em maos" (o
-# motivo de a troca ir para a loja) e "a bateria e confirmada na loja" ficam.
-_PRE = r"pr[eé][ -]?(?:avalia[cç][aã]o|an[aá]lise)"
-_NA_LOJA = r"(?:na|em|pela)\s+loja"
-_EM_MAOS = r"(?:,?\s*com\s+o\s+(?:seu\s+)?aparelho\s+(?:em|na)\s+m[aã]os?)"
-_VALOR_CONFIRMADO = (
-    r"(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final|\s+da\s+troca)?\s+(?:(?:é|e|ser[aá]|sendo|fica|s[oó]\s+é)\s+)?"
-    rf"confirmado\s+(?:pelo\s+vendedor\s+)?{_NA_LOJA}{_EM_MAOS}?"
-)
-_LOJA_CONFIRMA = (
-    r"(?:(?:na\s+loja,?\s+)?(?:a\s+loja|o\s+vendedor|a\s+gente)\s+confirma"
-    r"|(?:na\s+loja,?\s+)?confirmamos)(?:"
-    rf"\s+(?:o\s+)?(?:valor|pre[cç]o)(?:\s+final)?(?!\s+(?:d[aeo]s?|final)\b)"
-    rf"(?:\s+{_NA_LOJA})?{_EM_MAOS}?|{_EM_MAOS})"
-)
-_SUJEITO_A_CONFIRMAR = (
-    r"sujeit[oa]\s+(?:a|à)\s+(?:confirma[cç][aã]o|avalia[cç][aã]o)"
-    rf"(?:\s+{_NA_LOJA}{_EM_MAOS}?|{_EM_MAOS})"
-)
-_TRECHO_DO_AVISO = re.compile(
-    rf"\s*\({_PRE}\)"
-    rf"|^na\s+{_PRE},?\s+"
-    rf"|[,:]?\s*\b(?:numa|(?:como|em|por)(?:\s+uma)?)\s+{_PRE}(?=[\s,.:;!)]|$)"
-    rf"(?:\s+que\s+a\s+loja\s+confirma{_EM_MAOS}?)?"
-    rf"|[,:]?\s*\b(?:e\s+|com\s+|sendo\s+)?(?:{_VALOR_CONFIRMADO}|{_LOJA_CONFIRMA}"
-    rf"|{_SUJEITO_A_CONFIRMAR})",
-    re.IGNORECASE,
-)
-_AVISO_DE_PRE_AVALIACAO = re.compile(
-    rf"\b{_PRE}\b|\b{_VALOR_CONFIRMADO}|\b{_LOJA_CONFIRMA}|\b{_SUJEITO_A_CONFIRMAR}",
-    re.IGNORECASE,
-)
-
-
-_SO_PRE = re.compile(rf"\b{_PRE}\b", re.IGNORECASE)
-
-
-def tem_pre_avaliacao(texto: str) -> bool:
-    """O texto traz o aviso de pre-avaliacao (o eval usa para reprovar)."""
-    return _AVISO_DE_PRE_AVALIACAO.search(texto) is not None
-
-
-def _sem_o_trecho(frase: str) -> str:
-    """A frase sem o aviso; vazia quando ela so traz o aviso (nem valor em R$ nem pergunta)."""
-    if _AVISO_DE_PRE_AVALIACAO.search(frase) is None:
-        return frase
-    if "R$" not in frase and "?" not in frase:
-        return ""
-    limpa = _TRECHO_DO_AVISO.sub("", frase).replace("()", "")
-    # a palavra no meio da frase ("esse valor é uma pré-avaliação, tudo bem?") vira "estimativa"
-    limpa = re.sub(r"\s+(?=[.,!?])", "", _SO_PRE.sub("estimativa", limpa)).strip(" ,:")
-    return limpa[:1].upper() + limpa[1:]
-
-
-def sem_pre_avaliacao(texto: str) -> str:
-    """O texto sem o aviso "pre-avaliacao, valor final confirmado na loja" (spec 079)."""
-    if _AVISO_DE_PRE_AVALIACAO.search(texto) is None:
-        return texto
-    linhas: list[str] = []
-    for linha in texto.split("\n"):
-        if _AVISO_DE_PRE_AVALIACAO.search(linha) is None:
-            linhas.append(linha)
-            continue
-        frases = [_sem_o_trecho(f) for f in _FIM_DE_FRASE.split(linha.strip())]
-        if mantida := " ".join(f for f in frases if f and f != "Obs.:"):
-            linhas.append(mantida)
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).strip()
 
 
 def tem_campo_vazio_no_texto(frase: str) -> bool:
