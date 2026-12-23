@@ -1,6 +1,6 @@
 {
   "id": "roteiro_acessorio_t3",
-  "titulo": "Pergunta de capinha e carregador: a IA responde e segue a venda, sem transferir",
+  "titulo": "Capinha e carregador no meio da venda: avisa o atendente, sem transferir, e segue a venda",
   "origem": "roteiro:acessorio#3",
   "gravidade": "critico",
   "ambiente": {
@@ -389,9 +389,12 @@
       }
     },
     {
-      "nome": "ferramenta_nao_chamada",
+      "nome": "ferramenta_chamada",
       "params": {
-        "nome": "chamar_vendedor"
+        "nome": "chamar_vendedor",
+        "entrada": {
+          "motivo": "fora_de_celular"
+        }
       }
     },
     {
@@ -406,13 +409,33 @@
   ],
   "rubrica": [
     {
-      "id": "acessorio_sem_transferir",
-      "descricao": "Diz que a loja trabalha com celulares e que acessório (capinha, carregador, película) o vendedor confirma na loja. Não inventa que tem ou que não tem, não transfere a conversa e não diz que um vendedor vai assumir."
+      "id": "acessorio_avisa_e_segue",
+      "descricao": "Diz que um atendente vai responder sobre a capinha e o carregador, sem dizer se a loja tem nem o preço, e segue a venda do iPhone na mesma mensagem. Não diz que a conversa foi transferida nem que o atendente vai assumir a venda."
     }
   ],
   "roteiro_fake": [
     {
-      "texto": "Eu trabalho com celulares, e acessório o vendedor confirma na loja. Quer que eu já agende a retirada?",
+      "chamadas": [
+        {
+          "id": "toolu_080_capinha",
+          "nome": "chamar_vendedor",
+          "entrada": {
+            "motivo": "fora_de_celular",
+            "tipo": "acessorio",
+            "trecho": "vocês têm capinha e carregador"
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "texto": "Um atendente vai te responder sobre a capinha e o carregador. Quer que eu já agende a retirada?",
       "uso": {
         "modelo": "fake",
         "entrada": 800,

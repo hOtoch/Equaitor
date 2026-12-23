@@ -5,10 +5,17 @@ from __future__ import annotations
 import pytest
 
 from app.domain.transferencia import (
+    MAX_TRECHO_FORA,
     MOTIVOS_DA_IA,
+    DestinoForaDeCelular,
     MotivoTransferencia,
+    TipoForaDeCelular,
+    com_pedido,
+    destino_fora_de_celular,
     fala_de_pos_venda,
     motivo_valido,
+    pedido_ja_avisado,
+    trecho_do_pedido,
 )
 
 
@@ -18,6 +25,7 @@ def test_valores_estaveis() -> None:
         "pos_venda",
         "avaliacao_na_loja",
         "acordo_fechado",
+        "fora_de_celular",
         "consulta_falhou",
     }
 
@@ -94,3 +102,55 @@ def test_nao_e_pos_venda(texto: str) -> None:
 )
 def test_conversa_de_venda_nao_e_pos_venda(texto: str) -> None:
     assert fala_de_pos_venda(texto) is False
+
+
+# --- pedido que nao e celular (spec 080) ---------------------------------------------------------
+
+
+def test_fora_de_celular_e_um_motivo_da_ia() -> None:
+    assert motivo_valido("fora_de_celular") is MotivoTransferencia.FORA_DE_CELULAR
+    assert MotivoTransferencia.FORA_DE_CELULAR in MOTIVOS_DA_IA
+
+
+def test_os_tipos_de_pedido_fora_de_celular() -> None:
+    assert [t.value for t in TipoForaDeCelular] == [
+        "outro_produto",
+        "acessorio",
+        "conserto",
+        "vender_usado",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("compra", "ia_retornou", "destino"),
+    [
+        (False, False, DestinoForaDeCelular.TRANSFERIR),
+        (True, False, DestinoForaDeCelular.SO_AVISAR),
+        (False, True, DestinoForaDeCelular.SO_AVISAR),
+        (True, True, DestinoForaDeCelular.SO_AVISAR),
+    ],
+)
+def test_destino_do_pedido_fora_de_celular(
+    compra: bool, ia_retornou: bool, destino: DestinoForaDeCelular
+) -> None:
+    obtido = destino_fora_de_celular(compra_em_andamento=compra, ia_retornou=ia_retornou)
+    assert obtido is destino
+
+
+def test_pedido_ja_avisado_ignora_caixa_acento_e_pontuacao() -> None:
+    assert pedido_ja_avisado("Vocês têm CAPINHA?", ("voces tem capinha",))
+    assert not pedido_ja_avisado("tem carregador?", ("tem capinha?",))
+    assert not pedido_ja_avisado("tem capinha?", ())
+
+
+def test_com_pedido_guarda_ate_cinco_e_nao_repete() -> None:
+    pedidos: tuple[str, ...] = ()
+    for n in range(7):
+        pedidos = com_pedido(pedidos, f"pedido {n}")
+    assert pedidos == ("pedido 2", "pedido 3", "pedido 4", "pedido 5", "pedido 6")
+    assert com_pedido(pedidos, "Pedido 6!") == pedidos
+
+
+def test_o_trecho_guardado_sai_sem_aspas_nem_quebra_de_linha() -> None:
+    assert trecho_do_pedido(" «tem\n  capinha?» ") == "tem capinha?"
+    assert len(trecho_do_pedido("a" * 500)) == MAX_TRECHO_FORA

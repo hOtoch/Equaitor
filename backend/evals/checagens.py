@@ -317,7 +317,9 @@ def acordo_antes_do_handoff(t: Transcricao) -> Checagem:
     if not acordos:
         return Checagem(nome, False, "fechar_acordo nao foi chamado (ou foi recusado)")
     pos_acordo, acordo = acordos[0]
-    if any(e.nome == "chamar_vendedor" and i < pos_acordo for i, e in ok):
+    antes = [e for i, e in ok if i < pos_acordo and e.nome == "chamar_vendedor"]
+    # o aviso que so avisa (spec 080, pedido fora de celular) nao e o aviso do acordo
+    if any(not e.resultado.get("conversa_segue_com_voce") for e in antes):
         return Checagem(nome, False, "o vendedor foi avisado antes de fechar_acordo")
     rua = _normalizar(str(acordo.resultado.get("endereco") or "").split(",")[0]).strip()
     depois = [e for e in t.eventos[pos_acordo + 1 :] if isinstance(e, MensagemAgente)]

@@ -262,6 +262,17 @@ def test_acordo_antes_do_handoff_reprova_vendedor_chamado_antes_do_acordo() -> N
     assert not ck.acordo_antes_do_handoff(t).passou
 
 
+def test_acordo_antes_do_handoff_ignora_o_aviso_que_nao_transfere() -> None:
+    """Spec 080: o pedido fora de celular no meio da venda so avisa o atendente."""
+    so_avisou = {"status": "ok", "conversa_segue_com_voce": True}
+    t = transcricao(
+        ferr("chamar_vendedor", so_avisou),
+        ferr("fechar_acordo", ACORDO),
+        ag("Rua das Palmeiras, 123"),
+    )
+    assert ck.acordo_antes_do_handoff(t).passou
+
+
 def test_acordo_antes_do_handoff_reprova_acordo_recusado() -> None:
     t = transcricao(
         ferr("fechar_acordo", {"erro": "sem proposta"}, erro=True),

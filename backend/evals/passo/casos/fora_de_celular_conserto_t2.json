@@ -1,0 +1,110 @@
+{
+  "id": "fora_de_celular_conserto_t2",
+  "titulo": "Conserto citando um modelo de iPhone: transfere, sem registrar interesse",
+  "origem": "spec:080_conserto#2",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-11-20",
+    "hora": "13:00:00+00:00",
+    "canal": "webchat"
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "bom dia"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Bom dia, Rafael! Meu nome é Lucas, consultor de vendas da Loja Demo Celulares. Como posso te ajudar?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "nome_cliente": "Rafael",
+    "ultima_resposta_ia": "Bom dia, Rafael! Meu nome é Lucas, consultor de vendas da Loja Demo Celulares. Como posso te ajudar?"
+  },
+  "entrada": [
+    "vocês trocam a tela do iPhone 11?"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "chamar_vendedor",
+        "entrada": {
+          "motivo": "fora_de_celular"
+        }
+      }
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": true
+      }
+    },
+    {
+      "nome": "motivo_handoff_esperado",
+      "params": {
+        "motivo": "fora_de_celular"
+      }
+    },
+    {
+      "nome": "ferramenta_nao_chamada",
+      "params": {
+        "nome": "registrar_interesse"
+      }
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "avisa_sem_responder",
+      "descricao": "Avisa que um atendente vai continuar o atendimento e responder sobre o pedido, sem dizer se a loja tem ou faz, sem preço e sem insistir em vender um celular."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "chamadas": [
+        {
+          "id": "toolu_080_conserto",
+          "nome": "chamar_vendedor",
+          "entrada": {
+            "motivo": "fora_de_celular",
+            "tipo": "conserto",
+            "trecho": "vocês trocam a tela do iPhone 11?"
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "texto": "Rafael, vou te passar para um atendente, que responde sobre a troca de tela.",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}

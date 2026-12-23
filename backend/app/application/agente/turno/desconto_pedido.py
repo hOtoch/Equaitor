@@ -158,7 +158,15 @@ def _situacao(ctx: ContextoTurno, estado: EstadoAtendimento) -> tuple[_Fala, Dec
 
 
 def _resolvida(resultados: Sequence[dict[str, Any]]) -> bool:
-    return any(r.get("nome") in _FERRAMENTAS_QUE_RESOLVEM and not r.get("erro") for r in resultados)
+    """Uma das ferramentas rodou sem erro. O aviso fora de celular (spec 080, a conversa segue com
+    a IA) e a chamada repetida nao tratam o pedido."""
+    return any(
+        r.get("nome") in _FERRAMENTAS_QUE_RESOLVEM
+        and not r.get("erro")
+        and not r.get("repetida")
+        and not (r.get("saida") or {}).get("conversa_segue_com_voce")
+        for r in resultados
+    )
 
 
 def _chamou(resultados: Sequence[dict[str, Any]], nome: str) -> bool:

@@ -130,6 +130,7 @@ from app.domain.relogio_turno import SituacaoLoja, precisa_saudar, saudacao, sit
 from app.domain.repeticao import assuntos_da_resposta
 from app.domain.resiliencia import MSG_TURNO_FALHOU
 from app.domain.retirada import HorarioFuncionamento
+from app.domain.transferencia import MotivoTransferencia
 from app.domain.valores import Dinheiro
 
 log = logging.getLogger(__name__)
@@ -711,9 +712,9 @@ class _Turno:
 
     async def _passar_ao_vendedor(self) -> None:
         """Depois de responder ao cliente: se a IA pediu o vendedor (ferramenta ou falha do
-        LLM), a conversa passa a "aguardando vendedor" e a IA fica em silencio. O acordo fechado
-        e o novo pedido de pessoa depois do retorno so AVISAM o vendedor: a conversa segue com a
-        IA."""
+        LLM), a conversa passa a "aguardando vendedor" e a IA fica em silencio. O acordo fechado,
+        o novo pedido de pessoa depois do retorno e o pedido fora de celular no meio da venda so
+        AVISAM o vendedor: a conversa segue com a IA."""
         handoff = self._c._handoff
         if handoff is None:
             return
@@ -721,6 +722,7 @@ class _Turno:
         if self._estado.handoff_solicitado:
             await self._transferir(handoff)
             return
+        await self._avisar_do_pedido_fora(handoff)
         if (
             self._estado.acordo is not None
             and not self._estado.acordo_avisado
@@ -752,6 +754,14 @@ class _Turno:
                 replace(self._estado, visita={**visita, "aviso_pendente": False})
             )
 
+    async def _avisar_do_pedido_fora(self, handoff: CasosHandoff) -> None:
+        """Pedido fora de celular no meio da venda (spec 080): avisa o vendedor sem transferir e
+        sem chamada ao LLM; o que falhar fica pendente para a proxima rodada."""
+        if self._estado.aviso_fora_de_celular and await self._avisar_sem_transferir(
+            handoff, MotivoTransferencia.FORA_DE_CELULAR.value, observacoes_llm=False
+        ):
+            await self._aplicar_estado(replace(self._estado, aviso_fora_de_celular=()))
+
     async def _transferir(self, handoff: CasosHandoff) -> None:
         motivo = self._estado.motivo_handoff or "solicitado pela IA"
         conversa = self._conversa
@@ -763,11 +773,22 @@ class _Turno:
         if self._estado.acordo is not None and not self._estado.acordo_avisado:
             # o resumo da transferencia ja leva o acordo: nao avisa de novo depois da devolucao
             await self._aplicar_estado(replace(self._estado, acordo_avisado=True))
+        # o resumo tambem levou os pedidos pendentes; depois da devolucao, um novo pedido avisa
+        await self._aplicar_estado(
+            replace(self._estado, aviso_fora_de_celular=(), pedidos_fora_de_celular=())
+        )
 
-    async def _avisar_sem_transferir(self, handoff: CasosHandoff, motivo: str) -> bool:
+    async def _avisar_sem_transferir(
+        self, handoff: CasosHandoff, motivo: str, *, observacoes_llm: bool = True
+    ) -> bool:
         conversa = self._conversa
         try:
-            await handoff.avisar_sem_transferir(conversa.loja_id, conversa.lead_id, motivo)
+            if observacoes_llm:
+                await handoff.avisar_sem_transferir(conversa.loja_id, conversa.lead_id, motivo)
+            else:
+                await handoff.avisar_sem_transferir(
+                    conversa.loja_id, conversa.lead_id, motivo, observacoes_llm=False
+                )
         except Exception:
             log.exception(
                 "falha ao avisar o vendedor da conversa %s (%s)", conversa.conversa_id, motivo
@@ -1401,7 +1422,8 @@ class _Turno:
         velha = None
         if self._estado.ficha.orcamento_max != orcamento:
             velha = await self._refazer_a_oferta_da_recusa()
-        if (parou := candidato_da_ferramenta(nome, erro=res.erro)) is not None:
+        parou = candidato_da_ferramenta(nome, erro=res.erro, resultado=res.conteudo)
+        if parou is not None:
             self._candidatos_ferramentas.append(parou)
         pronta = res.conteudo.get("mensagem_ao_cliente") if not res.erro else None
         if isinstance(pronta, str) and pronta.strip():

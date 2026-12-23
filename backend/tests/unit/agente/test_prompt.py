@@ -632,13 +632,37 @@ def test_prompt_diz_o_que_fazer_em_vez_de_transferir() -> None:
     secao = _secao_do_vendedor()
     for frase in (
         "brinde o vendedor vê com você na hora de fechar",  # brinde
-        "a loja trabalha com celulares",  # acessorio
         "não tem e ofereça o que tem",  # marca ou modelo que a loja nao tem
         "o vendedor confirma esse ponto no fechamento",  # dado nao cadastrado
         "responda com calma e siga",  # palavrao ou cliente irritado
-        "avalia o usado como parte da troca",  # so quer vender o usado
     ):
         assert frase in secao, frase
+
+
+def test_prompt_manda_o_pedido_que_nao_e_celular_para_o_atendente() -> None:
+    """Spec 080: acessorio, outro produto, conserto e venda do usado saem de "Nunca transfira"."""
+    secao = _secao_do_vendedor()
+    motivos, nunca = secao.split("Nunca transfira por estes assuntos")
+    for trecho in (
+        "fora_de_celular",
+        "iPad",
+        "acessório",
+        "conserto",
+        "vender o usado",
+        "`tipo` e `trecho`",
+        "celular de outra marca não entra",
+        "registre antes o celular que ele quiser",
+        "conserto e venda do usado não são interesse",
+    ):
+        assert trecho in motivos, trecho
+    assert "Acessório" not in nunca and "vender o usado" not in nunca
+    assert "Brinde" in nunca
+
+
+def test_lembrete_do_turno_cita_o_pedido_que_nao_e_celular() -> None:
+    msg = estado(ficha_intermediaria())
+    assert "algo que não é celular: chamar_vendedor" in msg
+    assert "Brinde, acessório" not in msg
 
 
 def test_prompt_diz_que_a_ia_segue_respondendo_depois_do_acordo() -> None:

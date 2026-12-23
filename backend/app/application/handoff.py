@@ -112,6 +112,7 @@ _TEXTO_IA_FORA_DO_HORARIO = (
     "assuma pelo painel se quiser atender antes."
 )
 _TEXTO_IA_SEGUE = "A IA segue tirando as dúvidas do cliente."
+_TEXTO_IA_SEGUE_ATENDENDO = "A IA segue atendendo o cliente."
 _PENDENCIAS_NO_MOTIVO = 3
 _FALAS_DO_CLIENTE = 3
 _FALA_MAX = 140
@@ -524,6 +525,12 @@ def _motivo_negociacao(estado: EstadoAtendimento) -> str:
     )
 
 
+def texto_do_pedido_fora_de_celular(trechos: Sequence[str]) -> str:
+    """`Pedido fora de celular: «vocês têm iPad?»` (spec 080), com a fala do cliente."""
+    falas = ", ".join(f"«{t}»" for t in trechos)
+    return f"Pedido fora de celular: {falas}" if falas else "Pedido fora de celular."
+
+
 def _motivo_midia_nao_suportada(mensagens: Sequence[MensagemRegistro]) -> str:
     """O tipo (vídeo, localização, contato) vem do marcador da última mensagem do cliente."""
     for m in reversed(mensagens):
@@ -547,6 +554,9 @@ def _motivo_legivel(
         return f"{texto} {_TEXTO_IA_SEGUE}" if conversa_com_ia else texto
     if motivo == MOTIVO_VISITA_MARCADA:
         return texto_do_aviso_da_visita(estado.visita)
+    if motivo == MotivoTransferencia.FORA_DE_CELULAR.value:
+        texto = texto_do_pedido_fora_de_celular(estado.aviso_fora_de_celular)
+        return f"{texto} {_TEXTO_IA_SEGUE_ATENDENDO}" if conversa_com_ia else texto
     if motivo == MOTIVO_MIDIA_NAO_SUPORTADA:
         return _motivo_midia_nao_suportada(mensagens)
     if motivo == MOTIVO_TURNO_FALHOU:
@@ -608,10 +618,15 @@ def montar_resumo_estruturado(
     ficha = estado.ficha
     faltas = [ROTULOS_PENDENCIA[p] for p in pendencias(ficha)]
     acordo = _acordo_do_estado(estado)
+    texto_motivo = _motivo_legivel(
+        motivo, estado, faltas, acordo, conversa_com_ia, mensagens=mensagens
+    )
+    pedidos = estado.aviso_fora_de_celular
+    if pedidos and not conversa_com_ia and motivo != MotivoTransferencia.FORA_DE_CELULAR.value:
+        # transferencia por outro motivo: o pedido que o atendente ainda nao recebeu vai junto
+        texto_motivo = f"{texto_motivo} {texto_do_pedido_fora_de_celular(pedidos)}"
     return ResumoHandoff(
-        motivo=_motivo_legivel(
-            motivo, estado, faltas, acordo, conversa_com_ia, mensagens=mensagens
-        ),
+        motivo=texto_motivo,
         aparelho_desejado=_aparelho_com_aviso_de_bateria(aparelho_desejado(estado), aparelho),
         troca=descrever_troca(estado),
         valor_troca=valor_troca,

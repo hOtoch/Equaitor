@@ -1,4 +1,5 @@
-"""`chamar_vendedor`: so transfere com um dos quatro motivos, cada um conferido pelo codigo."""
+"""`chamar_vendedor`: so transfere com um dos motivos permitidos, cada um conferido pelo codigo.
+O `fora_de_celular` (spec 080) esta em `test_fora_de_celular.py`."""
 
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ def test_esquema_do_motivo_e_um_enum_fechado() -> None:
         "pos_venda",
         "avaliacao_na_loja",
         "acordo_fechado",
+        "fora_de_celular",
     ]
 
 

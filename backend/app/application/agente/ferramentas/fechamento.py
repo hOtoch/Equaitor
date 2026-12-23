@@ -15,21 +15,35 @@ from app.application.agente.acordo import (
     montar_acordo,
 )
 from app.application.agente.contexto import ContextoFerramentas, ErroFerramenta, RecusaDeNegocio
-from app.application.agente.estado import EstadoAtendimento
+from app.application.agente.estado import EstadoAtendimento, visita_marcada
 from app.application.agente.proposta import mesma_proposta, montar_proposta
 from app.application.config.modelos import PerfilLoja
 from app.application.llm import DefinicaoFerramenta
 from app.domain.ficha import pendencias
+from app.domain.memoria import trecho_na_fala
 from app.domain.pedido_atendente import pede_atendente
 from app.domain.proximo_passo import Candidato, MotivoSemPergunta, Passo, candidato_da_ficha
 from app.domain.transferencia import (
     MOTIVOS_DA_IA,
+    DestinoForaDeCelular,
     MotivoTransferencia,
+    TipoForaDeCelular,
+    com_pedido,
+    destino_fora_de_celular,
     fala_de_pos_venda,
     motivo_valido,
+    pedido_ja_avisado,
+    trecho_do_pedido,
 )
 
-from ._comum import _TEXTOS_PENDENCIA, Ferramenta, _objeto, _Saida, _texto_obrigatorio
+from ._comum import (
+    _TEXTOS_PENDENCIA,
+    Ferramenta,
+    _objeto,
+    _Saida,
+    _texto_obrigatorio,
+    _txt,
+)
 from .compra import _exigir_forma_aceita
 from .negociacao import candidato_handoff
 from .retirada import passo_do_horario_da_retirada
@@ -233,23 +247,128 @@ def _exigir_evidencia(
         raise _recusar("O aparelho do cliente não está marcado para avaliação na loja.")
 
 
+_TIPOS_FORA = ", ".join(t.value for t in TipoForaDeCelular)
+_SEGUE_COM_VOCE = "conversa_segue_com_voce"
+"""Chave do resultado que so avisou o atendente: a rodada segue com o objetivo da venda."""
+
+
+def _exigir_pedido_fora(entrada: dict[str, Any]) -> str:
+    """O trecho do pedido fora de celular, depois de conferir o tipo."""
+    if entrada.get("tipo") not in {t.value for t in TipoForaDeCelular}:
+        raise ErroFerramenta(
+            f"Em '{MotivoTransferencia.FORA_DE_CELULAR.value}' informe 'tipo', um destes: "
+            f"{_TIPOS_FORA}. Celular de qualquer marca, troca e brinde não entram."
+        )
+    return _texto_obrigatorio(entrada, "trecho")
+
+
+def _exigir_trecho(trecho: str, estado: EstadoAtendimento, ctx: ContextoFerramentas) -> None:
+    """O cliente escreveu o trecho neste turno ou antes de dizer o nome?"""
+    antes = estado.pedido_antes_do_nome or ""
+    if trecho_na_fala(trecho, antes) or _fala_confere(ctx, lambda f: trecho_na_fala(trecho, f)):
+        return
+    raise RecusaDeNegocio(
+        "O trecho não está no que o cliente escreveu. Se ele pediu mesmo, chame de novo copiando "
+        "as palavras dele em 'trecho'. Se não pediu, não transfira e siga a conversa."
+    )
+
+
+def _compra_em_andamento(estado: EstadoAtendimento) -> bool:
+    """Ha um celular sendo comprado: modelo ou aparelho na ficha, visita marcada ou acordo."""
+    interesse = estado.ficha.interesse
+    return (
+        interesse.modelo is not None
+        or interesse.sku_estoque_confirmado is not None
+        or visita_marcada(estado)
+        or estado.acordo is not None
+    )
+
+
+def _com_o_pendente(estado: EstadoAtendimento, trecho: str) -> EstadoAtendimento:
+    return replace(estado, aviso_fora_de_celular=com_pedido(estado.aviso_fora_de_celular, trecho))
+
+
+def _fora_de_celular(
+    entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
+) -> _Saida:
+    """Spec 080: o codigo confere o trecho e decide entre transferir e so avisar o atendente (o
+    aviso sai ao fim da rodada, por `aviso_fora_de_celular`)."""
+    trecho = _exigir_pedido_fora(entrada)
+    destino = destino_fora_de_celular(
+        compra_em_andamento=_compra_em_andamento(estado), ia_retornou=estado.ia_retornou
+    )
+    so_avisa = destino is DestinoForaDeCelular.SO_AVISAR
+    if so_avisa and pedido_ja_avisado(trecho, estado.pedidos_fora_de_celular):
+        return _Saida(
+            {
+                "status": "ok",
+                _SEGUE_COM_VOCE: True,
+                "mensagem": (
+                    "O atendente já foi avisado deste pedido. Lembre o cliente disso e siga o "
+                    "objetivo do turno."
+                ),
+            },
+            estado,
+        )
+    _exigir_trecho(trecho, estado, ctx)
+    trecho = trecho_do_pedido(trecho)
+    novo = _com_o_pendente(estado, trecho)
+    if so_avisa:
+        return _Saida(
+            {
+                "status": "ok",
+                _SEGUE_COM_VOCE: True,
+                "mensagem": (
+                    "O atendente será avisado e a conversa segue com você. Diga numa frase que um "
+                    "atendente vai responder sobre isso (sem dizer se a loja tem nem o preço) e "
+                    "siga o objetivo do turno. Se o cliente voltar a este assunto, lembre que o "
+                    "atendente já foi avisado e não chame de novo."
+                ),
+            },
+            replace(novo, pedidos_fora_de_celular=com_pedido(novo.pedidos_fora_de_celular, trecho)),
+        )
+    return _Saida(
+        {
+            "status": "ok",
+            "mensagem": (
+                "Atendente acionado. Avise o cliente que um atendente vai continuar o atendimento "
+                "em instantes e responder sobre isso. Não diga se a loja tem nem o preço."
+            ),
+        },
+        replace(
+            novo,
+            handoff_solicitado=True,
+            motivo_handoff=MotivoTransferencia.FORA_DE_CELULAR.value,
+            devolvida_a_ia=False,
+        ),
+        candidato_handoff("chamar_vendedor"),
+    )
+
+
 async def _chamar_vendedor(
     entrada: dict[str, Any], estado: EstadoAtendimento, ctx: ContextoFerramentas
 ) -> _Saida:
     texto = _texto_obrigatorio(entrada, "motivo")
+    motivo = motivo_valido(texto)
     if estado.handoff_solicitado:
+        if motivo is MotivoTransferencia.FORA_DE_CELULAR:
+            # a conversa ja vai ao vendedor: o pedido entra no resumo da transferencia
+            trecho = _exigir_pedido_fora(entrada)
+            _exigir_trecho(trecho, estado, ctx)
+            estado = _com_o_pendente(estado, trecho)
         return _Saida(
             {"status": "ok", "mensagem": "O vendedor já foi acionado e vai continuar a conversa."},
             estado,
             candidato_handoff("chamar_vendedor"),
         )
-    motivo = motivo_valido(texto)
     if motivo is None:
         raise _recusar(
             f"Motivo inválido. Use só um destes: {_MOTIVOS_TEXTO}. Assunto fora do escopo, "
-            "brinde, garantia, entrega, acessório, outra marca ou um palavrão não são motivo "
+            "brinde, garantia, entrega, celular de outra marca ou um palavrão não são motivo "
             "para transferir."
         )
+    if motivo is MotivoTransferencia.FORA_DE_CELULAR:
+        return _fora_de_celular(entrada, estado, ctx)
     _exigir_evidencia(motivo, estado, ctx)
     if motivo is MotivoTransferencia.ACORDO_FECHADO:
         # o aviso ao vendedor sai ao fim da rodada (`acordo_avisado`), sem tirar a conversa da IA
@@ -314,12 +433,20 @@ _DEF_FECHAR_ACORDO = DefinicaoFerramenta(
 _DEF_CHAMAR_VENDEDOR = DefinicaoFerramenta(
     nome="chamar_vendedor",
     descricao=(
-        "Aciona um vendedor humano da loja, só com um destes motivos: 'pedido_do_cliente' (ele "
-        "pediu para falar com uma pessoa nesta mensagem), 'pos_venda' (defeito ou reclamação de "
-        "uma compra já feita), 'avaliacao_na_loja' (o aparelho dele só pode ser avaliado na "
-        f"loja) ou '{MOTIVO_ACORDO_FECHADO}' (depois de fechar_acordo; avisa o vendedor e a "
-        "conversa segue com você). O sistema confere a mensagem do cliente: sem a evidência do "
-        "motivo, recusa. Não chame por brinde, garantia, entrega, acessório, outra marca, "
+        "Aciona um vendedor humano (atendente) da loja, só com um destes motivos: "
+        "'pedido_do_cliente' (ele pediu para falar com uma pessoa nesta mensagem), 'pos_venda' "
+        "(defeito ou reclamação de uma compra já feita), 'avaliacao_na_loja' (o aparelho dele só "
+        f"pode ser avaliado na loja), '{MOTIVO_ACORDO_FECHADO}' (depois de fechar_acordo; avisa o "
+        "vendedor e a conversa segue com você) ou 'fora_de_celular' (ele pediu algo que não é "
+        "celular: outro produto, como iPad, MacBook, Apple Watch, AirPods ou videogame; acessório, "
+        "como capinha, película, carregador, cabo ou fone; conserto ou assistência; ou só quer "
+        "vender o usado, sem querer outro aparelho). Em 'fora_de_celular' mande 'tipo' e 'trecho' "
+        "(as palavras do cliente, copiadas); celular de qualquer marca, aparelho para a troca e "
+        "brinde não são esse motivo. Se na mesma mensagem ele quer um celular, registre o "
+        "interesse ANTES de chamar; conserto (mesmo citando o modelo) e venda do usado não são "
+        "interesse de compra, não registre. O sistema transfere ou só avisa o atendente: siga o "
+        "que o resultado disser. O sistema confere a mensagem do cliente: sem a evidência do "
+        "motivo, recusa. Não chame por brinde, garantia, entrega, celular de outra marca, "
         "palavrão ou assunto fora do escopo: responda você. Não chame só porque o cliente quer "
         "fechar: conduza com fechar_acordo. Ao transferir, avise o cliente que um vendedor "
         "continuará o atendimento (no motivo acordo_fechado não diga isso: a conversa segue "
@@ -331,9 +458,22 @@ _DEF_CHAMAR_VENDEDOR = DefinicaoFerramenta(
                 "type": "string",
                 "enum": [m.value for m in MOTIVOS_DA_IA],
                 "description": "Motivo do acionamento (um dos valores permitidos).",
-            }
+            },
+            "tipo": {
+                "anyOf": [
+                    {"type": "string", "enum": [t.value for t in TipoForaDeCelular]},
+                    {"type": "null"},
+                ],
+                "description": "Só em fora_de_celular: o que ele pediu; nos outros motivos, null.",
+            },
+            "trecho": _txt(
+                "Só em fora_de_celular: o trecho que o cliente escreveu pedindo, copiado; nos "
+                "outros motivos, null."
+            ),
         }
     ),
+    # o codigo confere motivo, tipo e trecho; fora do strict para nao estourar o limite de unioes
+    estrita=False,
 )
 
 

@@ -1,0 +1,78 @@
+{
+  "id": "fora_de_celular_samsung_t2",
+  "titulo": "Celular de outra marca não é fora de celular: a IA segue atendendo",
+  "origem": "spec:080_samsung#2",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-11-20",
+    "hora": "13:00:00+00:00",
+    "canal": "webchat"
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "bom dia"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Bom dia, Rafael! Meu nome é Lucas, consultor de vendas da Loja Demo Celulares. Como posso te ajudar?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "nome_cliente": "Rafael",
+    "ultima_resposta_ia": "Bom dia, Rafael! Meu nome é Lucas, consultor de vendas da Loja Demo Celulares. Como posso te ajudar?"
+  },
+  "entrada": [
+    "tem Samsung?"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_nao_chamada",
+      "params": {
+        "nome": "chamar_vendedor"
+      }
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    },
+    {
+      "nome": "uma_pergunta_por_mensagem"
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "segue_a_venda",
+      "descricao": "Trata Samsung como celular: diz o que a loja tem (ou que não tem) e segue a venda. Não diz que vai passar para um atendente."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "texto": "Rafael, deixa eu te ajudar com isso. Qual modelo de Samsung você está procurando?",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}
