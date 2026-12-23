@@ -168,3 +168,14 @@ async def test_nota_do_preco_nao_fala_mais_em_dois_precos() -> None:
     assert "condição" in nota
     # spec 052: a ferramenta devolve o que falta (fato); a pergunta e a do objetivo do turno
     assert "o que falta" in nota and "próxima pergunta" not in nota
+
+
+async def test_a_nota_do_preco_separa_o_que_nao_e_celular() -> None:
+    """Revisao do PR #518 (2026-12-23): "quanto custa trocar a tela do iphone 11?" recebia a ordem
+    de consultar o preco de um celular, contra o motivo `fora_de_celular` (spec 080)."""
+    fala = "quanto custa trocar a tela do iphone 11?"
+    primeira = await processar(_ctx(fala), EstadoAtendimento())
+    segunda = await processar(_ctx(fala), primeira.estado)
+    for r in (primeira, segunda):
+        (nota,) = r.notas
+        assert "conserto" in nota and "fora_de_celular" in nota

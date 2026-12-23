@@ -47,9 +47,9 @@ _INSTRUCAO_FERRAMENTA = {
     ),
     TipoPergunta.DESCONTO: "desconto → chame `liberar_desconto('mais_desconto')`",
     TipoPergunta.PRECO: (
-        "preço → só com a ficha completa (`calcular_proposta`); senão diga o que falta"
+        "preço do celular → só com a ficha completa (`calcular_proposta`); senão diga o que falta"
     ),
-    TipoPergunta.TROCA: "troca → registre o aparelho com `registrar_usado`",
+    TipoPergunta.TROCA: "aparelho na troca → registre o aparelho com `registrar_usado`",
     TipoPergunta.VALOR_TROCA: (
         "valor da troca → diga uma vez o `estimativa_troca.maximo_sem_avarias` de "
         "`registrar_usado` (chame com o que já sabe do usado) como o máximo sem avarias "

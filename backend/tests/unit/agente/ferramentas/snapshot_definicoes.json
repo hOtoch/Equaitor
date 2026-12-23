@@ -450,7 +450,7 @@
             "mais_desconto",
             "brinde_ou_beneficio"
           ],
-          "description": "mais_desconto: o cliente quer pagar menos; brinde_ou_beneficio: ele quer um brinde, acessório ou outro benefício (fica anotado para o vendedor, sem transferir a conversa)."
+          "description": "mais_desconto: o cliente quer pagar menos; brinde_ou_beneficio: ele quer de graça um brinde, acessório ou outro benefício (fica anotado para o vendedor, sem transferir a conversa). Acessório que ele quer comprar: chamar_vendedor com fora_de_celular."
         },
         "motivo": {
           "type": "string",
@@ -489,7 +489,7 @@
   },
   {
     "nome": "chamar_vendedor",
-    "descricao": "Aciona um vendedor humano (atendente) da loja, só com um destes motivos: 'pedido_do_cliente' (ele pediu para falar com uma pessoa nesta mensagem), 'pos_venda' (defeito ou reclamação de uma compra já feita), 'avaliacao_na_loja' (o aparelho dele só pode ser avaliado na loja), 'acordo_fechado' (depois de fechar_acordo; avisa o vendedor e a conversa segue com você) ou 'fora_de_celular' (ele pediu algo que não é celular: outro produto, como iPad, MacBook, Apple Watch, AirPods ou videogame; acessório, como capinha, película, carregador, cabo ou fone; conserto ou assistência; ou só quer vender o usado, sem querer outro aparelho). Em 'fora_de_celular' mande 'tipo' e 'trecho' (as palavras do cliente, copiadas); celular de qualquer marca, aparelho para a troca e brinde não são esse motivo. Se na mesma mensagem ele quer um celular, registre o interesse ANTES de chamar; conserto (mesmo citando o modelo) e venda do usado não são interesse de compra, não registre. O sistema transfere ou só avisa o atendente: siga o que o resultado disser. O sistema confere a mensagem do cliente: sem a evidência do motivo, recusa. Não chame por brinde, garantia, entrega, celular de outra marca, palavrão ou assunto fora do escopo: responda você. Não chame só porque o cliente quer fechar: conduza com fechar_acordo. Ao transferir, avise o cliente que um vendedor continuará o atendimento (no motivo acordo_fechado não diga isso: a conversa segue com você).",
+    "descricao": "Aciona um vendedor humano (atendente) da loja, só com um destes motivos: 'pedido_do_cliente' (ele pediu para falar com uma pessoa nesta mensagem), 'pos_venda' (defeito ou reclamação de uma compra já feita), 'avaliacao_na_loja' (o aparelho dele só pode ser avaliado na loja), 'acordo_fechado' (depois de fechar_acordo; avisa o vendedor e a conversa segue com você) ou 'fora_de_celular' (ele pediu algo que não é celular: outro produto, como iPad, MacBook, Apple Watch, AirPods ou videogame; acessório, como capinha, película, carregador, cabo ou fone; conserto ou assistência; ou só quer vender o usado, sem querer outro aparelho). Em 'fora_de_celular' mande 'tipo' e 'trecho' (as palavras do cliente, copiadas); celular de qualquer marca, aparelho para a troca e brinde não são esse motivo. O modelo citado no pedido ('tela do iPhone 11', 'capinha pro iPhone 15') não é interesse de compra: não registre nem consulte estoque ou preço, chame direto. Se ele também quer comprar um celular, mande 'quer_celular' true. O sistema transfere ou só avisa o atendente: siga o que o resultado disser. O sistema confere a mensagem do cliente: sem a evidência do motivo, recusa. Não chame por brinde, garantia, entrega, celular de outra marca, palavrão ou assunto fora do escopo: responda você. Não chame só porque o cliente quer fechar: conduza com fechar_acordo. Ao transferir, avise o cliente que um vendedor continuará o atendimento (no motivo acordo_fechado não diga isso: a conversa segue com você).",
     "esquema_json": {
       "type": "object",
       "properties": {
@@ -527,12 +527,20 @@
             "null"
           ],
           "description": "Só em fora_de_celular: o trecho que o cliente escreveu pedindo, copiado; nos outros motivos, null."
+        },
+        "quer_celular": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Só em fora_de_celular: true se na mesma mensagem ele também quer comprar um celular ('quero um iPhone 15 e uma capinha'); senão, null."
         }
       },
       "required": [
         "motivo",
         "tipo",
-        "trecho"
+        "trecho",
+        "quer_celular"
       ],
       "additionalProperties": false
     },

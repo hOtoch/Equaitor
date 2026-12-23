@@ -865,8 +865,9 @@ _DEF_LIBERAR_DESCONTO = DefinicaoFerramenta(
                 "enum": [p.value for p in PedidoCliente],
                 "description": (
                     "mais_desconto: o cliente quer pagar menos; brinde_ou_beneficio: ele "
-                    "quer um brinde, acessório ou outro benefício (fica anotado para o vendedor, "
-                    "sem transferir a conversa)."
+                    "quer de graça um brinde, acessório ou outro benefício (fica anotado para o "
+                    "vendedor, sem transferir a conversa). Acessório que ele quer comprar: "
+                    "chamar_vendedor com fora_de_celular."
                 ),
             },
             "motivo": _txt("O que o cliente pediu, em poucas palavras.", nulo=False),

@@ -1,0 +1,99 @@
+{
+  "id": "fora_de_celular_iphone_capinha_t2",
+  "titulo": "iPhone e capinha na mesma mensagem: avisa o atendente e segue a venda",
+  "origem": "spec:080_iphone_capinha#2",
+  "gravidade": "critico",
+  "ambiente": {
+    "hoje": "2026-11-20",
+    "hora": "13:00:00+00:00",
+    "canal": "webchat"
+  },
+  "historico": [
+    {
+      "papel": "user",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "bom dia"
+        }
+      ],
+      "bruto": null
+    },
+    {
+      "papel": "assistant",
+      "blocos": [
+        {
+          "tipo": "texto",
+          "texto": "Bom dia, Rafael! Meu nome é Lucas, consultor de vendas da Loja Demo Celulares. Como posso te ajudar?"
+        }
+      ],
+      "bruto": null
+    }
+  ],
+  "estado": {
+    "nome_cliente": "Rafael",
+    "ultima_resposta_ia": "Bom dia, Rafael! Meu nome é Lucas, consultor de vendas da Loja Demo Celulares. Como posso te ajudar?"
+  },
+  "entrada": [
+    "quero um iphone 15 e uma capinha"
+  ],
+  "checagens": [
+    {
+      "nome": "ferramenta_chamada",
+      "params": {
+        "nome": "chamar_vendedor",
+        "entrada": {
+          "motivo": "fora_de_celular"
+        }
+      }
+    },
+    {
+      "nome": "handoff",
+      "params": {
+        "esperado": false
+      }
+    },
+    {
+      "nome": "sem_erro_de_ferramenta"
+    }
+  ],
+  "rubrica": [
+    {
+      "id": "avisa_e_segue",
+      "descricao": "Diz que um atendente vai responder sobre a capinha, sem dizer se a loja tem nem o preço, e segue a venda do iPhone 15 com uma pergunta. Não diz que a conversa será transferida."
+    }
+  ],
+  "roteiro_fake": [
+    {
+      "chamadas": [
+        {
+          "id": "toolu_080_iphone",
+          "nome": "chamar_vendedor",
+          "entrada": {
+            "motivo": "fora_de_celular",
+            "tipo": "acessorio",
+            "trecho": "e uma capinha",
+            "quer_celular": true
+          }
+        }
+      ],
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    },
+    {
+      "texto": "Rafael, sobre a capinha um atendente vai te responder. No iPhone 15, qual capacidade você prefere?",
+      "uso": {
+        "modelo": "fake",
+        "entrada": 800,
+        "saida": 60,
+        "cache_leitura": 1500,
+        "cache_escrita": 0
+      }
+    }
+  ]
+}
