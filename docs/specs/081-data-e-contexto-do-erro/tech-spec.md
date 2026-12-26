@@ -94,3 +94,4 @@ PR com prints das telas (Lista, Quadro, conversa destacada, as duas telas de err
 | 2026-12-25 | Rascunho inicial |
 | 2026-12-25 | Aprovada pelo dono |
 | 2026-12-25 | Na implementação: a resposta enviada pela própria pessoa rola ao fim; a EQ-634 também mexe em `conversas.tsx` (preserva `mensagem` ao trocar o período) e no `MessageBubble` (destaque) |
+| 2026-12-26 | Depois da entrega (EQ-639): a data digitada só vale ao sair do campo, com Enter ou após 1 s de pausa; antes, cada tecla aplicava um dia intermediário |
