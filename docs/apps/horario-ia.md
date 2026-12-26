@@ -130,7 +130,7 @@ Pontos do turno calado (`ProcessarConversa._processar`):
 Candidata (consulta única em `retomada_horario.py`), tudo ao mesmo tempo:
 
 - lead com `dono = 'ia'`;
-- a última entrada do cliente (vista só dentro das últimas 72 h) não tem saída (IA ou vendedor) depois dela;
+- a última entrada do cliente (vista só dentro das últimas 72 h) não tem saída (IA ou vendedor) depois dela (o aviso de espera do vigia não conta como saída);
 - existe `ia_fora_do_horario` depois da última saída e **sem** `ia_retomou_horario` depois dele;
 - a primeira entrada sem resposta tem no máximo 72 h.
 

@@ -1,4 +1,4 @@
-"""Vigia do silencio (M13, #98): nenhuma mensagem do cliente fica sem resposta por mais de 60 s.
+"""Vigia do silencio (M13, #98): nenhuma mensagem do cliente fica sem resposta por mais de 5 min.
 
 Ao registrar uma mensagem do cliente, `entrada/vigia.py` agenda um job para `VIGIA_SEGUNDOS`
 depois. O job (`Vigia`) roda sob a trava da conversa e confere se alguma mensagem (da IA ou do
@@ -29,6 +29,7 @@ from app.application.agente.conversa_portas import (
 )
 from app.application.agente.emoji_saida import ler_voz, sem_emoji_se_proibido
 from app.application.agente.repositorio import RepositorioAtendimento
+from app.application.agente.texto_resposta import sem_emoji
 from app.application.canal import Canal, CanalPort, MensagemSaida, TipoMensagem
 from app.application.onboarding.guarda import GuardaLiberacao
 from app.application.painel.eventos import EventoMensagemNova
@@ -43,6 +44,9 @@ from app.domain.metricas import EVENTO_VIGIA_DISPAROU
 log = logging.getLogger(__name__)
 
 MENSAGEM_VIGIA = "Recebi sua mensagem, já te respondo 🙂"
+TEXTOS_DE_ESPERA = (MENSAGEM_VIGIA, sem_emoji(MENSAGEM_VIGIA))
+"""O aviso como fica gravado (com emoji e no perfil sem emoji). Nao responde ao cliente: a varredura
+e a recuperacao do turno ignoram a saida com esse texto."""
 AVISO_VENDEDOR = "Um vendedor da loja já vai te responder por aqui, só um instante 🙂"
 JANELA_AVISO_VENDEDOR_S = 600.0
 """No maximo 1 aviso de "o vendedor ja vai responder" por conversa a cada 10 minutos."""

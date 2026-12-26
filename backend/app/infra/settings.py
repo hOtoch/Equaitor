@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     durante a geracao; passado o limite a resposta sai mesmo assim."""
     fila_trava_ttl_s: float = 300.0  # cobre o turno inteiro (ate 5 min); expira se o worker morrer
     fila_trava_renovacao_s: float = 60.0  # de quanto em quanto tempo o turno renova a trava
-    vigia_segundos: float = 60.0
+    vigia_segundos: float = 300.0
     """Vigia do silencio: se uma mensagem do cliente ficar tanto tempo sem nenhuma resposta (IA ou
     vendedor), o cliente recebe um aviso e o evento `vigia_disparou` e gravado."""
     mensagem_parte_limite: int = 200

@@ -13,6 +13,7 @@ from app.adapters.outbound.db.models import Conversa, Evento, Lead, Loja, Mensag
 from app.adapters.outbound.db.retomada_horario import LeituraRetomadaSql
 from app.adapters.outbound.db.varredura import LeituraSemRespostaSql
 from app.application.canal import Canal
+from app.application.vigia import MENSAGEM_VIGIA
 from app.domain.horario_ia import EVENTO_FORA_DO_HORARIO, EVENTO_RETOMOU_HORARIO, RETOMADA_MAXIMA
 from app.domain.resiliencia import SEM_RESPOSTA_APOS
 
@@ -41,6 +42,7 @@ async def _conversa(
     dono: str = "ia",
     entradas_h: tuple[float, ...] = (3,),
     saida_h: float | None = None,
+    saida_texto: str = "ola",
     fora_h: tuple[float, ...] = (2.9,),
     retomou_h: tuple[float, ...] = (),
 ) -> tuple[UUID, UUID, UUID]:
@@ -63,7 +65,8 @@ async def _conversa(
         if saida_h is not None:
             s.add(
                 Mensagem(loja_id=loja.id, conversa_id=conversa.id, canal="whatsapp",
-                         direcao="saida", autor="vendedor", conteudo="ola", criado_em=_h(saida_h))
+                         direcao="saida", autor="vendedor", conteudo=saida_texto,
+                         criado_em=_h(saida_h))
             )  # fmt: skip
         for tipo, momentos in (
             (EVENTO_FORA_DO_HORARIO, fora_h),
@@ -135,6 +138,16 @@ async def test_respondida_pela_equipe_depois_fica_de_fora(
 ) -> None:
     _, _, conversa_id = await _conversa(factory, saida_h=1)
     assert conversa_id not in await _candidatas(factory)
+
+
+@pytest.mark.parametrize("aviso_h", [2.95, 1.0])
+async def test_so_o_aviso_do_vigia_nao_tira_da_retomada(
+    factory: async_sessionmaker[AsyncSession], aviso_h: float
+) -> None:
+    """Regressao (2026-12-25): o "ja te respondo", antes ou depois do evento de fora do horario,
+    contava como resposta e o cliente ficava so com o aviso."""
+    _, _, conversa_id = await _conversa(factory, saida_h=aviso_h, saida_texto=MENSAGEM_VIGIA)
+    assert conversa_id in await _candidatas(factory)
 
 
 async def test_evento_anterior_a_ultima_saida_nao_conta(
