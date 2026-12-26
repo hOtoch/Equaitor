@@ -62,6 +62,8 @@ class Apontamento:
     decidido_em: datetime | None
     criado_em: datetime
     atualizado_em: datetime
+    lead_id: UUID | None = None
+    """Lead da conversa (o painel abre a conversa por ele); `None` = conversa apagada."""
 
 
 @dataclass(frozen=True, slots=True)

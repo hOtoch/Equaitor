@@ -349,3 +349,43 @@ async def test_check_recusa_origem_e_situacao_invalidas(session: AsyncSession) -
                 {"id": uuid.uuid4(), "loja": c.loja_id, "origem": origem, "situacao": situacao},
             )
         await session.rollback()
+
+
+async def test_todas_as_leituras_trazem_o_lead_da_conversa(session: AsyncSession) -> None:
+    c = await _cenario(session)
+    repo = RepositorioApontamentosSql(session)
+
+    criado = await repo.criar(_novo(c))
+    await session.commit()
+
+    obtido = await repo.obter(c.loja_id, criado.id)
+    por_id = await repo.obter_por_id(criado.id)
+    (da_loja,) = (await repo.listar_da_loja(c.loja_id)).itens
+    (da_fila,) = (await repo.listar_fila()).itens
+    assert criado.lead_id == c.lead_id
+    assert obtido is not None and obtido.lead_id == c.lead_id
+    assert por_id is not None and por_id.lead_id == c.lead_id
+    assert da_loja.lead_id == c.lead_id
+    assert da_fila.apontamento.lead_id == c.lead_id
+
+
+async def test_conversa_apagada_deixa_o_lead_nulo_e_o_erro_na_lista(
+    session: AsyncSession,
+) -> None:
+    c = await _cenario(session)
+    repo = RepositorioApontamentosSql(session)
+    ap = await repo.criar(_novo(c))
+    await session.commit()
+
+    await session.execute(text("DELETE FROM conversas WHERE id = :id"), {"id": c.conversa_id})
+    await session.commit()
+
+    obtido = await repo.obter(c.loja_id, ap.id)
+    por_id = await repo.obter_por_id(ap.id)
+    da_loja = await repo.listar_da_loja(c.loja_id)
+    fila = await repo.listar_fila()
+    assert obtido is not None and obtido.lead_id is None
+    assert por_id is not None and por_id.lead_id is None
+    assert [(x.id, x.lead_id) for x in da_loja.itens] == [(ap.id, None)]
+    assert [(i.apontamento.id, i.apontamento.lead_id) for i in fila.itens] == [(ap.id, None)]
+    assert da_loja.total == fila.total == 1

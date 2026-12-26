@@ -36,6 +36,7 @@ class ApontamentoSchema(BaseModel):
 
     id: UUID
     conversa_id: UUID | None
+    lead_id: UUID | None = Field(description="Lead da conversa; nulo se ela foi apagada.")
     mensagem_id: UUID | None
     usuario_id: UUID | None
     origem: OrigemApontamento
@@ -63,6 +64,7 @@ class ApontamentoDaFilaSchema(BaseModel):
     loja_id: UUID
     loja_nome: str
     conversa_id: UUID | None
+    lead_id: UUID | None = Field(description="Lead da conversa; nulo se ela foi apagada.")
     mensagem_id: UUID | None
     origem: OrigemApontamento
     texto_original: str
@@ -120,6 +122,7 @@ def apontamento_para_schema(a: Apontamento) -> ApontamentoSchema:
     return ApontamentoSchema(
         id=a.id,
         conversa_id=a.conversa_id,
+        lead_id=a.lead_id,
         mensagem_id=a.mensagem_id,
         usuario_id=a.usuario_id,
         origem=a.origem,
@@ -152,6 +155,7 @@ def _linha_da_fila(item: ApontamentoDaFila) -> ApontamentoDaFilaSchema:
         loja_id=a.loja_id,
         loja_nome=item.loja_nome,
         conversa_id=a.conversa_id,
+        lead_id=a.lead_id,
         mensagem_id=a.mensagem_id,
         origem=a.origem,
         texto_original=a.texto_original,

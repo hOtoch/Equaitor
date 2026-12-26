@@ -1901,6 +1901,11 @@ export interface components {
              */
             id: string;
             /**
+             * Lead Id
+             * @description Lead da conversa; nulo se ela foi apagada.
+             */
+            lead_id: string | null;
+            /**
              * Loja Id
              * Format: uuid
              */
@@ -1944,6 +1949,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Lead Id
+             * @description Lead da conversa; nulo se ela foi apagada.
+             */
+            lead_id: string | null;
             /** Mensagem Id */
             mensagem_id: string | null;
             /** Motivo */
