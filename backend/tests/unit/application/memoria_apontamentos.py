@@ -25,6 +25,7 @@ class ApontamentosEmMemoria:
         self.itens: dict[UUID, Apontamento] = {}
         self.lojas: dict[UUID, str] = {}
         self.nomes_lead: dict[UUID, tuple[str, ...]] = {}  # por conversa_id
+        self.leads: dict[UUID, UUID] = {}  # conversa_id -> lead_id (o join do SQL)
         self._n = 0
 
     async def criar(self, novo: NovoApontamento) -> Apontamento:
@@ -46,6 +47,7 @@ class ApontamentosEmMemoria:
             decidido_em=None,
             criado_em=momento,
             atualizado_em=momento,
+            lead_id=None if novo.conversa_id is None else self.leads.get(novo.conversa_id),
         )
         self.itens[ap.id] = ap
         return ap

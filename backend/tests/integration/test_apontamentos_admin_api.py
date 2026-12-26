@@ -5,6 +5,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
 from tests.integration.ambiente_apontamentos import Ambiente, ambiente  # noqa: F401
 
@@ -98,8 +99,6 @@ async def test_decidir_com_nota(ambiente: Ambiente) -> None:  # noqa: F811
     assert corpo["nota_equipe"] == "O preço estava certo" and corpo["regra"] is None
     assert corpo["decidido_em"] is not None
     async with a.factory() as s:
-        from sqlalchemy import text
-
         linha = (
             await s.execute(
                 text("select situacao, nota_equipe, decidido_por from apontamentos where id = :i"),
@@ -205,3 +204,29 @@ async def test_login_de_loja_nas_rotas_de_admin_403(ambiente: Ambiente) -> None:
         assert r.status_code == 403, (metodo, url, r.text)
         sem_login = await a.cliente.request(metodo, url, json=corpo)
         assert sem_login.status_code == 401, (metodo, url)
+
+
+async def test_fila_traz_o_lead_da_conversa_e_segue_anonimizada(ambiente: Ambiente) -> None:  # noqa: F811
+    a = ambiente
+    await a.apontar("Chame a Maria Souza")
+
+    fila = (await a.cliente.get("/admin/apontamentos", headers=a.cookie_admin)).json()
+
+    [item] = fila["itens"]
+    assert item["lead_id"] == str(a.lead_a)
+    assert item["correcao"] == "Chame a [cliente]"
+    assert "Maria" not in item["texto_original"]
+
+
+async def test_fila_de_conversa_apagada_vem_com_lead_nulo(ambiente: Ambiente) -> None:  # noqa: F811
+    a = ambiente
+    ap = await a.apontar()
+    async with a.factory() as s:
+        await s.execute(text("DELETE FROM conversas WHERE id = :id"), {"id": a.conversa_a})
+        await s.commit()
+
+    fila = (await a.cliente.get("/admin/apontamentos", headers=a.cookie_admin)).json()
+
+    [item] = fila["itens"]
+    assert (item["id"], item["conversa_id"], item["lead_id"]) == (str(ap), None, None)
+    assert fila["total"] == 1

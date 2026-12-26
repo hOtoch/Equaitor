@@ -5,6 +5,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
 from tests.integration.ambiente_apontamentos import Ambiente, ambiente  # noqa: F401
 
@@ -253,3 +254,33 @@ async def test_a_mesma_mensagem_apontada_duas_vezes_gera_dois(ambiente: Ambiente
     assert um != dois
     lista = await a.cliente.get(f"/lojas/{a.loja_a}/apontamentos", headers=a.cookie_a)
     assert lista.json()["total"] == 2
+
+
+async def test_criar_editar_e_listar_trazem_o_lead_da_conversa(ambiente: Ambiente) -> None:  # noqa: F811
+    a = ambiente
+    url = f"/lojas/{a.loja_a}/apontamentos"
+
+    criado = await a.cliente.post(
+        url, json={"mensagem_id": str(a.msg_ia), "correcao": "certo"}, headers=a.cookie_a
+    )
+    editado = await a.cliente.patch(
+        f"{url}/{criado.json()['id']}", json={"correcao": "outra"}, headers=a.cookie_a
+    )
+    da_loja = await a.cliente.get(url, headers=a.cookie_a)
+
+    assert criado.json()["lead_id"] == str(a.lead_a)
+    assert editado.json()["lead_id"] == str(a.lead_a)
+    assert da_loja.json()["itens"][0]["lead_id"] == str(a.lead_a)
+
+
+async def test_conversa_apagada_vem_com_lead_nulo_e_continua_na_lista(ambiente: Ambiente) -> None:  # noqa: F811
+    a = ambiente
+    ap = await a.apontar()
+    async with a.factory() as s:
+        await s.execute(text("DELETE FROM conversas WHERE id = :id"), {"id": a.conversa_a})
+        await s.commit()
+
+    da_loja = (await a.cliente.get(f"/lojas/{a.loja_a}/apontamentos", headers=a.cookie_a)).json()
+
+    [item] = da_loja["itens"]
+    assert (item["id"], item["conversa_id"], item["lead_id"]) == (str(ap), None, None)

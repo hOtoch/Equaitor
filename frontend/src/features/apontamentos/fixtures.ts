@@ -7,6 +7,7 @@ import type { Apontamento, SituacaoApontamento } from "./tipos"
 /** Dados e API falsa compartilhados pelos testes do painel de erros apontados. */
 export const LOJA = "00000000-0000-4000-8000-00000000de30"
 export const CONVERSA = "11111111-1111-4111-8111-111111111111"
+export const LEAD = "33333333-3333-4333-8333-333333333333"
 export const MENSAGEM_IA = "22222222-2222-4222-8222-222222222222"
 
 let contador = 0
@@ -16,6 +17,7 @@ export function apontamento(parcial: Partial<Apontamento> = {}): Apontamento {
   return {
     id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(contador).padStart(12, "0")}`,
     conversa_id: CONVERSA,
+    lead_id: LEAD,
     mensagem_id: MENSAGEM_IA,
     usuario_id: null,
     origem: "conversa",

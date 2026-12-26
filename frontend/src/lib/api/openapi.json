@@ -312,6 +312,19 @@
             "title": "Id",
             "type": "string"
           },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lead da conversa; nulo se ela foi apagada.",
+            "title": "Lead Id"
+          },
           "loja_id": {
             "format": "uuid",
             "title": "Loja Id",
@@ -371,6 +384,7 @@
           "loja_id",
           "loja_nome",
           "conversa_id",
+          "lead_id",
           "mensagem_id",
           "origem",
           "texto_original",
@@ -429,6 +443,19 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lead da conversa; nulo se ela foi apagada.",
+            "title": "Lead Id"
           },
           "mensagem_id": {
             "anyOf": [
@@ -490,6 +517,7 @@
         "required": [
           "id",
           "conversa_id",
+          "lead_id",
           "mensagem_id",
           "usuario_id",
           "origem",

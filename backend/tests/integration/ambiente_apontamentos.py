@@ -12,6 +12,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.adapters.outbound.auth.usuarios import RepositorioUsuariosSql
@@ -36,6 +37,8 @@ class Ambiente:
     cookie_b: dict[str, str]
     cookie_admin: dict[str, str]
     conversa_a: UUID
+    lead_a: UUID
+    """Lead da `conversa_a`."""
     msg_ia: UUID
     """Mensagem da IA da loja A (conversa real, lead "Maria Souza")."""
     msg_cliente: UUID
@@ -107,6 +110,8 @@ async def ambiente(db_url: str) -> AsyncIterator[Ambiente]:
         _, [msg_ia_b] = await _conversa(
             s, loja_b, "whatsapp", "João Lima", "5511977776666", [("ia", "Resposta da loja B")]
         )
+        lead_a = await s.scalar(select(Conversa.lead_id).where(Conversa.id == conversa_a))
+        assert lead_a is not None
         await s.commit()
 
     sessoes = MemoriaSessoes()
@@ -134,6 +139,7 @@ async def ambiente(db_url: str) -> AsyncIterator[Ambiente]:
             cookie_b=_cookie(await sessoes.criar(ub.id, loja_b)),
             cookie_admin=_cookie(await sessoes.criar(adm.id, None)),
             conversa_a=conversa_a,
+            lead_a=lead_a,
             msg_ia=msg_ia,
             msg_cliente=msg_cliente,
             msg_ia_simulador=msg_ia_simulador,

@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, delete, func, select, update
+from sqlalchemy import ColumnElement, Select, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.outbound.db.models import (
@@ -30,7 +30,7 @@ from app.domain.apontamentos import OrigemApontamento, SituacaoApontamento
 _PENDENTE = SituacaoApontamento.PENDENTE.value
 
 
-def _apontamento(row: ApontamentoRow) -> Apontamento:
+def _apontamento(row: ApontamentoRow, lead_id: UUID | None) -> Apontamento:
     return Apontamento(
         id=row.id,
         loja_id=row.loja_id,
@@ -47,6 +47,16 @@ def _apontamento(row: ApontamentoRow) -> Apontamento:
         decidido_em=row.decidido_em,
         criado_em=row.criado_em,
         atualizado_em=row.atualizado_em,
+        lead_id=lead_id,
+    )
+
+
+def _com_lead() -> Select[ApontamentoRow, UUID]:
+    """Apontamento com o lead da conversa; join externo (conversa apagada vem sem lead)."""
+    return (
+        select(ApontamentoRow, Conversa.lead_id)
+        .outerjoin(Conversa, Conversa.id == ApontamentoRow.conversa_id)
+        .execution_options(populate_existing=True)
     )
 
 
@@ -72,24 +82,24 @@ class RepositorioApontamentosSql:
         )
         self._s.add(row)
         await self._s.flush()
-        await self._s.refresh(row)
-        return _apontamento(row)
+        criado = await self._ler(ApontamentoRow.id == row.id)
+        assert criado is not None
+        return criado
 
     async def obter(self, loja_id: UUID, apontamento_id: UUID) -> Apontamento | None:
-        row = await self._s.scalar(
-            select(ApontamentoRow)
-            .where(ApontamentoRow.id == apontamento_id, ApontamentoRow.loja_id == loja_id)
-            .execution_options(populate_existing=True)
+        return await self._ler(
+            ApontamentoRow.id == apontamento_id, ApontamentoRow.loja_id == loja_id
         )
-        return None if row is None else _apontamento(row)
 
     async def obter_por_id(self, apontamento_id: UUID) -> Apontamento | None:
-        row = await self._s.scalar(
-            select(ApontamentoRow)
-            .where(ApontamentoRow.id == apontamento_id)
-            .execution_options(populate_existing=True)
-        )
-        return None if row is None else _apontamento(row)
+        return await self._ler(ApontamentoRow.id == apontamento_id)
+
+    async def _ler(self, *filtros: ColumnElement[bool]) -> Apontamento | None:
+        linha = (await self._s.execute(_com_lead().where(*filtros))).one_or_none()
+        if linha is None:
+            return None
+        row, lead_id = linha
+        return _apontamento(row, lead_id)
 
     async def atualizar_se_pendente(
         self, loja_id: UUID, apontamento_id: UUID, correcao: str, motivo: str | None
@@ -157,15 +167,15 @@ class RepositorioApontamentosSql:
         total = await self._s.scalar(
             select(func.count()).select_from(ApontamentoRow).where(*filtros)
         )
-        rows = await self._s.scalars(
-            select(ApontamentoRow)
+        linhas = await self._s.execute(
+            _com_lead()
             .where(*filtros)
             .order_by(ApontamentoRow.criado_em.desc(), ApontamentoRow.id.desc())
             .limit(por_pagina)
             .offset(_deslocamento(pagina, por_pagina))
-            .execution_options(populate_existing=True)
         )
-        return PaginaApontamentos(itens=[_apontamento(r) for r in rows], total=int(total or 0))
+        itens = [_apontamento(row, lead_id) for row, lead_id in linhas.all()]
+        return PaginaApontamentos(itens=itens, total=int(total or 0))
 
     async def listar_fila(
         self,
@@ -184,23 +194,22 @@ class RepositorioApontamentosSql:
             select(func.count()).select_from(ApontamentoRow).where(*filtros)
         )
         linhas = await self._s.execute(
-            select(ApontamentoRow, Loja.nome, Lead.nome)
+            _com_lead()
+            .add_columns(Loja.nome, Lead.nome)
             .join(Loja, Loja.id == ApontamentoRow.loja_id)
-            .outerjoin(Conversa, Conversa.id == ApontamentoRow.conversa_id)
             .outerjoin(Lead, Lead.id == Conversa.lead_id)
             .where(*filtros)
             .order_by(ApontamentoRow.criado_em, ApontamentoRow.id)
             .limit(por_pagina)
             .offset(_deslocamento(pagina, por_pagina))
-            .execution_options(populate_existing=True)
         )
         itens = [
             ApontamentoDaFila(
-                apontamento=_apontamento(row),
+                apontamento=_apontamento(row, lead_id),
                 loja_nome=loja_nome,
                 nomes_lead=(lead_nome,) if lead_nome else (),
             )
-            for row, loja_nome, lead_nome in linhas.all()
+            for row, lead_id, loja_nome, lead_nome in linhas.all()
         ]
         return PaginaFila(itens=itens, total=int(total or 0))
 

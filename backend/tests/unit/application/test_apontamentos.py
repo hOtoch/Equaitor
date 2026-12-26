@@ -366,3 +366,21 @@ async def test_decisao_perdida_para_outra_decisao_na_corrida_e_travada(c: Cenari
     c.apontamentos.decidir_se_pendente = perde_a_corrida  # type: ignore[method-assign]
     with pytest.raises(ApontamentoTravado):
         await c.admin.decidir(ap_id, SituacaoApontamento.NAO_E_ERRO, None, None, EQUIPE)
+
+
+async def test_lead_da_conversa_chega_a_loja_e_a_fila_sem_afrouxar_a_anonimizacao(
+    c: Cenario,
+) -> None:
+    lead = uuid4()
+    c.apontamentos.leads[CONVERSA] = lead
+    c.apontamentos.nomes_lead[CONVERSA] = ("Maria Souza",)
+    mensagem = c.mensagens.adicionar(_mensagem())
+    criado = await c.loja.apontar(LOJA, USUARIO, mensagem.id, "Chame a Maria Souza", None)
+
+    da_loja = await c.loja.listar(LOJA)
+    (da_fila,) = (await c.admin.fila()).itens
+
+    assert criado.lead_id == lead
+    assert da_loja.itens[0].lead_id == lead
+    assert da_fila.apontamento.lead_id == lead
+    assert da_fila.apontamento.correcao == "Chame a [cliente]"

@@ -21,6 +21,7 @@ export function item(sobre: Partial<ItemFila> = {}): ItemFila {
     loja_id: LOJA_A,
     loja_nome: "Loja Alfa",
     conversa_id: "00000000-0000-4000-8000-0000000000c1",
+    lead_id: "00000000-0000-4000-8000-0000000000f1",
     mensagem_id: "00000000-0000-4000-8000-0000000000d1",
     origem: "conversa",
     texto_original: "Esse aparelho tem 2 anos de garantia.",
