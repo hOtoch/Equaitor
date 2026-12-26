@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { card } from "./fixtures"
 import { ListaConversas } from "./lista-conversas"
@@ -99,5 +99,25 @@ describe("ListaConversas: filtro do gerente", () => {
     montar({ conversas: [], opcoesFiltro: opcoes, filtro: "bruno", filtrando: true })
     expect(screen.getByText("Nenhuma conversa neste filtro")).toBeInTheDocument()
     expect(screen.getByRole("group", { name: "Filtrar conversas" })).toBeInTheDocument()
+  })
+})
+
+describe("ListaConversas: data de início (spec 081)", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("cada conversa mostra quando começou; o ano só quando não é o atual", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-25T15:00:00Z") })
+    montar({
+      conversas: [
+        card({ id: "a", nome: "Cliente de Dezembro", criado_em: "2026-12-01T15:00:00Z", ultima_mensagem_em: "2026-12-25T14:00:00Z" }),
+        card({ id: "b", nome: "Cliente do Ano Passado", criado_em: "2025-12-01T15:00:00Z" }),
+      ],
+    })
+    expect(within(screen.getByRole("button", { name: /Cliente de Dezembro/ })).getByText("Início 01/12")).toBeInTheDocument()
+    expect(
+      within(screen.getByRole("button", { name: /Cliente do Ano Passado/ })).getByText("Início 01/12/2025"),
+    ).toBeInTheDocument()
   })
 })

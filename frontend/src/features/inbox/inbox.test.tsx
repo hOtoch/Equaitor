@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EVENTO_VISTO_GRAVADO } from "@/lib/avisos"
 
 import { criarCliente, type CardLead, type DetalheLead, type EventoPainel } from "@/lib/api"
+import type { Periodo } from "@/lib/periodo"
 
 import {
   CARD_JOAO,
@@ -138,9 +139,26 @@ const assinar = vi.fn((_l: string, onEvento: (e: EventoPainel) => void, opcoes?:
   return vi.fn()
 })
 
-function Harness({ api, inicial = null }: { api: ReturnType<typeof montarApi>; inicial?: string | null }) {
+function Harness({
+  api,
+  inicial = null,
+  periodo,
+}: {
+  api: ReturnType<typeof montarApi>
+  inicial?: string | null
+  periodo?: Periodo
+}) {
   const [leadId, setLeadId] = useState<string | null>(inicial)
-  return <Inbox lojaId={LOJA} leadId={leadId} onSelecionar={setLeadId} cliente={api.cliente} assinar={assinar} />
+  return (
+    <Inbox
+      lojaId={LOJA}
+      leadId={leadId}
+      onSelecionar={setLeadId}
+      cliente={api.cliente}
+      assinar={assinar}
+      periodo={periodo}
+    />
+  )
 }
 
 async function abrirConversa(api = montarApi(), inicial: string | null = LEAD_MARIA) {
@@ -987,5 +1005,82 @@ describe("filtro do gerente", () => {
     const resto = await screen.findByRole("list", { name: "Com a IA e já vistas" })
     expect(within(resto).getByText("Nova (Bruno)")).toBeInTheDocument()
     expect(screen.queryByRole("list", { name: "Precisa de você" })).not.toBeInTheDocument()
+  })
+})
+
+describe("filtro de período (spec 081)", () => {
+  // hoje é 25/12, meio-dia em Brasília
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-25T15:00:00Z") })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const antiga = card({
+    id: LEAD_MARIA,
+    nome: "Maria Souza",
+    criado_em: "2026-12-01T15:00:00Z",
+    ultima_mensagem_em: "2026-12-25T14:00:00Z",
+    vendedor_id: VENDEDOR_BRUNO,
+    vendedor_nome: "Bruno Reis",
+    dono: `vendedor:${VENDEDOR_BRUNO}`,
+  })
+  const deHoje = card({ id: LEAD_JOAO, nome: "João Lima", criado_em: "2026-12-25T13:00:00Z" })
+  const deHojeDoBruno = card({
+    id: LEAD_SUMIDO,
+    nome: "Carla Dias",
+    criado_em: "2026-12-25T12:00:00Z",
+    vendedor_id: VENDEDOR_BRUNO,
+    vendedor_nome: "Bruno Reis",
+    dono: `vendedor:${VENDEDOR_BRUNO}`,
+  })
+  const api = () =>
+    montarApi({
+      cards: [antiga, deHoje, deHojeDoBruno],
+      detalhes: { [LEAD_MARIA]: detalhe({ card: antiga }), [LEAD_JOAO]: detalhe({ card: deHoje }) },
+    })
+  const naLista = () => within(screen.getByRole("region", { name: "Lista de conversas" }))
+  const itens = () =>
+    naLista()
+      .queryAllByRole("listitem")
+      .map((li) => li.textContent)
+
+  it("só ficam as iniciadas no período, mesmo que a antiga tenha mensagem hoje", async () => {
+    render(<Harness api={api()} periodo={{ tipo: "hoje" }} />)
+    await naLista().findByRole("button", { name: /João Lima/ })
+    expect(itens()).toHaveLength(2)
+    expect(naLista().queryByRole("button", { name: /Maria Souza/ })).not.toBeInTheDocument()
+  })
+
+  it("soma com o filtro de vendedor, e continua ao abrir e fechar a conversa", async () => {
+    const user = userEvent.setup()
+    render(<Harness api={api()} periodo={{ tipo: "hoje" }} />)
+    const filtro = within(await screen.findByRole("group", { name: "Filtrar conversas" }))
+    await user.click(filtro.getByRole("button", { name: "Bruno Reis" }))
+    expect(itens()).toEqual([expect.stringContaining("Carla Dias")])
+
+    await user.click(filtro.getByRole("button", { name: "Todas" }))
+    await user.click(naLista().getByRole("button", { name: /João Lima/ }))
+    await screen.findByRole("heading", { name: "João Lima" })
+    await user.click(screen.getByRole("button", { name: "Voltar para a lista" }))
+    expect(screen.getByText("Selecione uma conversa")).toBeInTheDocument()
+    expect(itens()).toHaveLength(2)
+
+    await user.click(filtro.getByRole("button", { name: "Bruno Reis" }))
+    expect(itens()).toEqual([expect.stringContaining("Carla Dias")])
+  })
+
+  it("nenhuma conversa no período: estado vazio de filtro", async () => {
+    render(<Harness api={api()} periodo={{ tipo: "datas", de: "2026-12-10", ate: "2026-12-12" }} />)
+    expect(await screen.findByText("Nenhuma conversa neste filtro")).toBeInTheDocument()
+    expect(screen.queryByText("Nenhuma conversa ainda")).not.toBeInTheDocument()
+  })
+
+  it("a conversa aberta fora do período abre do mesmo jeito", async () => {
+    render(<Harness api={api()} inicial={LEAD_MARIA} periodo={{ tipo: "hoje" }} />)
+    expect(await screen.findByRole("heading", { name: "Maria Souza" })).toBeInTheDocument()
+    await naLista().findByRole("button", { name: /João Lima/ })
+    expect(naLista().queryByRole("button", { name: /Maria Souza/ })).not.toBeInTheDocument()
   })
 })

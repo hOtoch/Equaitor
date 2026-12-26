@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { Button } from "@/components/ui/button"
 import type { CardLead } from "@/lib/api"
 import { contatoDoLead } from "@/lib/lead"
+import { formatarInicio } from "@/lib/periodo"
+import { useAgora } from "@/lib/use-agora"
 import { cn } from "@/lib/utils"
 
 import { separarPorPendencia, type FiltroConversas, type OpcaoFiltro } from "./regras"
@@ -29,10 +31,12 @@ type Props = {
 
 function ItemConversa({
   c,
+  agora,
   selecionada,
   onSelecionar,
 }: {
   c: CardLead
+  agora: Date
   selecionada: boolean
   onSelecionar: (leadId: string) => void
 }) {
@@ -57,7 +61,10 @@ function ItemConversa({
           </span>
         </span>
         <span className="truncate text-xs text-muted-foreground">{contato.detalhe}</span>
-        <span className="truncate text-xs text-muted-foreground">{c.aparelho_desejado ?? "Aparelho não definido"}</span>
+        <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="truncate">{c.aparelho_desejado ?? "Aparelho não definido"}</span>
+          <span className="shrink-0">{formatarInicio(c.criado_em, agora)}</span>
+        </span>
       </button>
     </li>
   )
@@ -101,6 +108,7 @@ export function ListaConversas({
   filtrando = false,
   className,
 }: Props) {
+  const agora = useAgora()
   let corpo
   if (status === "carregando") {
     corpo = (
@@ -146,7 +154,7 @@ export function ListaConversas({
             </h3>
             <ul aria-labelledby="titulo-precisa-de-voce" className="flex flex-col gap-1">
               {precisam.map((c) => (
-                <ItemConversa key={c.id} c={c} selecionada={c.id === leadId} onSelecionar={onSelecionar} />
+                <ItemConversa key={c.id} c={c} agora={agora} selecionada={c.id === leadId} onSelecionar={onSelecionar} />
               ))}
             </ul>
           </div>
@@ -158,7 +166,7 @@ export function ListaConversas({
             </h3>
             <ul aria-labelledby="titulo-com-a-ia" className="flex flex-col gap-1">
               {demais.map((c) => (
-                <ItemConversa key={c.id} c={c} selecionada={c.id === leadId} onSelecionar={onSelecionar} />
+                <ItemConversa key={c.id} c={c} agora={agora} selecionada={c.id === leadId} onSelecionar={onSelecionar} />
               ))}
             </ul>
           </div>

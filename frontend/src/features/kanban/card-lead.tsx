@@ -7,7 +7,9 @@ import Link from "next/link"
 import { Badge, DonoBadge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import type { CardLead } from "@/lib/api"
+import { enderecoConversas } from "@/lib/endereco-conversas"
 import { contatoDoLead } from "@/lib/lead"
+import { formatarInicio, type Periodo } from "@/lib/periodo"
 import { usePodeAgir } from "@/lib/sessao"
 import { cn } from "@/lib/utils"
 
@@ -38,7 +40,17 @@ function IconeDoCanal({ canal }: { canal: string }) {
 }
 
 /** Conteúdo visual do card (também usado no overlay durante o arrasto). */
-export function ConteudoCard({ lead, agora, link = true }: { lead: CardLead; agora: Date; link?: boolean }) {
+export function ConteudoCard({
+  lead,
+  agora,
+  periodo,
+  link = true,
+}: {
+  lead: CardLead
+  agora: Date
+  periodo?: Periodo
+  link?: boolean
+}) {
   const { titulo, detalhe } = contatoDoLead(lead)
   const valor = formatarValor(lead.valor_estimado)
   const dono = lead.dono === "ia" ? "ia" : "vendedor"
@@ -48,7 +60,7 @@ export function ConteudoCard({ lead, agora, link = true }: { lead: CardLead; ago
       <div className="flex items-start justify-between gap-2">
         {link ? (
           <Link
-            href={`/conversas?lead=${lead.id}`}
+            href={enderecoConversas({ lead: lead.id, periodo })}
             className="truncate text-sm font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {titulo}
@@ -61,6 +73,7 @@ export function ConteudoCard({ lead, agora, link = true }: { lead: CardLead; ago
       <div className="flex items-center gap-1.5">
         <IconeDoCanal canal={lead.canal} />
         <span className="truncate font-mono text-xs text-muted-foreground">{detalhe}</span>
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{formatarInicio(lead.criado_em, agora)}</span>
       </div>
       <Badge variant="outline" className={cn("max-w-full justify-start", !lead.aparelho_desejado && "text-muted-foreground")}>
         <span className="truncate">{lead.aparelho_desejado ?? "Aparelho a definir"}</span>
@@ -87,7 +100,7 @@ export function ConteudoCard({ lead, agora, link = true }: { lead: CardLead; ago
   )
 }
 
-export function CardDoLead({ lead, agora }: { lead: CardLead; agora: Date }) {
+export function CardDoLead({ lead, agora, periodo }: { lead: CardLead; agora: Date; periodo?: Periodo }) {
   const podeAgir = usePodeAgir()
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: lead.id, disabled: !podeAgir })
   if (!podeAgir) {
@@ -95,7 +108,7 @@ export function CardDoLead({ lead, agora }: { lead: CardLead; agora: Date }) {
     return (
       <li>
         <Card size="sm" role="group" aria-label={contatoDoLead(lead).titulo} data-lead-id={lead.id} className="gap-1 px-3">
-          <ConteudoCard lead={lead} agora={agora} />
+          <ConteudoCard lead={lead} agora={agora} periodo={periodo} />
         </Card>
       </li>
     )
@@ -116,7 +129,7 @@ export function CardDoLead({ lead, agora }: { lead: CardLead; agora: Date }) {
           isDragging && "opacity-40",
         )}
       >
-        <ConteudoCard lead={lead} agora={agora} />
+        <ConteudoCard lead={lead} agora={agora} periodo={periodo} />
       </Card>
     </li>
   )

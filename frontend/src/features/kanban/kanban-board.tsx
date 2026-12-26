@@ -14,20 +14,23 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core"
 import { KanbanSquare, WifiOff } from "lucide-react"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import { useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ETAPAS, rotuloDaEtapa, type Etapa } from "@/lib/etapas"
+import { TODAS, type Periodo } from "@/lib/periodo"
 import { usePodeAgir } from "@/lib/sessao"
+import { useAgora } from "@/lib/use-agora"
 import { cn } from "@/lib/utils"
 
 import { ConteudoCard } from "./card-lead"
 import { ColunaDoKanban, type EstadoAlvo } from "./coluna-kanban"
 import {
   filtrarColunas,
+  filtrarPorPeriodo,
   localizarCard,
   opcoesDeVendedor,
   validarMovimento,
@@ -37,19 +40,6 @@ import { useKanban } from "./use-kanban"
 import { ETAPAS_DA_EQUIPE, ETAPAS_DA_IA } from "./visual"
 
 const ehEtapa = (id: unknown): id is Etapa => ETAPAS.some((e) => e.valor === id)
-
-/** Relógio em passos de `intervaloMs`; no servidor vale 0 (nada de data durante o prerender). */
-function useAgora(intervaloMs = 30_000) {
-  const passo = useSyncExternalStore(
-    (aviso) => {
-      const t = setInterval(aviso, intervaloMs)
-      return () => clearInterval(t)
-    },
-    () => Math.floor(Date.now() / intervaloMs),
-    () => 0,
-  )
-  return useMemo(() => new Date(passo * intervaloMs), [passo, intervaloMs])
-}
 
 function Carregando() {
   return (
@@ -65,7 +55,7 @@ function Carregando() {
   )
 }
 
-export function KanbanBoard({ lojaId }: { lojaId: string }) {
+export function KanbanBoard({ lojaId, periodo = TODAS }: { lojaId: string; periodo?: Periodo }) {
   const { colunas, status, tempoRealOk, mover, recarregar } = useKanban(lojaId)
   const podeAgir = usePodeAgir()
   const agora = useAgora()
@@ -82,7 +72,10 @@ export function KanbanBoard({ lojaId }: { lojaId: string }) {
   const opcoes = useMemo(() => opcoesDeVendedor(colunas), [colunas])
   // Se o vendedor filtrado some dos cards, volta para "Todos".
   const filtroEfetivo = opcoes.some((o) => o.valor === filtro) ? filtro : "todos"
-  const visiveis = useMemo(() => filtrarColunas(colunas, filtroEfetivo), [colunas, filtroEfetivo])
+  const visiveis = useMemo(
+    () => filtrarPorPeriodo(filtrarColunas(colunas, filtroEfetivo), periodo, agora),
+    [colunas, filtroEfetivo, periodo, agora],
+  )
 
   const arrastando = arrastandoId ? localizarCard(colunas, arrastandoId)?.card ?? null : null
 
@@ -152,6 +145,7 @@ export function KanbanBoard({ lojaId }: { lojaId: string }) {
                 key={coluna.etapa}
                 coluna={coluna}
                 agora={agora}
+                periodo={periodo}
                 alvo={alvoDa(coluna.etapa)}
                 motivoProibido={motivoDaRegra(coluna.etapa)}
                 sobre={sobre === coluna.etapa}

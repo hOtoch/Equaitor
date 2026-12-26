@@ -6,7 +6,9 @@ import { useMemo, useState } from "react"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { api } from "@/lib/api"
+import { noPeriodo, TODAS, type Periodo } from "@/lib/periodo"
 import { useSessaoOpcional } from "@/lib/sessao"
+import { useAgora } from "@/lib/use-agora"
 import { cn } from "@/lib/utils"
 
 import { Conversa } from "./conversa"
@@ -21,12 +23,14 @@ type Props = {
   /** Conversa aberta (vem da URL `?lead=`); null = só a lista. */
   leadId: string | null
   onSelecionar: (leadId: string | null) => void
+  /** Recorta a Lista pelo dia em que a conversa começou; a conversa aberta não depende dele. */
+  periodo?: Periodo
   /** Troca o acesso à API/SSE (testes). */
   cliente?: Cliente
   assinar?: Assinar
 }
 
-export function Inbox({ lojaId, leadId, onSelecionar, cliente = api, assinar }: Props) {
+export function Inbox({ lojaId, leadId, onSelecionar, periodo = TODAS, cliente = api, assinar }: Props) {
   const [fichaAberta, setFichaAberta] = useState(false)
   const inbox = useInbox(lojaId, leadId, cliente, assinar, (removido) => {
     // a conversa aberta deixou de existir (reset aqui ou em outra aba): volta para a lista
@@ -52,7 +56,11 @@ export function Inbox({ lojaId, leadId, onSelecionar, cliente = api, assinar }: 
   )
   // filtro lembrado que já não existe (vendedor removido) volta para "Todas"
   const filtro = opcoesFiltro?.some((o) => o.valor === filtroLembrado) ? filtroLembrado : FILTRO_TODAS
-  const visiveis = useMemo(() => filtrarConversas(inbox.conversas, filtro, vendedorId), [inbox.conversas, filtro, vendedorId])
+  const agora = useAgora()
+  const visiveis = useMemo(
+    () => filtrarConversas(inbox.conversas, filtro, vendedorId).filter((c) => noPeriodo(c.criado_em, periodo, agora)),
+    [inbox.conversas, filtro, vendedorId, periodo, agora],
+  )
 
   async function assumir() {
     const card = await inbox.assumir()
@@ -76,10 +84,11 @@ export function Inbox({ lojaId, leadId, onSelecionar, cliente = api, assinar }: 
         )}
       </div>
 
-      {/* No celular, com a conversa aberta, ela cobre a tela (`TelaCheiaMovel`) e a grade não ocupa altura. */}
+      {/* No celular, com a conversa aberta, ela cobre a tela (`TelaCheiaMovel`) e a grade não ocupa altura.
+          No computador, os 17rem descontam o que fica acima dela, inclusive o filtro de período de Conversas. */}
       <div
         className={cn(
-          "grid h-[calc(100dvh-14rem)] min-h-96 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem]",
+          "grid h-[calc(100dvh-17rem)] min-h-96 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem]",
           leadId && "max-lg:h-0 max-lg:min-h-0",
         )}
       >
@@ -88,7 +97,7 @@ export function Inbox({ lojaId, leadId, onSelecionar, cliente = api, assinar }: 
           opcoesFiltro={opcoesFiltro}
           filtro={filtro}
           onFiltrar={escolherFiltro}
-          filtrando={filtro !== FILTRO_TODAS}
+          filtrando={filtro !== FILTRO_TODAS || periodo.tipo !== "todas"}
           status={inbox.statusLista}
           leadId={leadId}
           onSelecionar={onSelecionar}

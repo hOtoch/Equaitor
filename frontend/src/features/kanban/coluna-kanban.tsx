@@ -4,6 +4,7 @@ import { useDroppable } from "@dnd-kit/core"
 
 import { EtapaBadge } from "@/components/ui/badge"
 import type { ColunaKanban } from "@/lib/api"
+import type { Periodo } from "@/lib/periodo"
 import { cn } from "@/lib/utils"
 
 import { CardDoLead } from "./card-lead"
@@ -15,12 +16,15 @@ export type EstadoAlvo = "neutro" | "permitido" | "proibido"
 export function ColunaDoKanban({
   coluna,
   agora,
+  periodo,
   alvo,
   motivoProibido,
   sobre,
 }: {
   coluna: ColunaKanban
   agora: Date
+  /** Período aplicado, levado no link de cada card. */
+  periodo: Periodo
   /** Como a coluna se comporta para o card que está sendo arrastado. */
   alvo: EstadoAlvo
   motivoProibido?: string
@@ -63,7 +67,7 @@ export function ColunaDoKanban({
         ) : (
           <ul className="flex flex-col gap-2">
             {coluna.leads.map((lead) => (
-              <CardDoLead key={lead.id} lead={lead} agora={agora} />
+              <CardDoLead key={lead.id} lead={lead} agora={agora} periodo={periodo} />
             ))}
           </ul>
         )}
