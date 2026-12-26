@@ -475,7 +475,7 @@ Legenda das colunas: **Nulo?** = aceita NULL; **Padrão** = `server_default` do 
 | `vendedor_atribuido_em` | timestamptz | sim | | Quando o vendedor do lead **mudou para um vendedor** (migration 0032, spec 047). Gravada pelo gatilho `leads_atribuicao`, nunca pelo código. Nulo = atribuição anterior à 0032 (sem backfill), que a pendência trata como vista. Voltar ao `NULL` (devolver para a IA) **não** apaga a hora. |
 | `erp_cliente_id` | bigint | sim | | Id do cliente no ERP após a exportação do handoff (0007). |
 | `erp_orcamento_id` | bigint | sim | | Id do orçamento no ERP (0007). |
-| `criado_em` | timestamptz | não | `now()` | Criação. |
+| `criado_em` | timestamptz | não | `now()` | Criação. No painel é a **data de início** da conversa e a base do filtro de período (spec 081); resetar apaga o lead, então a conversa recomeça com data nova. |
 | `atualizado_em` | timestamptz | não | `now()` (e `onupdate=now()` só no ORM) | Última atualização (veja pegadinha). |
 
 - **Constraints:** `UNIQUE contato (loja_id, canal, telefone)`; `ck_leads_dono_valido` (`dono IN ('ia','vendedor')`).
@@ -1030,7 +1030,7 @@ As colunas `tentativas_teste` (padrão 0) e `conta_no_limite` (padrão `true`) d
 | `criado_em`, `atualizado_em` | timestamptz | não | `now()` | |
 
 - **Índices:** `ix_apontamentos_loja_id_situacao_criado_em` (`loja_id, situacao, criado_em`: a lista da loja e o filtro por situação) e `ix_apontamentos_situacao_criado_em` (`situacao, criado_em`: a fila geral e o contador de pendentes). Não há índice por `conversa_id` (a lista de uma conversa filtra pela loja).
-- **Escreve:** `RepositorioApontamentosSql` (só `flush`/`execute`; quem comita é a rota). Editar, retirar e decidir são `UPDATE`/`DELETE` **condicionais a `situacao = 'pendente'`** (duas decisões juntas: só uma vale). **Lê:** `listar_da_loja` (do mais recente ao mais antigo), `listar_fila` (do mais antigo ao mais novo, com `JOIN` em `lojas` e `OUTER JOIN` em `conversas` e `leads` para o nome do cliente, usado na anonimização) e `contar_pendentes`.
+- **Escreve:** `RepositorioApontamentosSql` (só `flush`/`execute`; quem comita é a rota). Editar, retirar e decidir são `UPDATE`/`DELETE` **condicionais a `situacao = 'pendente'`** (duas decisões juntas: só uma vale). **Lê:** `listar_da_loja` (do mais recente ao mais antigo), `listar_fila` (do mais antigo ao mais novo, com `JOIN` em `lojas` e `OUTER JOIN` em `conversas` e `leads` para o nome do cliente, usado na anonimização) e `contar_pendentes`. Desde a spec 081, toda leitura de apontamento faz `OUTER JOIN` em `conversas` para devolver o `lead_id` (não é coluna de `apontamentos`; nulo quando a conversa foi apagada).
 
 `regras_equipe`:
 

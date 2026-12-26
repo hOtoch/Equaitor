@@ -18,7 +18,7 @@ O agente de IA atende os clientes da loja (WhatsApp e chat web); o **painel** é
 |---|---|
 | Minha loja | **Só aparece enquanto a loja não enviou o onboarding** (e nunca para o admin): responder sobre o negócio, preencher as regras da loja (em capítulos) e enviar para a equipe. Depois do envio o item some do menu e o mesmo caminho fica em **Ajustes > Minha loja**. |
 | Hoje | A tela de abertura: números do dia, quem está esperando por você, quem atende (IA ou equipe) e o funil. |
-| Conversas | Os mesmos clientes em duas visões: **Quadro** (o funil por etapa, o antigo Kanban) e **Lista** (a caixa de entrada para ler, assumir e responder). Tem o botão **Testar a IA**. Com conversas esperando por você, o menu mostra um **número** ao lado do nome ("3 precisam de você") e o título da aba do navegador também ("(3) Conversas · EquAItor"). |
+| Conversas | Os mesmos clientes em duas visões: **Quadro** (o funil por etapa, o antigo Kanban) e **Lista** (a caixa de entrada para ler, assumir e responder). Cada conversa mostra o dia em que começou e há um **filtro de período** para as duas visões. Tem o botão **Testar a IA**. Com conversas esperando por você, o menu mostra um **número** ao lado do nome ("3 precisam de você") e o título da aba do navegador também ("(3) Conversas · EquAItor"). |
 | Desempenho | Números e gráficos do atendimento da IA. |
 | Estoque | Os aparelhos que o ERP mandou e o sistema ainda não soube classificar, as regras da loja e a correção dos que já entraram (ver [Tela: Estoque](#tela-estoque-estoque-erp)). |
 | Erros apontados | Os erros da IA que a sua loja apontou e o que a equipe EquAItor decidiu (ver [Tela: Erros apontados](#tela-erros-apontados-erros-apontados)). |
@@ -153,15 +153,47 @@ No topo há dois botões, **Quadro** e **Lista**, e o botão **Testar a IA** (ab
 | Quadro (padrão) | Ver o funil por etapa, com os cartões em tempo real (ver [O Quadro de Conversas](#o-quadro-de-conversas-antigo-kanban-conversasvisaoquadro)) | Abrir **Conversas**, o endereço antigo `/kanban` ou `?visao=quadro` |
 | Lista | Ler, assumir e responder (a caixa de entrada descrita abaixo) | Botão **Lista**, `?visao=lista` ou clicar no nome de um cartão (o endereço com `?lead=` abre sempre a Lista) |
 
-A visão escolhida fica no endereço da página, então dá para guardar ou compartilhar o link.
+A visão e o período escolhidos ficam no endereço da página, então dá para guardar ou compartilhar o link.
 
-**As conversas do Simulador não aparecem aqui** (spec 057): nem no Quadro, nem na Lista, nem na tela Hoje. Só clientes que chegaram pelo WhatsApp (ou outro canal real) viram cartão. Isso vale também para as conversas de teste que já existiam: elas somem no deploy, sem apagar nada do banco (o filtro é na leitura).
+**As conversas do Simulador não aparecem aqui** (spec 057): nem no Quadro, nem na Lista, nem na tela Hoje. Só clientes que chegaram pelo WhatsApp (ou outro canal real) viram cartão. Isso vale também para as conversas de teste que já existiam: elas somem no deploy, sem apagar nada do banco (o filtro é na leitura). O único caminho do painel até uma conversa de teste é o botão **Ver conversa** de um erro apontado nela (ver [De um erro apontado para a conversa](#de-um-erro-apontado-para-a-conversa)).
+
+### Data de início e filtro de período
+
+**Em linguagem simples:** cada conversa mostra **o dia em que o cliente chamou a loja pela primeira vez**, e um filtro recorta o Quadro e a Lista por esse dia. Cliente que chamou em 01/12 e voltou hoje continua mostrando **Início 01/12**: a data é a de nascimento da conversa, não a da última mensagem.
+
+| Onde aparece a data | Como aparece |
+|---|---|
+| Item da Lista | "Início 01/12", ao lado do aparelho desejado. |
+| Cartão do Quadro | "Início 01/12", ao lado do contato. |
+| Topo da conversa aberta | Com a hora: "Início 01/12 às 14:05". |
+
+O ano só aparece quando não é o atual ("Início 01/12/2025"). Dia e hora são sempre os de **Brasília**, qualquer que seja o fuso do computador.
+
+Acima do Quadro e da Lista ficam os botões do filtro:
+
+| Botão | Mostra as conversas iniciadas |
+|---|---|
+| **Todas** (padrão) | Em qualquer dia. |
+| **Hoje** | Hoje. |
+| **7 dias** | Hoje e nos 6 dias anteriores. |
+| **30 dias** | Hoje e nos 29 dias anteriores. |
+| **Escolher datas** | Entre os campos **De** e **Até**, com os dois dias incluídos. Só um lado preenchido deixa o outro aberto; nenhum preenchido mostra tudo. |
+
+Como o filtro se comporta:
+
+- **Soma com o filtro de vendedor** (só aparecem as conversas que passam nos dois). O de vendedor continua separado em cada visão: a Lista lembra a escolha; o Quadro volta a **Todos** quando você troca de visão.
+- **Continua valendo** ao trocar entre Quadro e Lista e ao abrir e fechar uma conversa. **Volta para Todas** quando você sai de Conversas e entra de novo pelo menu (nada é guardado no navegador).
+- **A conversa aberta não depende dele:** se ela está fora do período, continua aberta.
+- **De** depois de **Até** mostra o aviso 'A data "De" é depois da data "Até".' e o filtro não muda até você corrigir.
+- Na Lista sem resultado aparece "Nenhuma conversa neste filtro"; no Quadro as colunas continuam, vazias. O total e a soma de cada coluna contam só o que está no período.
+- O bloco **Precisa de você** também é recortado; o **número do menu** continua contando todas.
+- À meia-noite o filtro **Hoje** (e os de 7 e 30 dias) se atualiza sozinho.
 
 ### Como a tela é organizada (visão Lista)
 
 - **Quem atende vem do seu login** (o antigo campo "Atendendo como" saiu): assumir e responder ficam no seu nome, sem escolher nada. O vendedor só vê as conversas que podem ser dele (ver "Gerente e vendedor", no começo deste guia); o gerente vê todas.
 - **Lista de conversas** (esquerda): ordenada pela **última mensagem** (a de qualquer um: cliente, IA ou vendedor), das mais recentes para as mais antigas, atualizada em tempo real. As que esperam por você ficam num bloco no alto (veja "O que espera por você", logo abaixo).
-- **Conversa** (centro): as mensagens (cliente, IA e vendedor, com horário; áudios mostram a transcrição quando houver), a situação e o campo de resposta.
+- **Conversa** (centro): no topo, o contato e o dia e hora em que ela começou; abaixo, as mensagens (cliente, IA e vendedor, com horário; áudios mostram a transcrição quando houver), a situação e o campo de resposta.
 - **Ficha do cliente** (direita; em telas menores, botão **Ver ficha** abre uma gaveta): tudo o que a IA coletou.
 
 ### O que espera por você (bloco "Precisa de você", selos e filtro)
@@ -177,7 +209,7 @@ A Lista tem dois blocos: **Precisa de você**, em destaque amarelo no alto e com
 
 Abrir a conversa apaga o **Nova** e a bolinha. O "visto" é **por login**: abrir no celular vale no computador, e o gerente abrir a conversa da Ana **não** a tira do "Nova" dela. O admin da plataforma vendo uma loja nunca tem pendências nem marca nada como visto. Conversas que já eram de um vendedor antes desta função não aparecem como "Nova".
 
-**Filtro do gerente.** Acima da lista, botões **Todas**, **Minhas** (só se o seu login está ligado a um vendedor) e um por vendedor com conversa. A escolha fica salva neste navegador, por loja. O vendedor não tem filtro: já vê só as dele. Sem conversas no filtro, aparece "Nenhuma conversa neste filtro".
+**Filtro do gerente.** Acima da lista, botões **Todas**, **Minhas** (só se o seu login está ligado a um vendedor) e um por vendedor com conversa. A escolha fica salva neste navegador, por loja. O vendedor não tem filtro de vendedor: já vê só as dele (o de período ele tem). Sem conversas no filtro, aparece "Nenhuma conversa neste filtro".
 
 ### Avisos de conversa que precisa de você
 
@@ -201,6 +233,7 @@ No celular (telas estreitas), abrir uma conversa a coloca em **tela cheia**: o n
 | Aguardando vendedor | A IA chamou um vendedor e ninguém assumiu ainda. | **Assumir conversa**. |
 | Você está atendendo | O dono é o vendedor do seu login. | Responder ou **Devolver para a IA**. |
 | Atendida por (nome) | Outro vendedor está com a conversa. | Só ler (o campo de resposta fica bloqueado). |
+| Conversa do Simulador | É uma conversa de teste, aberta por um erro apontado. | Só ler: não há campo de resposta, **Assumir**, **Devolver** nem **Resetar conversa** (o **Apontar erro** continua nas mensagens da IA para o login da loja). |
 
 ### A ficha do cliente (painel da direita)
 
@@ -240,11 +273,28 @@ Embaixo de **cada mensagem da IA** (nas conversas da Lista) há o botão **Apont
 
 Só o login da loja aponta, gerente ou vendedor (o vendedor só nas conversas que ele vê; o admin vendo como loja só lê). Uma mesma mensagem pode ser apontada mais de uma vez, por pessoas diferentes. Mensagens do cliente e do vendedor não têm o botão.
 
+### De um erro apontado para a conversa
+
+Nas duas telas de erros (a da loja, **Erros apontados**, e a da equipe, a gaveta **Erro apontado**) há o botão **Ver conversa**, para ler o que veio antes e depois da fala errada.
+
+1. Clique em **Ver conversa**. Para o admin, o painel **entra na loja do erro** (como o **Abrir** da tela Lojas) e você continua nela até usar **Sair da loja**.
+2. A conversa abre na Lista, **já posicionada na mensagem apontada**, que leva o aviso **Mensagem apontada** e um anel em volta.
+3. Daí em diante quem rola é você: mensagens novas que chegam não levam a tela ao fim. A resposta que **você** enviar dali leva, para você ver que saiu.
+
+| Situação | O que acontece |
+|---|---|
+| Erro apontado no **Simulador** | A conversa de teste abre **só para leitura**, com o aviso "Conversa do Simulador". Ela continua fora da Lista e do Quadro, e **não se atualiza sozinha** (recarregue a página para ver mensagens novas). |
+| Conversa **apagada ou resetada** depois do apontamento | No lugar do botão aparece **Conversa apagada**. O texto copiado do erro continua lá. |
+| A mensagem apontada não existe mais | A conversa abre no fim, como sempre. |
+| Admin | Só lê. Ao abrir a conversa ele vê o **nome e o telefone** do cliente, que a fila de erros esconde (ele já os vê ao entrar na loja). |
+
+Fechar a conversa ou escolher outra tira o destaque.
+
 ### Tarefa: resetar uma conversa (apagar e recomeçar)
 
 Útil para **testes**. **Apaga mensagens, ficha e cliente, e não tem volta.** **Só o gerente** vê o botão (para o vendedor ele não aparece e a API recusa).
 
-1. Abra a conversa e, na ficha, vá em **Recomeçar do zero**.
+1. Abra a conversa e, na ficha, vá em **Recomeçar do zero** (a conversa do Simulador não tem esse bloco).
 2. Clique em **Resetar conversa** e confirme em **Apagar conversa**.
 3. O cartão some do Quadro. Se o cliente escrever de novo, a IA começa um atendimento do zero.
 
@@ -253,7 +303,7 @@ Só o login da loja aponta, gerente ou vendedor (o vendedor só nas conversas qu
 - Se alguém resetar a conversa em outra aba ou máquina, a conversa aberta fecha sozinha e você volta à lista.
 - No chat web, o "telefone" é só um código de sessão e nunca é exibido; aparece "Chat web".
 
-**Bloco técnico:** `frontend/src/features/conversas/conversas.tsx` (os botões Quadro/Lista e o `?visao=`) e `frontend/src/features/inbox/` (`inbox.tsx`, `use-inbox.ts`, `use-filtro-conversas.ts`, `lista-conversas.tsx`, `conversa.tsx`, `painel-ficha.tsx`, `regras.ts`, `resumo-handoff.ts`); `frontend/src/components/layout/pendencias-provider.tsx`, `frontend/src/lib/avisos/` e `frontend/src/components/ui/{selo-pendencia,tela-cheia-movel}.tsx` (spec 047). Chamadas: `GET /leads` (com `pendencia` e `ultima_mensagem_em`), `GET /leads/pendencias`, `POST /leads/{id}/visto`, `GET /leads/{id}`, `POST /leads/{id}/assumir`, `/devolver`, `/mensagens`, `DELETE /leads/{id}`. O dono vem como `ia`, `vendedor:<uuid>` ou `vendedor` (aguardando). Quem atende vem do login (`useSessao().vendedorId`; `POST /leads/{id}/assumir` com corpo vazio); o recorte e o 404 por papel são do servidor (`CasosPainel` com o `Solicitante`; o vendedor também recebe o SSE filtrado). Ver [apps/frontend.md](apps/frontend.md#featuresinbox-conversas), [apps/painel-api.md](apps/painel-api.md) e [apps/atendimento-handoff.md](apps/atendimento-handoff.md).
+**Bloco técnico:** `frontend/src/features/conversas/conversas.tsx` (os botões Quadro/Lista, o filtro de período e o endereço `?visao=&periodo=&de=&ate=&lead=&mensagem=`), `frontend/src/lib/{periodo,endereco-conversas,use-agora}.ts`, `frontend/src/components/ui/filtro-datas.tsx` (spec 081; o filtro roda no navegador sobre o `criado_em` de cada card de `GET /leads`) e `frontend/src/features/inbox/` (`inbox.tsx`, `use-inbox.ts`, `use-filtro-conversas.ts`, `lista-conversas.tsx`, `conversa.tsx`, `painel-ficha.tsx`, `regras.ts`, `resumo-handoff.ts`); `frontend/src/components/layout/pendencias-provider.tsx`, `frontend/src/lib/avisos/` e `frontend/src/components/ui/{selo-pendencia,tela-cheia-movel}.tsx` (spec 047). Chamadas: `GET /leads` (com `pendencia` e `ultima_mensagem_em`), `GET /leads/pendencias`, `POST /leads/{id}/visto`, `GET /leads/{id}`, `POST /leads/{id}/assumir`, `/devolver`, `/mensagens`, `DELETE /leads/{id}`. O dono vem como `ia`, `vendedor:<uuid>` ou `vendedor` (aguardando). Quem atende vem do login (`useSessao().vendedorId`; `POST /leads/{id}/assumir` com corpo vazio); o recorte e o 404 por papel são do servidor (`CasosPainel` com o `Solicitante`; o vendedor também recebe o SSE filtrado). Ver [apps/frontend.md](apps/frontend.md#featuresinbox-conversas), [apps/painel-api.md](apps/painel-api.md) e [apps/atendimento-handoff.md](apps/atendimento-handoff.md).
 
 ---
 
@@ -273,9 +323,9 @@ Só o login da loja aponta, gerente ou vendedor (o vendedor só nas conversas qu
 
 **Dois lados do funil:** as colunas ficam em dois grupos separados pela linha do eixo da marca: **IA atende** (Novo contato, Interesse identificado e Interesse qualificado) e **Equipe atende** (Com o vendedor e Venda fechada). No topo de cada coluna aparecem o total de clientes e a **soma dos valores estimados** da coluna (clientes sem valor ficam fora da soma).
 
-**O que tem em cada cartão:** nome do cliente (ou telefone; no chat web aparece "Visitante do chat web") e valor estimado, o **ícone do canal** (WhatsApp, Chat web, Instagram) ao lado do contato, uma etiqueta com o **aparelho desejado** ("Aparelho a definir" se ainda não se sabe), quem está atendendo (selo **IA** ou **Vendedor** e o nome do vendedor) e há quanto tempo o cliente está naquela etapa ("agora", "há 5 min", "há 3 h", "há 2 d") com um **ponto de urgência**: amarelo quando o cliente aguarda vendedor há **5 minutos ou mais** (o tempo fica em destaque), verde em "Venda fechada" e cinza no resto.
+**O que tem em cada cartão:** nome do cliente (ou telefone; no chat web aparece "Visitante do chat web") e valor estimado, o **ícone do canal** (WhatsApp, Chat web, Instagram) ao lado do contato, o **dia em que a conversa começou** ("Início 01/12"), uma etiqueta com o **aparelho desejado** ("Aparelho a definir" se ainda não se sabe), quem está atendendo (selo **IA** ou **Vendedor** e o nome do vendedor) e há quanto tempo o cliente está naquela etapa ("agora", "há 5 min", "há 3 h", "há 2 d") com um **ponto de urgência**: amarelo quando o cliente aguarda vendedor há **5 minutos ou mais** (o tempo fica em destaque), verde em "Venda fechada" e cinza no resto.
 
-**Filtro por vendedor:** acima do quadro, botões **Todos**, **IA** e um por vendedor que tenha cartões. "IA" mostra só o que a IA ainda atende.
+**Filtro por vendedor:** acima do quadro, botões **Todos**, **IA** e um por vendedor que tenha cartões. "IA" mostra só o que a IA ainda atende. Ele soma com o [filtro de período](#data-de-início-e-filtro-de-período), que fica logo acima; os botões de vendedor não mudam com o período.
 
 **Tempo real:** os cartões se movem sozinhos quando a IA avança o cliente de etapa ou quando alguém assume uma conversa. Se aparecer **"Tempo real indisponível, reconectando…"**, a conexão caiu; ela volta sozinha e o quadro se atualiza por completo quando retornar.
 
@@ -293,7 +343,7 @@ Regras a lembrar:
 
 ### Tarefa: abrir a conversa de um cliente
 
-Clique no **nome** do cartão: abre Conversas na **Lista**, já na conversa daquele cliente.
+Clique no **nome** do cartão: abre Conversas na **Lista**, já na conversa daquele cliente, mantendo o período escolhido.
 
 **Bloco técnico:** `frontend/src/features/kanban/` (`kanban-board.tsx`, `use-kanban.ts`, `regras.ts`, `visual.ts` com urgência, soma por coluna e canal); `GET /lojas/{id}/leads`, `POST .../leads/{id}/etapa`, SSE `/lojas/{id}/eventos`. Regra de domínio: `backend/app/domain/kanban.py` (`mover_manual`). A página `/kanban` só redireciona (`router.replace`) para `/conversas?visao=quadro`. Ver [apps/frontend.md](apps/frontend.md#featureskanban) e [apps/painel-api.md](apps/painel-api.md).
 
@@ -444,7 +494,7 @@ Dono (gerente) e admin geral fazem do mesmo jeito. A tela é a mesma em dois lug
 
 ## Tela: Simulador (`/simulador`)
 
-**Para que serve:** **testar o atendimento sem WhatsApp**. Você conversa como se fosse um cliente e a IA responde com as regras reais da loja. **Funciona mesmo antes da liberação da loja**: o Simulador é o único lugar onde a IA responde enquanto a equipe ainda não liberou o agente. **A conversa de teste não aparece no Quadro, em Conversas nem em Hoje, não entra nos números do Desempenho e, se a IA chamar um vendedor, ninguém é avisado no WhatsApp** (spec 057): quem testa não suja o painel da loja nem incomoda a equipe. Por isso, **não dá para testar o assumir/devolver pelo Simulador**; isso se vê com um cliente real do WhatsApp.
+**Para que serve:** **testar o atendimento sem WhatsApp**. Você conversa como se fosse um cliente e a IA responde com as regras reais da loja. **Funciona mesmo antes da liberação da loja**: o Simulador é o único lugar onde a IA responde enquanto a equipe ainda não liberou o agente. **A conversa de teste não aparece no Quadro, em Conversas nem em Hoje, não entra nos números do Desempenho e, se a IA chamar um vendedor, ninguém é avisado no WhatsApp** (spec 057): quem testa não suja o painel da loja nem incomoda a equipe. Por isso, **não dá para testar o assumir/devolver pelo Simulador**; isso se vê com um cliente real do WhatsApp. Um erro apontado numa conversa de teste pode ser aberto depois, só para leitura, pelo **Ver conversa** (ver [De um erro apontado para a conversa](#de-um-erro-apontado-para-a-conversa)).
 
 **O que tem** (duas colunas; no celular a barra de depuração abre numa gaveta pelo botão **Depuração**):
 
@@ -618,7 +668,7 @@ Depois de cada ação a lista recarrega. A senha provisória **não fica guardad
 
 **Para que serve:** acompanhar os erros da IA que **a sua loja apontou** (em Conversas ou no Simulador) e saber o que a equipe EquAItor decidiu. É a caixa de correções da loja.
 
-**O que tem:** o filtro **Situação** (todas, em análise, virou regra, não é erro, já resolvido) e a lista, do mais recente ao mais antigo (20 por página). Cada item mostra o selo da situação, se veio de **Conversa** ou **Simulador**, a data, **A IA disse**, a **Resposta certa**, o motivo (se escreveu) e, depois da decisão, a **Nota da equipe**. Enquanto está em análise, o item tem **Editar** e **Retirar**; depois de decidido, não.
+**O que tem:** o filtro **Situação** (todas, em análise, virou regra, não é erro, já resolvido) e a lista, do mais recente ao mais antigo (20 por página). Cada item mostra o selo da situação, se veio de **Conversa** ou **Simulador**, a data do apontamento, o botão **Ver conversa** (ou **Conversa apagada**; ver [De um erro apontado para a conversa](#de-um-erro-apontado-para-a-conversa)), **A IA disse**, a **Resposta certa**, o motivo (se escreveu) e, depois da decisão, a **Nota da equipe**. Enquanto está em análise, o item tem **Editar** e **Retirar**; depois de decidido, não.
 
 **O que cada situação significa:**
 
@@ -643,7 +693,7 @@ Sem nenhum apontamento aparece "Nenhum erro apontado" (use **Apontar erro** numa
 
 **Como usar:**
 1. A tela abre nos **Pendentes**, os mais antigos primeiro (quem espera há mais tempo). Filtre por **Loja** e por **Situação**.
-2. A tabela mostra data, loja, situação e o que a IA disse. Clique em **Abrir** na linha para abrir a gaveta **Erro apontado**: data e loja, **O que a IA disse**, **Como a loja corrige** (a resposta certa), **Motivo** e, se já foi decidido, a **Decisão da equipe**. **Os textos vêm anonimizados** (telefone, e-mail, CPF, cartão e o nome do cliente viram `[telefone]`, `[email]`, `[cpf]`, `[cartao]`, `[cliente]`); a loja vê o texto dela sem máscara.
+2. A tabela mostra data, loja, situação e o que a IA disse. Clique em **Abrir** na linha para abrir a gaveta **Erro apontado**: data e loja, o botão **Ver conversa** (entra na loja e abre a conversa na mensagem apontada, só para leitura; ou **Conversa apagada**), **O que a IA disse**, **Como a loja corrige** (a resposta certa), **Motivo** e, se já foi decidido, a **Decisão da equipe**. **Os textos vêm anonimizados** (telefone, e-mail, CPF, cartão e o nome do cliente viram `[telefone]`, `[email]`, `[cpf]`, `[cartao]`, `[cliente]`); a loja vê o texto dela sem máscara. A anonimização vale para a fila: a conversa aberta pelo **Ver conversa** mostra o nome e o telefone do cliente.
 3. Escreva a **Nota para a loja** (opcional, até 1000 caracteres; a loja a lê) e, se for o caso, a **Regra da loja** (opcional, até 300 caracteres, com contador).
 4. Escolha a decisão: **Vira regra** (se há texto de regra, ela é criada na lista da loja na mesma hora), **Não é erro** ou **Já resolvido**. Depois de gravada a decisão **trava**: se outra pessoa decidiu antes de você, a gaveta avisa e a fila recarrega. O contador do menu atualiza ao decidir.
 5. **Regras da loja:** com uma **Loja** escolhida no filtro, o botão **Regras da loja** abre o editor: lista as regras (na ordem em que a IA as recebe) e permite criar (**Nova regra**), **Editar** e **Apagar** (com confirmação "Apagar esta regra?"), com o contador "n de 30". Com 30 regras o aviso é "A loja já tem 30 regras. Apague uma antes." (consolide antes de criar outra). Apagar uma regra faz a IA deixar de segui-la na próxima mensagem; o apontamento que a originou continua "Virou regra".
@@ -965,6 +1015,8 @@ Não aparece no menu. É a vitrine interna dos componentes visuais e das cores (
 | Ver o que está esperando por mim | Menu (número ao lado de Conversas) ou Conversas > Lista | Olhe o bloco **Precisa de você**; abrir a conversa apaga o **Nova** e as mensagens não vistas. |
 | Parar o som e a notificação (sem perder o número) | Rodapé do menu | **Silenciar**; **Ativar avisos** pede a permissão de notificação do navegador. |
 | Ver só as conversas de um vendedor (gerente) | Conversas > Lista | Escolher o vendedor no filtro no alto da lista. |
+| Ver só as conversas que começaram num período | Conversas | **Hoje**, **7 dias**, **30 dias** ou **Escolher datas**, acima do Quadro e da Lista. |
+| Ler a conversa de onde veio um erro | Erros apontados (loja ou admin) | **Ver conversa**: abre na mensagem apontada. |
 | Passar o cliente de volta para a IA | Conversas | **Devolver para a IA**. |
 | Mudar a etapa de um cliente | Conversas > Quadro | Arraste o cartão (venda fechada é final). |
 | Atualizar o preço de troca ou o estoque em lote | Onboarding (Ajustes > Minha loja; Tabela de troca / Estoque) | Baixar modelo, preencher, importar, **Aplicar importação**. |
@@ -1006,6 +1058,8 @@ Não aparece no menu. É a vitrine interna dos componentes visuais e das cores (
 | Não ouço o som nem vejo a notificação de conversa nova | O navegador só libera o som depois do seu primeiro clique; a notificação exige permissão; ou o painel está em **Silenciar**. | Clicar na página, usar **Ativar avisos** (se aparecer) e conferir se está em **Silenciar** (o botão diz **Tirar do silêncio**). Com a permissão negada no navegador, só liberando nas configurações dele. |
 | A conversa continua "Nova" para o vendedor, mesmo depois de o gerente abri-la | O visto é por login: só abrir com o login do vendedor tira o "Nova" dele. | Pedir ao vendedor para abrir a conversa. Para o gerente, a linha mostra **Nova (nome)**. |
 | Campo de resposta bloqueado | A conversa está com a IA ou com outro vendedor. | **Assumir conversa** (se for sua vez) ou aguarde. |
+| Sumiu uma conversa da Lista ou do Quadro | Há um período escolhido e ela começou fora dele (mesmo com mensagem hoje), ou o filtro de vendedor a esconde. | Voltar o período para **Todas** e conferir o filtro de vendedor. |
+| Conversa sem campo de resposta, com "Conversa do Simulador" | É uma conversa de teste, só para leitura. | Para testar de novo, usar o **Simulador**. |
 | Mensagem do vendedor com "o canal ainda não envia" | O canal do cliente não está conectado ou não envia. | Conecte o WhatsApp ou fale pelo canal original. |
 | Etapa do Onboarding que continua como "Falta" na trilha | Falta algum item (o texto amarelo sob o título diz qual; com vários, "Faltam N itens" e a lista no "?"). | Complete e use **Salvar e continuar**; o progresso atualiza sozinho. |
 | **Enviar onboarding** desabilitado | Há pendências nas outras abas (a lista "O que falta para enviar" mostra quais). | Complete as etapas que faltam. |
