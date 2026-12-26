@@ -1,6 +1,6 @@
 """Fabricas do vigia do silencio da IA (dono: #98): gancho pos-registro e job do worker.
 
-- `criar` devolve o gancho que agenda, no arq, a checagem `recebida_em + VIGIA_SEGUNDOS` (job id
+- `criar` devolve o gancho que agenda, no arq, a checagem `VIGIA_SEGUNDOS` depois da chegada (job id
   `vigia:<mensagem_id>`, idempotente);
 - `criar_job` devolve o executor do `vigia_job`: monta o `Vigia` sobre uma sessao nova, com o
   Redis, os canais e a trava da conversa reais. Trava ocupada (uma rodada da IA esta rodando)

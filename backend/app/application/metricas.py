@@ -120,7 +120,7 @@ class TotaisPeriodo:
     sem_resposta: int = 0
     """Rodadas que terminaram sem texto e precisaram da garantia (evento `sem_resposta`)."""
     vigia_disparou: int = 0
-    """Vezes em que o vigia de 60 s avisou o cliente (evento `vigia_disparou`)."""
+    """Vezes em que o vigia do silencio avisou o cliente (evento `vigia_disparou`)."""
     ferramentas: tuple[UsoFerramenta, ...] = ()
     modelos_procurados: tuple[ModeloProcurado, ...] = ()
     mapa_horario: tuple[CelulaHorario, ...] = ()

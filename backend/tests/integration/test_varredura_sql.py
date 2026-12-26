@@ -17,6 +17,7 @@ from app.application.agendamento import AgendadorEmMemoria, RecuperarTurno, Trav
 from app.application.canal import Canal
 from app.application.relogio import RelogioFalso
 from app.application.varredura_sem_resposta import VarrerSemResposta
+from app.application.vigia import MENSAGEM_VIGIA
 from app.domain.resiliencia import SEM_RESPOSTA_APOS
 
 pytestmark = pytest.mark.integration
@@ -42,6 +43,7 @@ async def _conversa(
     dono: str = "ia",
     entrada_ha_min: float | None = 6,
     saida_ha_min: float | None = None,
+    saida_texto: str | None = "ola",
     canal: str = "whatsapp",
 ) -> tuple[UUID, UUID, UUID]:
     """Devolve (loja_id, conversa_id, id da ultima entrada)."""
@@ -72,7 +74,7 @@ async def _conversa(
                     canal=canal,
                     direcao="saida",
                     autor="ia",
-                    conteudo="ola",
+                    conteudo=saida_texto,
                     criado_em=AGORA - timedelta(minutes=saida_ha_min),
                 )  # fmt: skip
             )
@@ -118,6 +120,31 @@ async def test_mensagem_respondida_fica_de_fora(
 ) -> None:
     _, conversa_id, _ = await _conversa(factory, entrada_ha_min=10, saida_ha_min=8)
     assert conversa_id not in await _candidatas(factory)
+
+
+@pytest.mark.parametrize("aviso", [MENSAGEM_VIGIA, "Recebi sua mensagem, já te respondo"])
+async def test_so_o_aviso_do_vigia_nao_conta_como_resposta(
+    factory: async_sessionmaker[AsyncSession], aviso: str
+) -> None:
+    """Regressao (2026-12-25): o "ja te respondo" (com ou sem emoji) tirava a conversa da
+    varredura, e o cliente ficava so com o aviso, sem resposta de verdade."""
+    _, conversa_id, entrada_id = await _conversa(
+        factory, entrada_ha_min=6, saida_ha_min=1, saida_texto=aviso
+    )
+
+    assert conversa_id in await _candidatas(factory)
+    pendente = await RecuperacaoTurnoSql(factory).sem_resposta(conversa_id)
+    assert pendente is not None
+    assert pendente.mensagem_id == pendente.primeira.id == entrada_id
+
+
+async def test_resposta_sem_texto_conta_como_resposta(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Audio ou foto do vendedor fica com `conteudo` nulo."""
+    _, conversa_id, _ = await _conversa(factory, entrada_ha_min=6, saida_ha_min=1, saida_texto=None)
+    assert conversa_id not in await _candidatas(factory)
+    assert await RecuperacaoTurnoSql(factory).sem_resposta(conversa_id) is None
 
 
 async def test_nova_mensagem_depois_da_resposta_conta(

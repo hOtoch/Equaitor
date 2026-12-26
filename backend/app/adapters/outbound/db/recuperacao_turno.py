@@ -5,7 +5,8 @@ repetida pelo canal). Cada metodo abre uma sessao curta pela fabrica: roda no wo
 da sessao do turno (que ja foi desfeita com `rollback` quando o turno falhou).
 
 - "sem resposta": a conversa tem entrada do cliente e nenhuma saida (IA ou vendedor) depois da
-  ultima. A primeira sem resposta e a 1a entrada depois da ultima saida.
+  ultima. O aviso de espera do vigia nao conta como saida. A primeira sem resposta e a 1a entrada
+  depois da ultima saida.
 - Falhas de uma mensagem: eventos `turno_falhou` com `payload = {"mensagem_id", "causa"}` (sem
   migration); a contagem e o numero deles para a mesma `mensagem_id` do mesmo lead.
 - Rebobinar: grava um cursor novo (`llm_cursor`) logo antes da primeira entrada sem resposta, como o
@@ -18,7 +19,7 @@ import uuid
 from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.adapters.outbound.db.models import Conversa, Evento, Mensagem
@@ -26,6 +27,7 @@ from app.adapters.outbound.db.transcricao import RepositorioTranscricaoSql
 from app.application.agendamento import SemResposta
 from app.application.agente.transcricao import CursorEntrada
 from app.application.canal import Canal
+from app.application.vigia import TEXTOS_DE_ESPERA
 
 EVENTO_TURNO_FALHOU = "turno_falhou"
 
@@ -49,7 +51,13 @@ class RecuperacaoTurnoSql:
             ultima_saida = (
                 await session.execute(
                     select(func.max(Mensagem.criado_em)).where(
-                        Mensagem.conversa_id == conversa_id, Mensagem.direcao == "saida"
+                        Mensagem.conversa_id == conversa_id,
+                        Mensagem.direcao == "saida",
+                        # sem texto (audio, foto) e resposta; NOT IN sozinho descartaria o NULL
+                        or_(
+                            Mensagem.conteudo.is_(None),
+                            Mensagem.conteudo.not_in(TEXTOS_DE_ESPERA),
+                        ),
                     )
                 )
             ).scalar_one()

@@ -1,6 +1,8 @@
 """Depois de registrar: agenda o vigia do silencio da IA (#98).
 
-Agenda, para `recebida_em + VIGIA_SEGUNDOS`, a checagem `application.vigia.Vigia`. O job id e
+Agenda, para `VIGIA_SEGUNDOS` depois de a mensagem chegar aqui, a checagem
+`application.vigia.Vigia`. A hora do canal (`recebida_em`) nao entra na conta: numa mensagem
+entregue com atraso o aviso sairia na hora, junto da resposta da IA. O job id e
 derivado da mensagem (idempotente: reentregar a mesma mensagem nao agenda duas checagens).
 """
 
@@ -9,7 +11,6 @@ from __future__ import annotations
 import heapq
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -17,7 +18,7 @@ from app.application.canal import MensagemEntrada
 
 log = logging.getLogger(__name__)
 
-VIGIA_SEGUNDOS_PADRAO = 60.0
+VIGIA_SEGUNDOS_PADRAO = 300.0
 
 
 def id_do_job(mensagem_id: UUID) -> str:
@@ -37,12 +38,8 @@ class AgendadorVigia(Protocol):
         ...
 
 
-def _agora_utc() -> datetime:
-    return datetime.now(UTC)
-
-
 class AgendarVigia:
-    """Gancho `AposRegistrar` que agenda a checagem de 60 s."""
+    """Gancho `AposRegistrar` que agenda a checagem do vigia."""
 
     def __init__(
         self,
@@ -50,22 +47,17 @@ class AgendarVigia:
         localizar: LocalizadorEntrada,
         agendador: AgendadorVigia,
         vigia_segundos: float = VIGIA_SEGUNDOS_PADRAO,
-        agora: Callable[[], datetime] = _agora_utc,
     ) -> None:
         self._localizar = localizar
         self._agendador = agendador
         self._vigia_segundos = vigia_segundos
-        self._agora = agora
 
     async def __call__(self, conversa_id: UUID, msg: MensagemEntrada) -> None:
         mensagem_id = await self._localizar.id_da_entrada(conversa_id, msg)
         if mensagem_id is None:
             log.warning("vigia: mensagem %s nao encontrada, nada agendado", msg.id_externo)
             return
-        # `recebida_em + janela`, sem passar da janela (relogio do canal adiantado) nem de antes
-        decorrido = (self._agora() - msg.recebida_em).total_seconds()
-        espera = min(max(self._vigia_segundos - decorrido, 0.0), self._vigia_segundos)
-        await self._agendador.agendar(conversa_id, mensagem_id, espera)
+        await self._agendador.agendar(conversa_id, mensagem_id, self._vigia_segundos)
 
 
 class AgendadorVigiaEmMemoria:

@@ -3,7 +3,7 @@
 Uma consulta so. Candidata = conversa de lead com `dono = 'ia'` em que:
 
 - a ULTIMA entrada do cliente (vista so dentro de `RETOMADA_MAXIMA`) nao tem saida (IA ou vendedor)
-  depois dela;
+  depois dela (o aviso de espera do vigia, "ja te respondo", nao conta como saida);
 - ha `ia_fora_do_horario` depois da ultima saida (sem saida, qualquer um) que nao tem
   `ia_retomou_horario` depois dele (a retomada acontece uma vez por evento);
 - a primeira entrada sem resposta (a 1a depois da ultima saida) tem no maximo `RETOMADA_MAXIMA`.
@@ -24,7 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.canal import Canal
 from app.application.retomada_horario import CandidataRetomada
+from app.application.vigia import TEXTOS_DE_ESPERA
 from app.domain.horario_ia import EVENTO_FORA_DO_HORARIO, EVENTO_RETOMOU_HORARIO, RETOMADA_MAXIMA
+
+SAIDA_E_RESPOSTA: Final = "(s.conteudo = ANY(CAST(:avisos_espera AS text[]))) IS NOT TRUE"
+"""A saida `s` responde ao cliente: nao e o aviso de espera do vigia (sem texto, como audio e foto,
+e resposta). Usa o parametro `:avisos_espera`."""
 
 _PENDENTE_DE_RETOMADA: Final = """
 EXISTS (
@@ -48,7 +53,10 @@ alvo AS (
     SELECT c.id AS conversa_id, c.loja_id, c.lead_id, c.canal, l.telefone,
            u.criado_em AS ultima_entrada_em,
            COALESCE((SELECT max(s.criado_em) FROM mensagens s
-                      WHERE s.conversa_id = c.id AND s.direcao = 'saida'),
+                      WHERE s.conversa_id = c.id AND s.direcao = 'saida'
+                        AND """
+    + SAIDA_E_RESPOSTA
+    + """),
                     '-infinity'::timestamptz) AS ultima_saida_em
     FROM ultima u
     JOIN conversas c ON c.id = u.conversa_id
@@ -80,15 +88,18 @@ CONDICAO_PENDENTE_NA_VARREDURA: Final = _PENDENTE_DE_RETOMADA.format(
     lead="l.id",
     ultima_saida=(
         "COALESCE((SELECT max(s.criado_em) FROM mensagens s "
-        "WHERE s.conversa_id = c.id AND s.direcao = 'saida'), '-infinity'::timestamptz)"
+        "WHERE s.conversa_id = c.id AND s.direcao = 'saida' AND "
+        + SAIDA_E_RESPOSTA
+        + "), '-infinity'::timestamptz)"
     ),
 )
 """Mesma regra de `pendente de retomada`, para a varredura de mensagens sem resposta ignorar a
-conversa (alias `l` = leads, `c` = conversas). Usa os parametros `:ev_fora` e `:ev_retomou`."""
+conversa (alias `l` = leads, `c` = conversas). Usa os `PARAMETROS_EVENTOS`."""
 
-PARAMETROS_EVENTOS: Final = {
+PARAMETROS_EVENTOS: Final[dict[str, str | list[str]]] = {
     "ev_fora": EVENTO_FORA_DO_HORARIO,
     "ev_retomou": EVENTO_RETOMOU_HORARIO,
+    "avisos_espera": list(TEXTOS_DE_ESPERA),
 }
 
 

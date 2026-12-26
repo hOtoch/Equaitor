@@ -17,7 +17,12 @@ from app.application.agente.conversa_portas import (
 )
 from app.application.agente.repositorio import RepositorioAtendimentoEmMemoria
 from app.application.canal import Canal, MensagemEntrada, MensagemSaida, TipoMensagem
-from app.application.entrada.vigia import AgendadorVigiaEmMemoria, AgendarVigia, id_do_job
+from app.application.entrada.vigia import (
+    VIGIA_SEGUNDOS_PADRAO,
+    AgendadorVigiaEmMemoria,
+    AgendarVigia,
+    id_do_job,
+)
 from app.application.onboarding import (
     GuardaLiberacao,
     SessoesSimuladorEmMemoria,
@@ -33,6 +38,7 @@ from app.domain.perfil_atendimento import (
     TomPartida,
     UsoEmoji,
 )
+from app.infra.settings import Settings
 from tests.unit.application.agente.apoio_processar import CanalEmMemoria
 
 LOJA = uuid4()
@@ -283,14 +289,18 @@ def _msg(id_externo: str, recebida_em: datetime) -> MensagemEntrada:
     )
 
 
+def test_prazo_padrao_do_vigia_e_de_5_minutos() -> None:
+    """Decisao do dono (2026-12-25): era 60 s."""
+    assert VIGIA_SEGUNDOS_PADRAO == 300.0
+    assert Settings.model_fields["vigia_segundos"].default == VIGIA_SEGUNDOS_PADRAO
+
+
 async def test_gancho_agenda_a_checagem_para_60s_depois_da_mensagem() -> None:
     parede = RelogioParedeFalso()
     localizar, fila = LocalizadorFalso(), AgendadorVigiaEmMemoria()
     mensagem_id = uuid4()
     localizar.ids["ext-1"] = mensagem_id
-    gancho = AgendarVigia(
-        localizar=localizar, agendador=fila, vigia_segundos=60.0, agora=parede.agora
-    )
+    gancho = AgendarVigia(localizar=localizar, agendador=fila, vigia_segundos=60.0)
     conversa_id = uuid4()
 
     await gancho(conversa_id, _msg("ext-1", parede.agora()))
@@ -298,38 +308,25 @@ async def test_gancho_agenda_a_checagem_para_60s_depois_da_mensagem() -> None:
     assert fila.jobs == {id_do_job(mensagem_id): (conversa_id, mensagem_id, 60.0)}
 
 
-async def test_gancho_desconta_o_tempo_que_a_mensagem_ja_esperou() -> None:
+async def test_gancho_mensagem_entregue_com_atraso_nao_dispara_o_aviso_na_hora() -> None:
+    """Regressao (conversa de 2026-12, reportada em 2026-12-25): "Recebi sua mensagem, ja te
+    respondo" saiu junto da resposta da IA, no mesmo minuto da mensagem do cliente. A espera
+    descontava a hora do WhatsApp: entregue com 60 s ou mais de atraso, ela virava zero."""
     parede = RelogioParedeFalso()
     localizar, fila = LocalizadorFalso(), AgendadorVigiaEmMemoria()
     localizar.ids["ext-1"] = mensagem_id = uuid4()
-    gancho = AgendarVigia(
-        localizar=localizar, agendador=fila, vigia_segundos=60.0, agora=parede.agora
-    )
+    gancho = AgendarVigia(localizar=localizar, agendador=fila, vigia_segundos=60.0)
 
-    await gancho(uuid4(), _msg("ext-1", parede.agora() - timedelta(seconds=45)))
-    assert fila.jobs[id_do_job(mensagem_id)][2] == pytest.approx(15.0)
+    await gancho(uuid4(), _msg("ext-1", parede.agora() - timedelta(seconds=90)))
 
-
-async def test_gancho_limita_a_espera_entre_zero_e_a_janela() -> None:
-    parede = RelogioParedeFalso()
-    localizar, fila = LocalizadorFalso(), AgendadorVigiaEmMemoria()
-    atrasada, adiantada = uuid4(), uuid4()
-    localizar.ids.update({"velha": atrasada, "futura": adiantada})
-    gancho = AgendarVigia(
-        localizar=localizar, agendador=fila, vigia_segundos=60.0, agora=parede.agora
-    )
-
-    await gancho(uuid4(), _msg("velha", parede.agora() - timedelta(minutes=10)))
-    await gancho(uuid4(), _msg("futura", parede.agora() + timedelta(minutes=10)))
-    assert fila.jobs[id_do_job(atrasada)][2] == 0.0
-    assert fila.jobs[id_do_job(adiantada)][2] == 60.0
+    assert fila.jobs[id_do_job(mensagem_id)][2] == 60.0
 
 
 async def test_gancho_e_idempotente_pela_mensagem() -> None:
     parede = RelogioParedeFalso()
     localizar, fila = LocalizadorFalso(), AgendadorVigiaEmMemoria()
     localizar.ids["ext-1"] = uuid4()
-    gancho = AgendarVigia(localizar=localizar, agendador=fila, agora=parede.agora)
+    gancho = AgendarVigia(localizar=localizar, agendador=fila)
     conversa_id = uuid4()
 
     await gancho(conversa_id, _msg("ext-1", parede.agora()))
@@ -348,9 +345,7 @@ async def test_gancho_sem_a_mensagem_gravada_nao_agenda() -> None:
 async def test_do_gancho_ao_job_a_mensagem_sem_resposta_recebe_o_aviso() -> None:
     a = _ambiente()
     localizar, fila = LocalizadorFalso(), AgendadorVigiaEmMemoria()
-    gancho = AgendarVigia(
-        localizar=localizar, agendador=fila, vigia_segundos=60.0, agora=a.conversas.parede.agora
-    )
+    gancho = AgendarVigia(localizar=localizar, agendador=fila, vigia_segundos=60.0)
     sem_resposta, chegou = a.entrada()
     com_resposta, chegou2 = a.entrada()
     localizar.ids["a"], localizar.ids["b"] = sem_resposta, com_resposta
