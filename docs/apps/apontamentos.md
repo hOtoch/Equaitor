@@ -15,6 +15,8 @@ O caminho de um erro:
 3. A equipe (admin geral) vê a fila em **Erros apontados** (menu do admin, com o número de pendentes) e decide: **Vira regra**, **Não é erro** ou **Já resolvido**, com uma **nota** que a loja lê. Depois de decidido, **trava** (a loja não edita nem retira).
 4. Se virou regra, a equipe já escreve o texto (até 300 caracteres). A regra entra na lista da loja, que aparece **só para leitura** em Ajustes (bloco **Regras da equipe**, que mostra quantas regras há), e a IA daquela loja a segue na próxima mensagem. Nenhuma outra loja a recebe.
 
+Em qualquer ponto do caminho, quem lê o erro (a loja ou a equipe) pode clicar em **Ver conversa** e cair na conversa, já na mensagem apontada e destacada, para entender o contexto (spec 081; passo a passo em [../painel.md](../painel.md)).
+
 Quem pode o quê:
 
 | Quem | Pode |
@@ -36,7 +38,8 @@ Pontos de atenção em linguagem simples:
 - Validar tamanhos e a transição de situação (só decide, edita e retira quem está **pendente**) por código puro (`domain/apontamentos.py`).
 - Dar à loja a API de apontar, editar, retirar, listar e ler as regras; dar ao admin a fila anonimizada, o contador de pendentes, a decisão e o CRUD das regras.
 - Entregar as regras ao prompt do agente a cada turno (e ao redator do follow-up e da retomada do retorno da IA).
-- Painel da loja (botão, selo, lista, regras só leitura) e painel do admin (fila, decisão, editor de regras, contador no menu).
+- Painel da loja (botão, selo, lista, regras só leitura) e painel do admin (fila, decisão, editor de regras, contador no menu), com o **Ver conversa** nos dois.
+- Devolver em cada apontamento o `lead_id` da conversa, para o painel abri-la.
 - **Não faz:** aprendizado automático, busca de correções parecidas, e-mail de aviso, regra global para todas as lojas, teste pago por regra.
 
 ## Arquivos (arquivo → papel)
@@ -46,14 +49,14 @@ Pontos de atenção em linguagem simples:
 | Arquivo | Papel |
 |---|---|
 | `backend/app/domain/apontamentos.py` | `SituacaoApontamento` (`pendente`, `virou_regra`, `nao_e_erro`, `resolvido`), `OrigemApontamento` (`conversa`, `simulador`), limites (`TAMANHO_MAX_CORRECAO` 2000, `TAMANHO_MAX_MOTIVO` 1000, `TAMANHO_MAX_NOTA` 1000, `LIMITE_REGRAS` 30, `TAMANHO_MAX_REGRA` 300), `validar_apontamento`, `validar_regra`, `conferir_limite_regras`, `pode_editar`, `conferir_pendente`, `decidir`; exceções `ApontamentoInvalido(campo, mensagem)`, `ApontamentoTravado`, `LimiteDeRegras` |
-| `backend/app/application/apontamentos.py` | Tipos (`Apontamento`, `NovoApontamento`, `ApontamentoDaFila`, `PaginaApontamentos`, `PaginaFila`, `MensagemApontavel`, `Decisao`), portas `LeitorMensagens` e `RepositorioApontamentos`, `origem_da_conversa`, casos `CasosApontamentosLoja` (apontar, editar, retirar, listar) e `CasosApontamentosAdmin` (fila anonimizada, contar pendentes, decidir) |
+| `backend/app/application/apontamentos.py` | Tipos (`Apontamento`, `NovoApontamento`, `ApontamentoDaFila`, `PaginaApontamentos`, `PaginaFila`, `MensagemApontavel`, `Decisao`), portas `LeitorMensagens` e `RepositorioApontamentos`, `Apontamento.lead_id` (lead da conversa; `None` = apagada), `origem_da_conversa`, casos `CasosApontamentosLoja` (apontar, editar, retirar, listar) e `CasosApontamentosAdmin` (fila anonimizada, contar pendentes, decidir) |
 | `backend/app/application/regras_equipe.py` | `RegraEquipe`, porta `RepositorioRegrasEquipe`, `criar_regra_conferida` (valida, trava a loja, confere o limite e grava), `CasosRegrasEquipe` (listar para a loja, listar, criar, editar, apagar), `RegraNaoEncontrada` |
 | `backend/app/application/agente/regras_equipe.py` | Porta `LeitorRegrasEquipe` (só `textos(loja_id)`) e `ler_regras` (sem leitor ou com falha de leitura, devolve `()` e loga) |
 | `backend/app/application/agente/prompt.py` | `montar_sistema(..., regras_equipe=())` e `_bloco_regras_equipe` (o bloco "# Regras da equipe para esta loja") |
 | `backend/app/application/agente/processar_conversa.py` | Lê as regras a cada turno (`ler_regras(c._regras, loja_id)`) e as passa ao `montar_sistema` |
 | `backend/app/application/followup.py` | `RedatorFollowupLLM` também lê as regras (follow-up, recontato e retomada do retorno da IA) |
 | `backend/app/adapters/outbound/db/models.py` | `ApontamentoRow` e `RegraEquipeRow` |
-| `backend/app/adapters/outbound/db/apontamentos.py` | `RepositorioApontamentosSql`: criar, obter, `atualizar_se_pendente`, `apagar_se_pendente`, `decidir_se_pendente` (UPDATE/DELETE condicionais no banco), `listar_da_loja`, `listar_fila`, `contar_pendentes` |
+| `backend/app/adapters/outbound/db/apontamentos.py` | `RepositorioApontamentosSql`: criar, obter, `atualizar_se_pendente`, `apagar_se_pendente`, `decidir_se_pendente` (UPDATE/DELETE condicionais no banco), `listar_da_loja`, `listar_fila`, `contar_pendentes`. Toda leitura passa por `_com_lead()` (`OUTER JOIN` em `conversas`) para trazer o `lead_id`; `criar` relê a linha por ela |
 | `backend/app/adapters/outbound/db/regras_equipe.py` | `RepositorioRegrasEquipeSql`: `travar_loja` (`SELECT ... FOR UPDATE` em `lojas`), listar, contar, criar, editar, apagar |
 | `backend/app/adapters/outbound/db/leitor_regras_equipe.py` | `LeitorRegrasEquipePorFabrica`: abre uma sessão curta por chamada (falha de leitura não suja a transação do turno) |
 | `backend/app/adapters/outbound/db/mensagens_apontaveis.py` | `LeitorMensagensApontaveisSql`: a mensagem (da loja), o canal da conversa e o telefone do lead; `lead_da_conversa` e `lead_da_mensagem` (o lead dono, para o recorte do vendedor) |
@@ -74,12 +77,13 @@ Pontos de atenção em linguagem simples:
 | `frontend/src/features/apontamentos/formulario-apontamento.tsx`, `acoes-apontamento.tsx`, `selo-apontamento.tsx` | Janela do formulário (resposta certa e motivo, com contador), Editar/Retirar e o selo da situação |
 | `frontend/src/features/apontamentos/use-apontamentos.ts`, `api.ts`, `tipos.ts` | Hook que carrega os apontamentos da conversa e expõe `apontar`/`editar`/`retirar`; chamadas à API; tipos, rótulos e tons das situações |
 | `frontend/src/features/apontamentos/casar-mensagens.ts` | `casarMensagensDaIa`: liga as respostas que o chat do simulador mostra (ids locais) às mensagens gravadas (ids reais) |
-| `frontend/src/features/apontamentos/erros-apontados.tsx` | Tela da loja `/erros-apontados`: lista paginada com filtro de situação |
+| `frontend/src/features/apontamentos/erros-apontados.tsx` | Tela da loja `/erros-apontados`: lista paginada com filtro de situação e, em cada item, **Ver conversa** ou "Conversa apagada" |
 | `frontend/src/features/inbox/conversa.tsx`, `inbox.tsx` | Ligam o "Apontar erro" nas mensagens da IA em Conversas (props `lojaId` e `cliente`) |
 | `frontend/src/features/simulador/chat-web.tsx`, `frontend/src/app/simulador/page.tsx` | Ligam o "Apontar erro" nas respostas do simulador (prop `mensagensDaConversa`, que vem da depuração) |
 | `frontend/src/features/configuracoes/regras-equipe.tsx` | Painel "Regras da equipe" em Ajustes (só leitura, `RegrasPainel`), aberto pelo bloco da grade (grupo Sua IA); `RegrasEquipe` (o cartão antigo) não é mais usado na página (spec 041) |
 | `frontend/src/features/apontamentos-admin/apontamentos.tsx` | Tela do admin `/apontamentos`: filtros (loja, situação; abre em "Pendentes"), tabela, paginação |
-| `frontend/src/features/apontamentos-admin/detalhe-apontamento.tsx` | Gaveta com o caso e o formulário de decisão (nota, regra opcional, três botões) |
+| `frontend/src/features/apontamentos-admin/detalhe-apontamento.tsx` | Gaveta com o caso, o **Ver conversa** (entra na loja do erro e navega) e o formulário de decisão (nota, regra opcional, três botões) |
+| `frontend/src/lib/endereco-conversas.ts` | Monta `/conversas?lead=&mensagem=`, o destino do **Ver conversa** ([frontend.md](frontend.md#período-e-endereço-de-conversas-spec-081)) |
 | `frontend/src/features/apontamentos-admin/editor-regras.tsx` | Gaveta com as regras da loja escolhida (criar, editar, apagar, contador "n de 30") |
 | `frontend/src/features/apontamentos-admin/use-apontamentos-admin.ts`, `use-pendentes.ts`, `pagina.tsx`, `formatar.ts` | Hooks e chamadas do admin; `usePendentes` (contador do menu); a página que bloqueia quem não é admin; rótulos e limites |
 | `frontend/src/app/erros-apontados/`, `frontend/src/app/apontamentos/` | Rotas (`layout.tsx` com o título "Erros apontados" e `page.tsx`) |
@@ -103,6 +107,8 @@ stateDiagram-v2
     resolvido --> [*]
 ```
 
+O `lead_id` que as respostas trazem **não é coluna**: sai do `OUTER JOIN` com `conversas` na leitura. Conversa apagada ou resetada deixa `conversa_id` nulo (`SET NULL`), e aí `lead_id` também vem nulo.
+
 As três situações decididas são finais: não há reabrir nem trocar a decisão (editar, retirar e decidir de novo dão `ApontamentoTravado`, 409).
 
 ## Interfaces
@@ -116,6 +122,8 @@ As três situações decididas são finais: não há reabrir nem trocar a decis�
 | `PATCH /apontamentos/{apontamento_id}` `{correcao, motivo?}` (só gerente) | Troca a correção e o motivo, só pendente | 404; 409 `apontamento_travado`; 422 |
 | `DELETE /apontamentos/{apontamento_id}` (só gerente) | Retira (apaga a linha), só pendente. 204 | 404; 409 `apontamento_travado` |
 | `GET /regras-equipe` (só gerente) | As regras da loja, só leitura | |
+
+Todas as respostas com um apontamento (criar, editar, listar da loja, fila e decisão do admin) trazem `conversa_id`, `lead_id` e `mensagem_id`; os dois primeiros são nulos quando a conversa foi apagada. `lead_id` é um identificador, então a fila continua anonimizada.
 
 **Só o login da loja escreve:** as guardas `loja_autorizada` e `loja_autorizada_equipe` dão 403 em qualquer escrita do admin geral (`Escrita.SO_LOJA`). As três escritas estão em `ESCRITAS_SO_DA_LOJA` de `backend/tests/unit/test_rotas_protegidas.py`; o admin pode **ler** (`GET`) qualquer loja. O `POST` e o `GET /apontamentos` estão em `ROTAS_DE_EQUIPE` (o vendedor entra); o resto do router é só do gerente. O recorte do vendedor roda no handler, depois da guarda: `_vendedor(atual)` monta o `Solicitante` e `CasosPainel.exigir_visivel` dá 404 ([painel-api.md](painel-api.md)).
 
@@ -172,6 +180,22 @@ sequenceDiagram
     T->>BD: ler_regras(loja_id) a cada turno
     T->>T: montar_sistema(..., regras_equipe) no fim do bloco da loja
 ```
+
+### Ver a conversa do erro (spec 081)
+
+```mermaid
+graph LR
+    Erro["Apontamento (lead_id, mensagem_id)"] --> Q{"lead_id nulo?"}
+    Q -->|sim| Apagada["Conversa apagada"]
+    Q -->|não| Quem{"Quem clica"}
+    Quem -->|admin| Loja["escolherLoja(loja_id)"]
+    Loja --> Conv["/conversas?lead=...&mensagem=..."]
+    Quem -->|loja| Conv
+    Conv --> Msg["mensagem apontada destacada"]
+    Conv -->|canal webchat| Leitura["Conversa do Simulador: só leitura"]
+```
+
+O painel só monta o endereço; a conversa é lida por `GET /lojas/{loja_id}/leads/{lead_id}`, com o recorte de sempre ([painel-api.md](painel-api.md)). A lista e o quadro continuam sem as conversas de teste, mas o detalhe por `lead_id` as entrega.
 
 ### Onde a regra entra no prompt
 
@@ -240,7 +264,7 @@ Nenhuma variável de ambiente nova. Os limites (30 regras, 300 caracteres da reg
 | `backend/tests/integration/test_apontamentos_api.py`, `test_apontamentos_admin_api.py`, `test_regras_equipe_api.py` (com `ambiente_apontamentos.py`) | As rotas com a sessão real: 403 do admin ao apontar, 404 de outra loja, 409, anonimização |
 | `backend/tests/integration/test_banco.py`, `test_migration_conversa_unica.py` | Migration 0024 sobe e desce; a FK `apontamentos.conversa_id` entrou na lista de FKs para `conversas` |
 | `frontend/src/features/apontamentos/*.test.tsx`, `features/inbox/conversa-apontamentos.test.tsx`, `features/simulador/chat-web-apontamentos.test.tsx` | Botão, formulário, selo, edição, lista, casamento de mensagens do simulador |
-| `frontend/src/features/apontamentos-admin/__tests__/`, `features/configuracoes/regras-equipe.test.tsx`, `components/layout/{nav-items,app-shell}.test.*`, `app/{erros-apontados/page,titulos}.test.*` | Fila, decisão, editor de regras, contador, menus, títulos |
+| `frontend/src/features/apontamentos-admin/__tests__/`, `features/configuracoes/regras-equipe.test.tsx`, `components/layout/{nav-items,app-shell}.test.*`, `app/{erros-apontados/page,titulos}.test.*` | Fila, decisão, editor de regras, contador, menus, títulos, **Ver conversa** e "Conversa apagada" |
 
 ## Pegadinhas e dívidas técnicas
 
@@ -258,9 +282,12 @@ Nenhuma variável de ambiente nova. Os limites (30 regras, 300 caracteres da reg
 - **`downgrade` da 0024 apaga as duas tabelas com os dados.** O código antigo as ignora (tabelas novas, nada em tabela existente), então o rollback do CD é seguro, mas voltar a migration perde os apontamentos e as regras.
 - **Spec x código:** a tech-spec cita testes de componente como `features/apontamentos/botao-apontar.test.tsx`, `features/apontamentos-admin/fila.test.tsx` e `tests/unit/application/agente/test_prompt.py`; no código os nomes são `apontamentos-da-mensagem.test.tsx`, `__tests__/fila.test.tsx` e `tests/unit/agente/test_prompt.py`.
 - **O vendedor lê só apontamentos de uma conversa visível, mas as regras da equipe não** (`GET /regras-equipe` é do gerente). A tela do vendedor não busca as regras; se buscasse, o 403 o levaria ao login (o cliente da API trata 403 como sessão inválida). Por isso Editar e Retirar também somem na tela do vendedor (`useEhVendedor`).
+- **A fila é anonimizada, o destino do "Ver conversa" não (spec 081).** A conversa aberta mostra nome e telefone do cliente, que o admin já via ao entrar na loja (decisão do dono, 2026-12-25). E o admin **continua dentro da loja** depois do clique, até usar "Sair da loja".
+- **Origem `simulador` e conversa de teste não são a mesma regra (spec 081).** O selo do apontamento usa canal `webchat` **ou** telefone `demo:`; o "só leitura" da conversa usa apenas o canal `webchat`. Um lead `demo:` em `whatsapp` aparece como "Simulador" no erro e abre como conversa normal.
 
 ## Specs relacionadas
 
 - [033-erros-apontados](../specs/033-erros-apontados/prd.md) — apontamentos, regras da equipe, migration 0024, rotas de loja e de admin, regras no prompt, painel da loja e do admin ([tech-spec](../specs/033-erros-apontados/tech-spec.md)).
 - [041-ajustes-visual](../specs/041-ajustes-visual/prd.md) — "Regras da equipe" em Ajustes vira bloco na grade (estado "Nenhuma", "1 regra", "N regras") com `RegrasPainel` num painel lateral, ainda só leitura ([tech-spec](../specs/041-ajustes-visual/tech-spec.md)).
 - [046-logins-papeis](../specs/046-logins-papeis/prd.md) — o vendedor aponta e lê os apontamentos das conversas que vê (`loja_autorizada_equipe`, recorte `pode_ver_lead`, 404); editar, retirar e regras da equipe continuam do gerente (EQ-333, EQ-336) ([tech-spec](../specs/046-logins-papeis/tech-spec.md)).
+- [081-data-e-contexto-do-erro](../specs/081-data-e-contexto-do-erro/prd.md) — `lead_id` nas respostas de apontamentos e o botão **Ver conversa** nas telas da loja e do admin, que abre na mensagem apontada (EQ-632, EQ-634) ([tech-spec](../specs/081-data-e-contexto-do-erro/tech-spec.md)).
