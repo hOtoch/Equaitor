@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Periodo } from "@/lib/periodo"
 
@@ -111,5 +111,80 @@ describe("FiltroDatas", () => {
     rerender(<FiltroDatas valor={{ tipo: "datas", de: "2026-12-01", ate: "2026-12-05" }} aoMudar={aoMudar} />)
     expect(de()).toHaveValue("2026-12-01")
     expect(ate()).toHaveValue("2026-12-05")
+  })
+})
+
+/**
+ * EQ-639 (2026-12-25): com De 10/12 e Até 12/12, digitar "15" no dia do De aplicava 01/12 na primeira tecla
+ * e o filtro ficava nele, porque 15/12 já é depois do Até.
+ */
+describe("FiltroDatas: data digitada pelo teclado", () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  /** Uma tecla no campo de data: o navegador emite um dia inteiro a cada uma. */
+  function teclar(campo: HTMLElement, key: string, value: string) {
+    fireEvent.keyDown(campo, { key })
+    digitar(campo, value)
+  }
+
+  it("o dia intermediário não é aplicado: 10, 01, 15 deixa o filtro em 10/12", () => {
+    const { aoMudar } = montar({ tipo: "datas", de: "2026-12-10", ate: "2026-12-12" })
+    teclar(de(), "1", "2026-12-01")
+    teclar(de(), "5", "2026-12-15")
+
+    expect(de()).toHaveAccessibleDescription(AVISO)
+    vi.advanceTimersByTime(5000)
+    fireEvent.blur(de())
+
+    expect(aoMudar).not.toHaveBeenCalled()
+  })
+
+  it("aplica uma vez só, o dia final, quando a pessoa para de digitar", () => {
+    const { aoMudar } = montar({ tipo: "datas", de: "2026-12-10", ate: "2026-12-20" })
+    teclar(de(), "1", "2026-12-01")
+    vi.advanceTimersByTime(500)
+    teclar(de(), "5", "2026-12-15")
+    vi.advanceTimersByTime(500)
+    expect(aoMudar).not.toHaveBeenCalled()
+
+    act(() => vi.advanceTimersByTime(1000))
+
+    expect(aoMudar).toHaveBeenCalledExactlyOnceWith({ tipo: "datas", de: "2026-12-15", ate: "2026-12-20" })
+  })
+
+  it.each([
+    ["sair do campo", () => fireEvent.blur(de())],
+    ["Enter", () => fireEvent.keyDown(de(), { key: "Enter" })],
+  ])("%s aplica na hora, sem repetir depois", (_, terminar) => {
+    const { aoMudar } = montar({ tipo: "datas", de: "2026-12-10", ate: null })
+    teclar(de(), "5", "2026-12-05")
+    expect(aoMudar).not.toHaveBeenCalled()
+
+    terminar()
+    act(() => vi.advanceTimersByTime(5000))
+
+    expect(aoMudar).toHaveBeenCalledExactlyOnceWith({ tipo: "datas", de: "2026-12-05", ate: null })
+  })
+
+  it("passar pelo campo com Tab, sem mudar a data, não aplica nada", () => {
+    const { aoMudar } = montar({ tipo: "datas", de: "2026-12-10", ate: null })
+    fireEvent.keyDown(de(), { key: "Tab" })
+    fireEvent.blur(de())
+    expect(aoMudar).not.toHaveBeenCalled()
+  })
+
+  it("um atalho escolhido no meio da digitação vale: a data pendente não volta depois", () => {
+    const { aoMudar } = montar({ tipo: "datas", de: "2026-12-10", ate: null })
+    teclar(de(), "5", "2026-12-05")
+    fireEvent.click(botao("Hoje"))
+    act(() => vi.advanceTimersByTime(5000))
+    expect(aoMudar).toHaveBeenCalledExactlyOnceWith({ tipo: "hoje" })
+  })
+
+  it("o dia escolhido no calendário (sem tecla) é aplicado na hora", () => {
+    const { aoMudar } = montar({ tipo: "datas", de: "2026-12-10", ate: null })
+    digitar(de(), "2026-12-05")
+    expect(aoMudar).toHaveBeenCalledExactlyOnceWith({ tipo: "datas", de: "2026-12-05", ate: null })
   })
 })
