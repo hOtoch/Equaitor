@@ -1,17 +1,20 @@
 "use client"
 
-import { ChevronLeft, ChevronRight, Flag } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flag, MessagesSquare } from "lucide-react"
+import Link from "next/link"
 import { useCallback, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Campo } from "@/components/ui/campo"
 import { EmptyState } from "@/components/ui/empty-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { SeletorCampo } from "@/components/ui/seletor-campo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCarga } from "@/features/qualidade/use-carga"
+import { enderecoConversas } from "@/lib/endereco-conversas"
 import { usePodeAgir } from "@/lib/sessao"
+import { cn } from "@/lib/utils"
 
 import { AcoesApontamento } from "./acoes-apontamento"
 import * as servico from "./api"
@@ -49,6 +52,17 @@ function Item({
         <SeloApontamento situacao={a.situacao} />
         <Badge variant="outline">{a.origem === "simulador" ? "Simulador" : "Conversa"}</Badge>
         <span className="text-xs text-muted-foreground">{formatarData(a.criado_em)}</span>
+        {a.lead_id ? (
+          <Link
+            href={enderecoConversas({ lead: a.lead_id, mensagem: a.mensagem_id })}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}
+          >
+            <MessagesSquare aria-hidden data-icon="inline-start" />
+            Ver conversa
+          </Link>
+        ) : (
+          <span className="ml-auto text-xs text-muted-foreground">Conversa apagada</span>
+        )}
       </div>
       <div className="flex flex-col gap-1 text-sm">
         <p className="text-xs font-medium text-muted-foreground">A IA disse</p>

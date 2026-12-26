@@ -20,6 +20,11 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   api: { GET: mocks.GET, POST: mocks.POST, PUT: mocks.PUT, DELETE: mocks.DELETE },
 }))
 vi.mock("@/components/ui/toast", () => ({ toast: mocks.toast }))
+vi.mock("@/lib/sessao", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/sessao")>()),
+  useSessao: () => ({ escolherLoja: vi.fn() }),
+}))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 beforeEach(() => {
   for (const m of [mocks.GET, mocks.POST, mocks.PUT, mocks.DELETE, mocks.toast.erro, mocks.toast.sucesso]) m.mockReset()

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   PUT: vi.fn(),
   DELETE: vi.fn(),
   toast: { erro: vi.fn(), sucesso: vi.fn() },
+  escolherLoja: vi.fn(),
+  push: vi.fn(),
 }))
 
 vi.mock("@/lib/api", async (importOriginal) => ({
@@ -19,12 +21,18 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   api: { GET: mocks.GET, POST: mocks.POST, PUT: mocks.PUT, DELETE: mocks.DELETE },
 }))
 vi.mock("@/components/ui/toast", () => ({ toast: mocks.toast }))
+vi.mock("@/lib/sessao", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/sessao")>()),
+  useSessao: () => ({ escolherLoja: mocks.escolherLoja }),
+}))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }))
 
 const consultas = () =>
   mocks.GET.mock.calls.filter((c) => c[0] === "/admin/apontamentos").map((c) => c[1]?.params?.query)
 
 beforeEach(() => {
-  for (const m of [mocks.GET, mocks.POST, mocks.PUT, mocks.DELETE, mocks.toast.erro, mocks.toast.sucesso]) m.mockReset()
+  const todos = [mocks.GET, mocks.POST, mocks.PUT, mocks.DELETE, mocks.toast.erro, mocks.toast.sucesso]
+  for (const m of [...todos, mocks.escolherLoja, mocks.push]) m.mockReset()
 })
 
 describe("Fila de erros apontados", () => {
@@ -97,5 +105,31 @@ describe("Fila de erros apontados", () => {
     await userEvent.click(screen.getByRole("combobox", { name: "Loja" }))
     await userEvent.click(await screen.findByRole("option", { name: "Loja Alfa" }))
     expect(await screen.findByRole("button", { name: "Regras da loja" })).toBeInTheDocument()
+  })
+})
+
+describe("Fila de erros apontados: Ver conversa (spec 081)", () => {
+  async function abrirGaveta() {
+    render(<Apontamentos />)
+    await userEvent.click(await screen.findByRole("button", { name: /Abrir apontamento/ }))
+    return await screen.findByRole("dialog")
+  }
+
+  it("entra na loja do erro e só então abre a conversa na mensagem apontada", async () => {
+    preparar(mocks, { itens: [item({ loja_id: LOJA_B, loja_nome: "Loja Beta", lead_id: "lead-1", mensagem_id: "msg-1" })] })
+    const gaveta = await abrirGaveta()
+    await userEvent.click(within(gaveta).getByRole("button", { name: "Ver conversa" }))
+
+    expect(mocks.escolherLoja).toHaveBeenCalledWith(LOJA_B)
+    expect(mocks.push).toHaveBeenCalledWith("/conversas?lead=lead-1&mensagem=msg-1")
+    expect(mocks.escolherLoja.mock.invocationCallOrder[0]).toBeLessThan(mocks.push.mock.invocationCallOrder[0])
+  })
+
+  it("conversa apagada: 'Conversa apagada' no lugar do botão, com o texto do erro", async () => {
+    preparar(mocks, { itens: [item({ conversa_id: null, lead_id: null, mensagem_id: null })] })
+    const gaveta = await abrirGaveta()
+    expect(within(gaveta).getByText("Conversa apagada")).toBeInTheDocument()
+    expect(within(gaveta).queryByRole("button", { name: "Ver conversa" })).not.toBeInTheDocument()
+    expect(within(gaveta).getByText("Esse aparelho tem 2 anos de garantia.")).toBeInTheDocument()
   })
 })

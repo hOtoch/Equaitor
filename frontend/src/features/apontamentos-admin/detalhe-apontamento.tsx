@@ -1,3 +1,5 @@
+import { MessagesSquare } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useState, type ReactNode } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -7,6 +9,8 @@ import { Campo } from "@/components/ui/campo"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import { enderecoConversas } from "@/lib/endereco-conversas"
+import { useSessao } from "@/lib/sessao"
 
 import {
   AVISO_LIMITE,
@@ -88,6 +92,27 @@ function Formulario({ item, aoDecidir, aoAtualizar }: { item: ItemFila; aoDecidi
   )
 }
 
+/** Entra na loja do erro (como a tela Lojas) e abre a conversa na mensagem apontada; o admin só lê. */
+function VerConversa({ item }: { item: ItemFila }) {
+  const { escolherLoja } = useSessao()
+  const router = useRouter()
+  const { loja_id, lead_id, mensagem_id } = item
+  if (!lead_id) return <p className="text-sm text-muted-foreground">Conversa apagada</p>
+  return (
+    <Button
+      variant="outline"
+      className="self-start"
+      onClick={() => {
+        escolherLoja(loja_id)
+        router.push(enderecoConversas({ lead: lead_id, mensagem: mensagem_id }))
+      }}
+    >
+      <MessagesSquare aria-hidden data-icon="inline-start" />
+      Ver conversa
+    </Button>
+  )
+}
+
 /**
  * Gaveta de um apontamento: o texto original da IA, a correção da loja e o motivo (já anonimizados).
  * Pendente: formulário de decisão (nota e regra opcional). Decidido: só leitura, com a nota da equipe.
@@ -114,6 +139,7 @@ export function DetalheApontamento({
         </SheetHeader>
         {item ? (
           <div className="flex flex-col gap-5 p-4 pt-0">
+            <VerConversa item={item} />
             <BlocoLeitura titulo="O que a IA disse">{item.texto_original}</BlocoLeitura>
             <Bloco titulo="Como a loja corrige">
               <p className="rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap">{item.correcao}</p>

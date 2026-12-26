@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   params: new URLSearchParams(),
   onSelecionar: null as null | ((id: string | null) => void),
   periodo: null as unknown,
+  mensagemId: null as unknown,
 }))
 
 vi.mock("next/navigation", () => ({
@@ -17,9 +18,18 @@ vi.mock("next/navigation", () => ({
 }))
 
 vi.mock("./inbox", () => ({
-  Inbox: ({ onSelecionar, periodo }: { onSelecionar: (id: string | null) => void; periodo?: unknown }) => {
+  Inbox: ({
+    onSelecionar,
+    periodo,
+    mensagemId,
+  }: {
+    onSelecionar: (id: string | null) => void
+    periodo?: unknown
+    mensagemId?: unknown
+  }) => {
     mocks.onSelecionar = onSelecionar
     mocks.periodo = periodo
+    mocks.mensagemId = mensagemId
     return null
   },
 }))
@@ -63,5 +73,29 @@ describe("InboxDaPagina", () => {
     expect(mocks.replace).toHaveBeenCalledWith("/conversas?visao=lista&periodo=datas&de=2026-12-10&ate=2026-12-12", {
       scroll: false,
     })
+  })
+
+  it("?mensagem= chega à conversa aberta", () => {
+    mocks.params = new URLSearchParams("lead=X&mensagem=M")
+    render(<InboxDaPagina lojaId="loja-1" />)
+    expect(mocks.mensagemId).toBe("M")
+  })
+
+  it("sem ?lead=, ?mensagem= não vale", () => {
+    mocks.params = new URLSearchParams("visao=lista&mensagem=M")
+    render(<InboxDaPagina lojaId="loja-1" />)
+    expect(mocks.mensagemId).toBeNull()
+  })
+
+  it("a mensagem sai do endereço ao escolher outra conversa ou fechar; na mesma conversa, fica", () => {
+    mocks.params = new URLSearchParams("periodo=7d&lead=X&mensagem=M")
+    render(<InboxDaPagina lojaId="loja-1" />)
+
+    mocks.onSelecionar?.("Y")
+    expect(mocks.replace).toHaveBeenLastCalledWith("/conversas?periodo=7d&lead=Y", { scroll: false })
+    mocks.onSelecionar?.(null)
+    expect(mocks.replace).toHaveBeenLastCalledWith("/conversas?visao=lista&periodo=7d", { scroll: false })
+    mocks.onSelecionar?.("X")
+    expect(mocks.replace).toHaveBeenLastCalledWith("/conversas?periodo=7d&lead=X&mensagem=M", { scroll: false })
   })
 })

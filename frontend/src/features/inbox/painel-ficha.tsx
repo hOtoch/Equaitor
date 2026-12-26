@@ -292,7 +292,10 @@ type PropsPainel = {
   cliente?: Cliente
 }
 
-/** Conteúdo do painel lateral: etapa, ficha, pendências, proposta, resumo do handoff e reset. */
+/**
+ * Conteúdo do painel lateral: etapa, ficha, pendências, proposta, resumo do handoff e reset (a conversa do
+ * Simulador não tem reset: é só leitura).
+ */
 export function PainelFicha({ detalhe, onResetar, ocupado = false, lojaId, cliente }: PropsPainel) {
   const podeAgir = usePodeAgir()
   const podeResetar = usePodeResetar()
@@ -393,7 +396,7 @@ export function PainelFicha({ detalhe, onResetar, ocupado = false, lojaId, clien
         </Card>
       ) : null}
 
-      {onResetar && podeAgir && podeResetar ? <ResetarConversa ocupado={ocupado} onResetar={onResetar} /> : null}
+      {onResetar && podeAgir && podeResetar && detalhe.card.canal !== "webchat" ? <ResetarConversa ocupado={ocupado} onResetar={onResetar} /> : null}
     </div>
   )
 }

@@ -143,10 +143,12 @@ function Harness({
   api,
   inicial = null,
   periodo,
+  mensagemId,
 }: {
   api: ReturnType<typeof montarApi>
   inicial?: string | null
   periodo?: Periodo
+  mensagemId?: string | null
 }) {
   const [leadId, setLeadId] = useState<string | null>(inicial)
   return (
@@ -157,6 +159,7 @@ function Harness({
       cliente={api.cliente}
       assinar={assinar}
       periodo={periodo}
+      mensagemId={mensagemId}
     />
   )
 }
@@ -1082,5 +1085,30 @@ describe("filtro de período (spec 081)", () => {
     expect(await screen.findByRole("heading", { name: "Maria Souza" })).toBeInTheDocument()
     await naLista().findByRole("button", { name: /João Lima/ })
     expect(naLista().queryByRole("button", { name: /Maria Souza/ })).not.toBeInTheDocument()
+  })
+})
+
+describe("conversa aberta a partir de um erro apontado (spec 081)", () => {
+  it("destaca a mensagem pedida", async () => {
+    render(<Harness api={montarApi()} inicial={LEAD_MARIA} mensagemId="m2" />)
+    const aviso = await screen.findByText("Mensagem apontada")
+    expect(aviso.closest('[data-testid="balao"]')).toHaveTextContent("Olá! Qual capacidade você procura?")
+  })
+
+  it("conversa do Simulador abre com o aviso, sem responder nem resetar, fora da lista", async () => {
+    const teste = card({ id: LEAD_SUMIDO, canal: "webchat", telefone: "f".repeat(32) })
+    const api = montarApi({
+      cards: [CARD_MARIA],
+      detalhes: { [LEAD_SUMIDO]: detalhe({ card: teste, mensagens: [mensagem({ id: "t1", autor: "ia", texto: "Teste" })] }) },
+    })
+    render(<Harness api={api} inicial={LEAD_SUMIDO} mensagemId="t1" />)
+
+    expect(await screen.findByText("Conversa do Simulador")).toBeInTheDocument()
+    expect(screen.getByText("Mensagem apontada")).toBeInTheDocument()
+    const ficha = screen.getByRole("complementary", { name: "Ficha do cliente" })
+    expect(within(ficha).getByText("Ficha")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Resposta ao cliente" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Assumir conversa" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Resetar conversa" })).not.toBeInTheDocument()
   })
 })

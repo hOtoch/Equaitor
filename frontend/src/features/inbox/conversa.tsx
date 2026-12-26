@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Send, UserRound } from "lucide-react"
+import { ArrowLeft, FlaskConical, Send, UserRound } from "lucide-react"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 
 import { DonoBadge } from "@/components/ui/badge"
@@ -35,6 +35,8 @@ type Props = {
   onVoltar: () => void
   onVerFicha: () => void
   onRecarregar: () => void
+  /** Mensagem do erro apontado (`?mensagem=`): a conversa abre nela, destacada, em vez de no fim. */
+  mensagemApontada?: string | null
   /** Loja da conversa: liga o "Apontar erro" nas mensagens da IA (sem ela, o botão não aparece). */
   lojaId?: string
   /** Troca o acesso à API dos apontamentos (testes). */
@@ -46,6 +48,12 @@ function autorDoBalao(m: MensagemLead): string | undefined {
   if (m.autor === "ia") return "IA"
   if (m.autor === "vendedor") return "Vendedor"
   return undefined
+}
+
+/** Rola só o corpo da conversa (nunca a página) até o alvo ficar no meio; o que não cabe começa pelo topo. */
+function centralizar(corpo: HTMLElement, alvo: HTMLElement) {
+  const folga = Math.max(0, (corpo.clientHeight - alvo.clientHeight) / 2)
+  corpo.scrollTop += alvo.getBoundingClientRect().top - corpo.getBoundingClientRect().top - folga
 }
 
 function situacao(detalhe: DetalheLead, vendedorAtualId: string | null): string {
@@ -68,6 +76,7 @@ export function Conversa({
   onVoltar,
   onVerFicha,
   onRecarregar,
+  mensagemApontada,
   lojaId,
   cliente,
   className,
@@ -76,14 +85,35 @@ export function Conversa({
   const agora = useAgora()
   const [texto, setTexto] = useState("")
   const [enviando, setEnviando] = useState(false)
+  // conta os envios aceitos de quem está olhando: cada um leva a tela ao fim
+  const [envios, setEnvios] = useState(0)
   const lista = useRef<HTMLDivElement>(null)
   const mensagens = detalhe?.mensagens
   const apontamentos = useApontamentos(lojaId, mensagens?.[0]?.conversa_id, cliente)
 
+  const apontada = useRef<HTMLDivElement>(null)
+  // a mensagem em que a tela já foi posta: dali em diante quem rola é a pessoa
+  const posicionada = useRef<string | null>(null)
+
   useEffect(() => {
     const el = lista.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [mensagens])
+    if (!el) return
+    const alvo = apontada.current
+    // sem mensagem pedida, ou ela não existe mais: acompanha o fim
+    if (!alvo) {
+      posicionada.current = null
+      el.scrollTop = el.scrollHeight
+    } else if (posicionada.current !== mensagemApontada) {
+      posicionada.current = mensagemApontada ?? null
+      centralizar(el, alvo)
+    }
+  }, [mensagens, mensagemApontada])
+
+  // a própria resposta aparece mesmo com a tela posta na mensagem apontada; o que chega de outros não a move
+  useEffect(() => {
+    const el = lista.current
+    if (el && envios > 0) el.scrollTop = el.scrollHeight
+  }, [envios])
 
   const idDoLead = detalhe?.card.id
   useEffect(() => {
@@ -143,6 +173,8 @@ export function Conversa({
   const dono = interpretarDono(card.dono)
   const habilitado = podeResponder(card.dono, vendedorAtualId)
   const assumivel = podeAssumir(card.dono)
+  // a conversa de teste (a mesma regra do servidor, que a deixa fora da Lista e do Quadro) é só para ler
+  const simulador = card.canal === "webchat"
   const vazio = texto.trim() === ""
 
   async function enviar() {
@@ -150,7 +182,10 @@ export function Conversa({
     if (!limpo || enviando || !habilitado) return
     setEnviando(true)
     try {
-      if (await onEnviar(limpo)) setTexto("")
+      if (await onEnviar(limpo)) {
+        setTexto("")
+        setEnvios((n) => n + 1)
+      }
     } finally {
       setEnviando(false)
     }
@@ -182,7 +217,15 @@ export function Conversa({
     </>
   )
 
-  const rodape = (
+  const rodape = simulador ? (
+    <>
+      <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+        <FlaskConical aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        Conversa do Simulador
+      </p>
+      <p className="text-xs text-muted-foreground">Conversa de teste, só para leitura.</p>
+    </>
+  ) : (
     <>
       <div className="flex items-center justify-between gap-2">
         <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
@@ -236,8 +279,13 @@ export function Conversa({
         <EmptyState title="Sem mensagens" description="Quando o cliente escrever, a conversa aparece aqui." />
       ) : (
         detalhe.mensagens.map((m) => (
-          <div key={m.id} className="flex min-w-0 flex-col gap-1">
+          <div
+            key={m.id}
+            ref={m.id === mensagemApontada ? apontada : undefined}
+            className="flex min-w-0 flex-col gap-1"
+          >
             <MessageBubble
+              destaque={m.id === mensagemApontada ? "Mensagem apontada" : undefined}
               lado={m.autor === "cliente" ? "cliente" : "atendente"}
               tipo={m.tipo}
               texto={m.texto}

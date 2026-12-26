@@ -268,3 +268,18 @@ describe("PainelFicha: resetar conversa", () => {
     expect(screen.getByRole("button", { name: "Resetar conversa" })).toBeInTheDocument()
   })
 })
+
+describe("PainelFicha: conversa do Simulador (spec 081)", () => {
+  const com = (canal: string) => detalhe({ card: { ...CARD_JOAO, canal: canal as "webchat" | "whatsapp" } })
+
+  it("não oferece resetar, mesmo para o gerente", () => {
+    render(<PainelFicha detalhe={com("webchat")} onResetar={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: "Resetar conversa" })).not.toBeInTheDocument()
+    expect(screen.queryByText("Recomeçar do zero")).not.toBeInTheDocument()
+  })
+
+  it("conversa de cliente continua com o reset", () => {
+    render(<PainelFicha detalhe={com("whatsapp")} onResetar={vi.fn()} />)
+    expect(screen.getByRole("button", { name: "Resetar conversa" })).toBeInTheDocument()
+  })
+})

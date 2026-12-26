@@ -23,6 +23,8 @@ type Props = {
   /** Conversa aberta (vem da URL `?lead=`); null = só a lista. */
   leadId: string | null
   onSelecionar: (leadId: string | null) => void
+  /** Mensagem do erro apontado, para abrir a conversa nela. */
+  mensagemId?: string | null
   /** Recorta a Lista pelo dia em que a conversa começou; a conversa aberta não depende dele. */
   periodo?: Periodo
   /** Troca o acesso à API/SSE (testes). */
@@ -30,7 +32,15 @@ type Props = {
   assinar?: Assinar
 }
 
-export function Inbox({ lojaId, leadId, onSelecionar, periodo = TODAS, cliente = api, assinar }: Props) {
+export function Inbox({
+  lojaId,
+  leadId,
+  onSelecionar,
+  mensagemId,
+  periodo = TODAS,
+  cliente = api,
+  assinar,
+}: Props) {
   const [fichaAberta, setFichaAberta] = useState(false)
   const inbox = useInbox(lojaId, leadId, cliente, assinar, (removido) => {
     // a conversa aberta deixou de existir (reset aqui ou em outra aba): volta para a lista
@@ -118,6 +128,7 @@ export function Inbox({ lojaId, leadId, onSelecionar, periodo = TODAS, cliente =
             onVoltar={() => onSelecionar(null)}
             onVerFicha={() => setFichaAberta(true)}
             onRecarregar={inbox.recarregar}
+            mensagemApontada={mensagemId}
             lojaId={lojaId}
             cliente={cliente}
             className="flex"

@@ -40,9 +40,10 @@ export function Conversas({ lojaId }: { lojaId: string }) {
   const ir = (endereco: string) => router.replace(endereco, { scroll: false })
 
   function filtrarPeriodo(novo: Periodo) {
-    // com uma conversa aberta, ela continua aberta
+    // com uma conversa aberta, ela continua aberta, na mensagem apontada se veio de um erro
     const lead = params.get("lead")
-    ir(enderecoConversas(lead ? { lead, periodo: novo } : { visao, periodo: novo }))
+    const mensagem = params.get("mensagem")
+    ir(enderecoConversas(lead ? { lead, mensagem, periodo: novo } : { visao, periodo: novo }))
   }
 
   return (
