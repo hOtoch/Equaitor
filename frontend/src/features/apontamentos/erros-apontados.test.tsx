@@ -119,3 +119,51 @@ describe("lista Erros apontados", () => {
     await waitFor(() => expect(api.ultima("GET /apontamentos")?.busca.get("pagina")).toBe("2"))
   })
 })
+
+describe("Erros apontados: Ver conversa (spec 081)", () => {
+  const item = async (texto: string) => (await screen.findByText(texto)).closest("li") as HTMLElement
+
+  it("cada erro leva à conversa, na mensagem apontada (inclusive o do Simulador)", async () => {
+    const conversa = apontamento({ texto_original: "Na conversa", lead_id: "lead-1", mensagem_id: "msg-1" })
+    const simulador = apontamento({
+      texto_original: "No simulador",
+      origem: "simulador",
+      situacao: "virou_regra",
+      lead_id: "lead-2",
+      mensagem_id: "msg-2",
+    })
+    render(<ErrosApontados lojaId={LOJA} cliente={apiFalsa([conversa, simulador]).cliente} />)
+
+    expect(within(await item("Na conversa")).getByRole("link", { name: "Ver conversa" })).toHaveAttribute(
+      "href",
+      "/conversas?lead=lead-1&mensagem=msg-1",
+    )
+    expect(within(await item("No simulador")).getByRole("link", { name: "Ver conversa" })).toHaveAttribute(
+      "href",
+      "/conversas?lead=lead-2&mensagem=msg-2",
+    )
+  })
+
+  it("mensagem apagada, conversa de pé: abre a conversa sem posicionar", async () => {
+    const a = apontamento({ texto_original: "Sem mensagem", lead_id: "lead-1", mensagem_id: null })
+    render(<ErrosApontados lojaId={LOJA} cliente={apiFalsa([a]).cliente} />)
+    expect(within(await item("Sem mensagem")).getByRole("link", { name: "Ver conversa" })).toHaveAttribute(
+      "href",
+      "/conversas?lead=lead-1",
+    )
+  })
+
+  it("conversa apagada: 'Conversa apagada' no lugar do botão", async () => {
+    const a = apontamento({ texto_original: "Foi apagada", conversa_id: null, lead_id: null, mensagem_id: null })
+    render(<ErrosApontados lojaId={LOJA} cliente={apiFalsa([a]).cliente} />)
+    const li = await item("Foi apagada")
+    expect(within(li).getByText("Conversa apagada")).toBeInTheDocument()
+    expect(within(li).queryByRole("link", { name: "Ver conversa" })).not.toBeInTheDocument()
+  })
+
+  it("o admin, que só lê a tela da loja, também abre a conversa", async () => {
+    sessao.podeAgir = false
+    render(<ErrosApontados lojaId={LOJA} cliente={apiFalsa([PENDENTE]).cliente} />)
+    expect(await screen.findByRole("link", { name: "Ver conversa" })).toBeInTheDocument()
+  })
+})

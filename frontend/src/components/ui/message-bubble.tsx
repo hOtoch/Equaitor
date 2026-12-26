@@ -1,3 +1,4 @@
+import { Flag } from "lucide-react"
 import { Fragment, type ReactNode } from "react"
 
 import { SimboloEquador } from "@/components/ui/marca"
@@ -22,6 +23,8 @@ type Props = {
   origem?: OrigemMensagem
   /** Mensagem de falha exibida abaixo do conteúdo (cor `danger`). */
   erro?: string
+  /** Por que este balão está destacado (ex.: "Mensagem apontada"): escrito acima dele, com um anel em volta. */
+  destaque?: string
   /**
    * Quem está olhando a conversa: as mensagens dele ficam à direita. Padrão `atendente`
    * (inbox do painel); o simulador de cliente usa `cliente`.
@@ -69,6 +72,7 @@ export function MessageBubble({
   autor,
   origem,
   erro,
+  destaque,
   perspectiva = "atendente",
   className,
 }: Props) {
@@ -80,15 +84,24 @@ export function MessageBubble({
       data-slot="message-bubble"
       data-testid="balao"
       data-alinhamento={propria ? "direita" : "esquerda"}
+      data-destaque={destaque ? true : undefined}
       className={cn("flex w-full min-w-0", propria ? "justify-end" : "justify-start", className)}
     >
       <div className={cn("flex max-w-[85%] min-w-0 flex-col gap-1", propria ? "items-end" : "items-start")}>
+      {destaque ? (
+        // o texto avisa quem não vê o anel (leitor de tela, daltonismo)
+        <span className="flex items-center gap-1 text-xs font-medium text-foreground">
+          <Flag aria-hidden className="size-3.5 text-warning" />
+          {destaque}
+        </span>
+      ) : null}
       <div
         className={cn(
           "flex min-w-0 flex-col gap-1 rounded-lg px-3 py-2 text-sm",
           propria
             ? "rounded-br-sm bg-primary text-primary-foreground"
             : "rounded-bl-sm bg-muted text-foreground",
+          destaque && "ring-2 ring-warning",
         )}
       >
         {autor || origem === "ia" ? (

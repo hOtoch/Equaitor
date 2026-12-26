@@ -12,7 +12,7 @@ export function card(parcial: Partial<CardLead> & Pick<CardLead, "id">): CardLea
   return {
     nome: null,
     telefone: "5511999990000",
-    canal: "webchat",
+    canal: "whatsapp",
     etapa: "novo_contato",
     etapa_desde: "2026-11-20T10:00:00Z",
     criado_em: "2026-11-20T10:00:00Z",

@@ -151,4 +151,18 @@ describe("MessageBubble", () => {
     rerender(<MessageBubble lado="cliente" tipo="texto" texto="oi" />)
     expect(container.querySelector('[data-slot="simbolo-equador"]')).toBeNull()
   })
+
+  it("destaque: além da cor, escreve o motivo no balão, lido também pelo leitor de tela", () => {
+    const { rerender } = render(<MessageBubble lado="atendente" tipo="texto" texto="oi" destaque="Mensagem apontada" />)
+    const rotulo = screen.getByText("Mensagem apontada")
+    expect(rotulo.closest('[aria-hidden="true"]')).toBeNull()
+    expect(screen.getByTestId("balao")).toContainElement(rotulo)
+    expect(screen.getByTestId("balao")).toHaveAttribute("data-destaque", "true")
+    expect(screen.getByText("oi").parentElement).toHaveClass("ring-2", "ring-warning")
+
+    rerender(<MessageBubble lado="atendente" tipo="texto" texto="oi" />)
+    expect(screen.queryByText("Mensagem apontada")).not.toBeInTheDocument()
+    expect(screen.getByTestId("balao")).not.toHaveAttribute("data-destaque")
+    expect(screen.getByText("oi").parentElement).not.toHaveClass("ring-2")
+  })
 })

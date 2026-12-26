@@ -110,6 +110,9 @@ describe("Conversas: período (spec 081)", () => {
     ["visao=lista", "30 dias", "/conversas?visao=lista&periodo=30d"],
     ["lead=X", "7 dias", "/conversas?periodo=7d&lead=X"],
     ["lead=X&periodo=hoje", "Todas", "/conversas?lead=X"],
+    // a conversa aberta pelo "Ver conversa" continua na mensagem apontada
+    ["lead=X&mensagem=M", "Hoje", "/conversas?periodo=hoje&lead=X&mensagem=M"],
+    ["periodo=7d&lead=X&mensagem=M", "Todas", "/conversas?lead=X&mensagem=M"],
   ])("em '%s', escolher %s põe o período no endereço", async (consulta, botao, endereco) => {
     mocks.params = new URLSearchParams(consulta)
     render(<Conversas lojaId="loja-1" />)
