@@ -309,6 +309,7 @@ Premissas originais: ~12 mensagens do cliente, ~18 chamadas ao LLM por conversa,
 | EQ-599 | O "sim" do cliente, do jeito que ele fala | `task/076-aceite-do-cliente` | 2026-12-26 | ✅ na main (spec `docs/specs/076-aceite-do-cliente/`, subtarefas EQ-600 a EQ-602; PR #514, merge em 2026-12-22; publica com o botão do CD) |
 | EQ-608 | A oferta vem antes da ficha | `task/077-oferta-antes-da-ficha` | 2026-12-26 | ✅ na main ([PR #515](https://github.com/hOtoch/Equaitor/pull/515)) (spec `docs/specs/077-oferta-antes-da-ficha/`, subtarefas EQ-609 a EQ-612) |
 | EQ-607 | Quando a loja só tem uma capacidade | `task/078-capacidade-unica` | 2026-12-29 | ✅ na main (PR #516, spec `docs/specs/078-capacidade-unica/`, subtarefas EQ-617 a EQ-619) |
+| EQ-631 | Data das conversas e "Ver conversa" no erro apontado | `task/081-data-e-contexto-do-erro` | — | 🟡 planejado (spec `docs/specs/081-data-e-contexto-do-erro/`, subtarefas EQ-632 a EQ-634) |
 
 Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda) estão no GitHub: https://github.com/hOtoch/Agente-atendimento-mobile/issues
 
@@ -396,6 +397,7 @@ Issues detalhadas (escopo, critérios de aceite, testes TDD, dependências, onda
 | EQ-599 | EQ-600 vocabulário único de aceite ‖ EQ-601 pergunta sem motivo em cor, capacidade e condição | EQ-602 o "sim" à pergunta de um valor só prova a escolha | | |
 | EQ-608 | EQ-609 aceite da oferta, forma perguntada e decisor ‖ EQ-610 tamanho do desconto fora dos textos e do que a IA lê | EQ-611 oferta antes da ficha e desconto na forma perguntada | EQ-612 ganchos, prompt, teste de conversa e eval | |
 | EQ-607 | EQ-617 regras: aceite, recusa, parecidos e decisor | EQ-618 guardar a capacidade perguntada | EQ-619 recusa, o que ficou de fora e eval | |
+| EQ-631 | EQ-632 `lead_id` do erro na API ‖ EQ-633 data de início e filtro de período | EQ-634 botão "Ver conversa" e mensagem em destaque | | |
 
 Para a call de sábado: M0–M3 completos + kanban (M4) já mostrando a conversa ponta a ponta no chat web.
 
