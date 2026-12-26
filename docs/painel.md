@@ -177,7 +177,7 @@ Acima do Quadro e da Lista ficam os botões do filtro:
 | **Hoje** | Hoje. |
 | **7 dias** | Hoje e nos 6 dias anteriores. |
 | **30 dias** | Hoje e nos 29 dias anteriores. |
-| **Escolher datas** | Entre os campos **De** e **Até**, com os dois dias incluídos. Só um lado preenchido deixa o outro aberto; nenhum preenchido mostra tudo. |
+| **Escolher datas** | Entre os campos **De** e **Até**, com os dois dias incluídos. Só um lado preenchido deixa o outro aberto; nenhum preenchido mostra tudo. Data digitada vale ao sair do campo, com Enter ou depois de um instante sem digitar. |
 
 Como o filtro se comporta:
 
