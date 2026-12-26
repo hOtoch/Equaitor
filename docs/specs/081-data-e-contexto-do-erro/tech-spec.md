@@ -45,10 +45,10 @@ enderecoConversas(o: { visao?; lead?; mensagem?; periodo? }): string
 - `mensagem` só vale com `lead` e sai do endereço ao escolher outra conversa ou fechar.
 
 ## Comportamentos que exigem cuidado
-- **Posição da conversa:** hoje toda atualização rola para o fim. Com `mensagem` no endereço, a tela rola uma vez até ela e não volta ao fim nas atualizações seguintes. Mensagem que não existe mais: vai para o fim, como hoje.
+- **Posição da conversa:** hoje toda atualização rola para o fim. Com `mensagem` no endereço, a tela rola uma vez até ela e não volta ao fim nas atualizações seguintes. A resposta que a própria pessoa envia dali leva ao fim, para ela ver que saiu. Mensagem que não existe mais: vai para o fim, como hoje.
 - **Relógio:** `Hoje` depende da hora atual, e o prerender do Next não pode lê-la. `useAgora` sai do kanban para `lib/use-agora.ts` e serve às duas visões; à meia-noite o filtro se atualiza sozinho.
 - **Admin:** o botão chama `escolherLoja(loja_id)` e depois navega, como a tela Lojas já faz.
-- **Simulador:** reconhecido pelo canal da conversa (`webchat`), a mesma regra do servidor. A tela mostra o aviso e esconde responder, assumir, devolver e resetar. A lista e o quadro já deixam essas conversas de fora no servidor.
+- **Simulador:** reconhecido pelo canal da conversa (`webchat`), a mesma regra do servidor. A tela mostra o aviso e esconde responder, assumir, devolver e resetar. "Apontar erro" continua disponível: ele não mexe na conversa. A lista e o quadro já deixam essas conversas de fora no servidor.
 - **Filtro de vendedor:** cada visão mantém o seu, como hoje (a Lista lembra a escolha; o Quadro volta a "Todos" ao trocar de visão). O que passa de uma visão à outra é o período.
 
 ## Dados e migrations
@@ -75,7 +75,7 @@ PR com prints das telas (Lista, Quadro, conversa destacada, as duas telas de err
 |---|---|---|---|---|---|
 | T1 | API devolve o `lead_id` do erro apontado | 1 | — | `backend/app/application/apontamentos.py`, `backend/app/adapters/outbound/db/apontamentos.py`, `backend/app/adapters/inbound/http/schemas_apontamentos.py`, testes de apontamentos do backend, `frontend/src/lib/api/{openapi.json,schema.d.ts}`, `frontend/src/features/{apontamentos,apontamentos-admin}/fixtures.ts` | EQ-632 |
 | T2 | Data de início e filtro de período em Conversas | 1 | — | `frontend/src/lib/{periodo,endereco-conversas,use-agora}.ts`, `frontend/src/components/ui/filtro-datas.tsx`, `frontend/src/app/design/vitrine.tsx`, `frontend/src/features/{conversas,inbox,kanban}/`, `DESIGN.md` e testes | EQ-633 |
-| T3 | Botão "Ver conversa" e mensagem destacada | 2 | T1, T2 | `frontend/src/features/{apontamentos,apontamentos-admin}/`, `frontend/src/features/inbox/{conversa,inbox,inbox-da-pagina,painel-ficha}.tsx`, `frontend/src/lib/endereco-conversas.ts` e testes | EQ-634 |
+| T3 | Botão "Ver conversa" e mensagem destacada | 2 | T1, T2 | `frontend/src/features/{apontamentos,apontamentos-admin}/`, `frontend/src/features/inbox/{conversa,inbox,inbox-da-pagina,painel-ficha}.tsx`, `frontend/src/features/conversas/conversas.tsx`, `frontend/src/components/ui/message-bubble.tsx`, `DESIGN.md` e testes | EQ-634 |
 
 **Arquivos compartilhados e dono por onda:** `pyproject.toml`/`uv.lock`: ninguém · migrations: ninguém · `openapi.json` + cliente TS: T1
 
@@ -93,3 +93,4 @@ PR com prints das telas (Lista, Quadro, conversa destacada, as duas telas de err
 |---|---|
 | 2026-12-25 | Rascunho inicial |
 | 2026-12-25 | Aprovada pelo dono |
+| 2026-12-25 | Na implementação: a resposta enviada pela própria pessoa rola ao fim; a EQ-634 também mexe em `conversas.tsx` (preserva `mensagem` ao trocar o período) e no `MessageBubble` (destaque) |
