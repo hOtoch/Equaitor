@@ -1,9 +1,10 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { DndContextProps } from "@dnd-kit/core"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { EventoPainel } from "@/lib/api"
+import type { Periodo } from "@/lib/periodo"
 
 import { CARD_A, CARD_B, CARD_C, LEAD_A, LEAD_B, LEAD_C, VENDEDOR_ANA, card, colunas } from "./fixtures"
 import { KanbanBoard } from "./kanban-board"
@@ -355,5 +356,71 @@ describe("KanbanBoard visual (spec 020)", () => {
     await abrir()
     expect(within(screen.getByRole("group", { name: /Maria Souza/ })).getByText("iPhone 13 128GB")).toBeInTheDocument()
     expect(within(screen.getByRole("group", { name: /João Lima/ })).getByText("Aparelho a definir")).toBeInTheDocument()
+  })
+})
+
+describe("KanbanBoard: data de início e período (spec 081)", () => {
+  // hoje é 25/12, meio-dia em Brasília
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-25T15:00:00Z") })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const antiga = card({ id: LEAD_A, etapa: "novo_contato", nome: "Maria Souza", criado_em: "2026-12-01T15:00:00Z" })
+  const semana = card({ id: LEAD_B, etapa: "interesse_qualificado", nome: "João Lima", criado_em: "2026-12-19T15:00:00Z" })
+  const deHoje = card({
+    id: LEAD_C,
+    etapa: "com_o_vendedor",
+    nome: "Carla Dias",
+    criado_em: "2026-12-25T13:00:00Z",
+    dono: `vendedor:${VENDEDOR_ANA}`,
+    vendedor_id: VENDEDOR_ANA,
+    vendedor_nome: "Ana Paula",
+  })
+  const nomes = () => ["Maria Souza", "João Lima", "Carla Dias"].filter((n) => screen.queryByRole("group", { name: n }))
+
+  async function abrirCom(periodo?: Periodo) {
+    carregar([antiga, semana, deHoje])
+    render(<KanbanBoard lojaId={LOJA} periodo={periodo} />)
+    await screen.findByRole("region", { name: /^Novo contato/ })
+  }
+
+  it("o card mostra quando a conversa começou; o ano só quando não é o atual", async () => {
+    carregar([antiga, { ...semana, criado_em: "2025-12-19T15:00:00Z" }])
+    render(<KanbanBoard lojaId={LOJA} />)
+    const maria = await screen.findByRole("group", { name: "Maria Souza" })
+    expect(within(maria).getByText("Início 01/12")).toBeInTheDocument()
+    expect(within(screen.getByRole("group", { name: "João Lima" })).getByText("Início 19/12/2025")).toBeInTheDocument()
+  })
+
+  it.each<[Periodo, string[]]>([
+    [{ tipo: "todas" }, ["Maria Souza", "João Lima", "Carla Dias"]],
+    [{ tipo: "hoje" }, ["Carla Dias"]],
+    [{ tipo: "7d" }, ["João Lima", "Carla Dias"]],
+    [{ tipo: "30d" }, ["Maria Souza", "João Lima", "Carla Dias"]],
+    [{ tipo: "datas", de: null, ate: "2026-12-19" }, ["Maria Souza", "João Lima"]],
+  ])("período %o mostra só as conversas iniciadas nele", async (periodo, esperados) => {
+    await abrirCom(periodo)
+    expect(nomes()).toEqual(esperados)
+  })
+
+  it("soma com o filtro de vendedor", async () => {
+    await abrirCom({ tipo: "7d" })
+    const filtro = screen.getByRole("group", { name: "Filtrar por vendedor" })
+    await userEvent.click(within(filtro).getByRole("button", { name: "IA" }))
+    expect(nomes()).toEqual(["João Lima"])
+  })
+
+  it("nenhuma conversa no período: as colunas ficam vazias", async () => {
+    await abrirCom({ tipo: "datas", de: "2026-12-10", ate: "2026-12-12" })
+    expect(nomes()).toEqual([])
+    expect(screen.getAllByText("Nenhum cliente")).toHaveLength(5)
+  })
+
+  it("o link do card leva o período junto", async () => {
+    await abrirCom({ tipo: "7d" })
+    expect(screen.getByRole("link", { name: "João Lima" })).toHaveAttribute("href", `/conversas?periodo=7d&lead=${LEAD_B}`)
   })
 })

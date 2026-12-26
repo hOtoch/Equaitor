@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { Conversa } from "./conversa"
 import { CARD_MARIA, detalhe, mensagem } from "./fixtures"
@@ -91,5 +91,21 @@ describe("Conversa: tela cheia no celular", () => {
     expect(tela).toHaveClass("fixed", "lg:static")
     expect(within(tela).getByRole("button", { name: "Voltar para a lista" })).toBeInTheDocument()
     expect(within(tela).getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument()
+  })
+})
+
+describe("Conversa: data de início (spec 081)", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("o topo mostra quando o cliente chamou a loja, com a hora de Brasília", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-25T15:00:00Z") })
+    const { tela } = montar({
+      detalhe: detalhe({ card: { ...CARD_MARIA, canal: "whatsapp", criado_em: "2026-12-01T17:05:00Z" }, mensagens: [] }),
+    })
+    const cabecalho = within(tela).getByRole("banner")
+    expect(within(cabecalho).getByText("Início 01/12 às 14:05")).toBeInTheDocument()
+    expect(within(cabecalho).getByText("5511988887777")).toBeInTheDocument()
   })
 })

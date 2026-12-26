@@ -15,7 +15,9 @@ import { ApontamentosDaMensagem } from "@/features/apontamentos/apontamentos-da-
 import { useApontamentos } from "@/features/apontamentos/use-apontamentos"
 import type { DetalheLead, MensagemLead } from "@/lib/api"
 import { contatoDoLead } from "@/lib/lead"
+import { formatarInicio } from "@/lib/periodo"
 import { usePodeAgir } from "@/lib/sessao"
+import { useAgora } from "@/lib/use-agora"
 import { cn } from "@/lib/utils"
 
 import { interpretarDono, podeAssumir, podeResponder } from "./regras"
@@ -71,6 +73,7 @@ export function Conversa({
   className,
 }: Props) {
   const podeAgir = usePodeAgir()
+  const agora = useAgora()
   const [texto, setTexto] = useState("")
   const [enviando, setEnviando] = useState(false)
   const lista = useRef<HTMLDivElement>(null)
@@ -165,7 +168,11 @@ export function Conversa({
       {barraVoltar}
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-sm font-semibold text-foreground">{contato.titulo}</h2>
-        <p className="truncate text-xs text-muted-foreground">{contato.detalhe}</p>
+        {/* quebra em duas linhas quando não cabe: a data não pode sumir no corte do texto */}
+        <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+          <span className="truncate">{contato.detalhe}</span>
+          <span>{formatarInicio(card.criado_em, agora, true)}</span>
+        </p>
       </div>
       {/* no celular a situação já está no rodapé: o selo só ocuparia o lugar do nome */}
       <DonoBadge dono={dono.tipo} className="max-lg:hidden" />

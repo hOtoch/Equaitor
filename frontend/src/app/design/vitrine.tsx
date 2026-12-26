@@ -37,6 +37,7 @@ import { Input } from "@/components/ui/input"
 import { Interruptor } from "@/components/ui/interruptor"
 import { Expansivel } from "@/components/ui/expansivel"
 import { FaixaDestaque } from "@/components/ui/faixa-destaque"
+import { FiltroDatas } from "@/components/ui/filtro-datas"
 import { GradeSemanal, type DiaGrade } from "@/components/ui/grade-semanal"
 import { SequenciaPassos } from "@/components/ui/sequencia-passos"
 import { Selo } from "@/components/ui/selo"
@@ -70,6 +71,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/components/ui/toast"
 import { ETAPAS } from "@/lib/etapas"
+import type { Periodo } from "@/lib/periodo"
 import { useTema } from "@/lib/tema"
 
 const DIAS_EXEMPLO = Array.from({ length: 14 }, (_, i) => ({
@@ -97,6 +99,11 @@ function InterruptorDemo() {
       </Subsecao>
     </div>
   )
+}
+
+function FiltroDatasDemo() {
+  const [periodo, setPeriodo] = useState<Periodo>({ tipo: "todas" })
+  return <FiltroDatas rotulo="Período de exemplo" valor={periodo} aoMudar={setPeriodo} />
 }
 
 function SeloDemo() {
@@ -856,6 +863,10 @@ export function Vitrine() {
             <Textarea id="v-obs" placeholder="Anotações da conversa" />
           </div>
         </div>
+      </Secao>
+
+      <Secao titulo="FiltroDatas">
+        <FiltroDatasDemo />
       </Secao>
 
       <Secao titulo="Card">

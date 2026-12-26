@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }))
 
 vi.mock("@/features/kanban/kanban-board", () => ({
-  KanbanBoard: () => <div data-testid="quadro" />,
+  KanbanBoard: ({ periodo }: { periodo?: unknown }) => <div data-testid="quadro" data-periodo={JSON.stringify(periodo)} />,
 }))
 vi.mock("@/features/inbox/inbox-da-pagina", () => ({
   InboxDaPagina: () => <div data-testid="lista" />,
@@ -93,5 +93,48 @@ describe("Conversas", () => {
     render(<Conversas lojaId="loja-1" />)
     expect(screen.queryByRole("link", { name: "Testar a IA" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Quadro" })).toBeInTheDocument()
+  })
+})
+
+describe("Conversas: período (spec 081)", () => {
+  const periodo = () => screen.getByRole("group", { name: "Período" })
+
+  it("sem ?periodo, o filtro fica em Todas", () => {
+    render(<Conversas lojaId="loja-1" />)
+    expect(within(periodo()).getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it.each([
+    ["visao=quadro", "Hoje", "/conversas?visao=quadro&periodo=hoje"],
+    ["", "7 dias", "/conversas?visao=quadro&periodo=7d"],
+    ["visao=lista", "30 dias", "/conversas?visao=lista&periodo=30d"],
+    ["lead=X", "7 dias", "/conversas?periodo=7d&lead=X"],
+    ["lead=X&periodo=hoje", "Todas", "/conversas?lead=X"],
+  ])("em '%s', escolher %s põe o período no endereço", async (consulta, botao, endereco) => {
+    mocks.params = new URLSearchParams(consulta)
+    render(<Conversas lojaId="loja-1" />)
+    await userEvent.click(within(periodo()).getByRole("button", { name: botao }))
+    expect(mocks.replace).toHaveBeenCalledWith(endereco, { scroll: false })
+  })
+
+  it("trocar de visão mantém o período", async () => {
+    mocks.params = new URLSearchParams("visao=quadro&periodo=datas&de=2026-12-10&ate=2026-12-12")
+    render(<Conversas lojaId="loja-1" />)
+    await userEvent.click(screen.getByRole("button", { name: "Lista" }))
+    expect(mocks.replace).toHaveBeenCalledWith("/conversas?visao=lista&periodo=datas&de=2026-12-10&ate=2026-12-12", {
+      scroll: false,
+    })
+  })
+
+  it("o Quadro recebe o período do endereço e o filtro aparece também na Lista", () => {
+    mocks.params = new URLSearchParams("periodo=7d")
+    const { unmount } = render(<Conversas lojaId="loja-1" />)
+    expect(screen.getByTestId("quadro")).toHaveAttribute("data-periodo", JSON.stringify({ tipo: "7d" }))
+    unmount()
+
+    mocks.params = new URLSearchParams("visao=lista&periodo=7d")
+    render(<Conversas lojaId="loja-1" />)
+    expect(screen.getByTestId("lista")).toBeInTheDocument()
+    expect(within(periodo()).getByRole("button", { name: "7 dias" })).toHaveAttribute("aria-pressed", "true")
   })
 })

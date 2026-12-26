@@ -205,6 +205,16 @@ describe("/design (vitrine)", () => {
     })
   })
 
+  it("mostra FiltroDatas na vitrine, com os campos de data ao escolher datas", async () => {
+    const user = userEvent.setup()
+    render(<DesignPage />)
+    expect(screen.getByRole("heading", { name: "FiltroDatas" })).toBeInTheDocument()
+    const grupo = screen.getByRole("group", { name: "Período de exemplo" })
+    await user.click(within(grupo).getByRole("button", { name: "Escolher datas" }))
+    expect(screen.getByLabelText("De")).toHaveAttribute("type", "date")
+    expect(screen.getByLabelText("Até")).toHaveAttribute("type", "date")
+  })
+
   it("mostra TrilhaEtapas na vitrine", async () => {
     const user = userEvent.setup()
     render(<DesignPage />)

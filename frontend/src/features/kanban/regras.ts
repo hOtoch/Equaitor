@@ -1,5 +1,6 @@
 import type { CardLead, ColunaKanban, EventoPainel } from "@/lib/api"
 import type { Etapa } from "@/lib/etapas"
+import { noPeriodo, type Periodo } from "@/lib/periodo"
 
 /**
  * Regras puras do kanban no front. O servidor é a autoridade (backend/app/domain/kanban.py);
@@ -124,6 +125,12 @@ export function filtrarColunas(colunas: ColunaKanban[], filtro: FiltroVendedor):
   if (filtro === "todos") return colunas
   const bate = (l: CardLead) => (filtro === "ia" ? l.dono === "ia" : l.vendedor_id === filtro)
   return colunas.map((c) => ({ ...c, leads: c.leads.filter(bate) }))
+}
+
+/** Só as conversas iniciadas no período; as colunas continuam todas, mesmo vazias. */
+export function filtrarPorPeriodo(colunas: ColunaKanban[], periodo: Periodo, agora: Date): ColunaKanban[] {
+  if (periodo.tipo === "todas") return colunas
+  return colunas.map((c) => ({ ...c, leads: c.leads.filter((l) => noPeriodo(l.criado_em, periodo, agora)) }))
 }
 
 export function tempoNaEtapa(desde: string, agora: Date): string {

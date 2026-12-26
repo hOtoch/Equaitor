@@ -1,11 +1,14 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 
 import { buttonVariants, Button } from "@/components/ui/button"
+import { FiltroDatas } from "@/components/ui/filtro-datas"
 import { InboxDaPagina } from "@/features/inbox/inbox-da-pagina"
 import { KanbanBoard } from "@/features/kanban/kanban-board"
+import { enderecoConversas } from "@/lib/endereco-conversas"
+import { lerPeriodo, type Periodo } from "@/lib/periodo"
 import { useEhVendedor } from "@/lib/sessao"
 import { cn } from "@/lib/utils"
 
@@ -22,14 +25,25 @@ function visaoDoEndereco(params: URLSearchParams): Visao {
   return params.get("visao") === "lista" ? "lista" : "quadro"
 }
 
-/** Conversas: os mesmos clientes em Quadro (funil) ou Lista (caixa de entrada), escolhidos no endereço. */
+/**
+ * Conversas: os mesmos clientes em Quadro (funil) ou Lista (caixa de entrada), escolhidos no endereço, assim como
+ * o período (pelo dia em que a conversa começou), que vale nas duas visões.
+ */
 export function Conversas({ lojaId }: { lojaId: string }) {
   const params = useSearchParams()
   const router = useRouter()
-  const pathname = usePathname()
   // o simulador é do gerente: o vendedor só atende
   const ehVendedor = useEhVendedor()
   const visao = visaoDoEndereco(params)
+  const periodo = lerPeriodo(params)
+
+  const ir = (endereco: string) => router.replace(endereco, { scroll: false })
+
+  function filtrarPeriodo(novo: Periodo) {
+    // com uma conversa aberta, ela continua aberta
+    const lead = params.get("lead")
+    ir(enderecoConversas(lead ? { lead, periodo: novo } : { visao, periodo: novo }))
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -41,7 +55,7 @@ export function Conversas({ lojaId }: { lojaId: string }) {
               type="button"
               variant={visao === valor ? "secondary" : "outline"}
               aria-pressed={visao === valor}
-              onClick={() => router.replace(`${pathname}?visao=${valor}`, { scroll: false })}
+              onClick={() => ir(enderecoConversas({ visao: valor, periodo }))}
             >
               {rotulo}
             </Button>
@@ -53,7 +67,8 @@ export function Conversas({ lojaId }: { lojaId: string }) {
           </Link>
         )}
       </div>
-      {visao === "quadro" ? <KanbanBoard lojaId={lojaId} /> : <InboxDaPagina lojaId={lojaId} />}
+      <FiltroDatas valor={periodo} aoMudar={filtrarPeriodo} />
+      {visao === "quadro" ? <KanbanBoard lojaId={lojaId} periodo={periodo} /> : <InboxDaPagina lojaId={lojaId} />}
     </div>
   )
 }
